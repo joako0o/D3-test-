@@ -78,7 +78,8 @@ export function initVoiceExplorer({ quotes, openQuote, closeQuotePanel }) {
     };
   }).sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, 'es'));
 
-  meta.textContent = `Muestra visual · ${voices.length} voces · ${quotes.length - excludedVoiceRows} fragmentos${excludedVoiceRows ? ` · ${excludedVoiceRows} fuera del período` : ''}`;
+  const corpusTotalActors = corpusSummary()?.actores;
+  meta.textContent = `Voces del corpus · ${corpusTotalActors ? `${corpusTotalActors} actores` : `${voices.length} voces`} · ${quotes.length - excludedVoiceRows} fragmentos citados${excludedVoiceRows ? ` · ${excludedVoiceRows} fuera del período` : ''}`;
   rail.innerHTML = '';
   const cards = [];
   let activeName = null;
@@ -177,10 +178,10 @@ export function initVoiceExplorer({ quotes, openQuote, closeQuotePanel }) {
   };
 
   /* Retrato del consejero en el corpus completo (Acto V).
-     La muestra curada enseña 6–8 fragmentos por voz; el corpus oficial tiene
-     el perfil completo de esa persona: cuántas de las 9.725 intervenciones son
-     suyas, en cuántas de las 132 reuniones habló y cómo se reparten hawkish,
-     dovish y neutral. No se mezcla con la muestra: cada cifra dice su fuente.
+     La pieza cita unos pocos fragmentos por voz; el corpus tiene el perfil
+     completo de esa persona: cuántas de las 9.725 intervenciones son suyas, en
+     cuántas de las 132 reuniones habló y cómo se reparten hawkish, dovish y
+     neutral. Cada cifra dice su fuente (fragmento citado o corpus completo).
      El Consejo como órgano no es una persona — se marca como voz
      institucional y no se le atribuye un «cargo». */
   function renderPortrait(voice) {
@@ -234,7 +235,7 @@ export function initVoiceExplorer({ quotes, openQuote, closeQuotePanel }) {
     const profiles = getTopicProfile(voice);
     renderPortrait(voice);
     profileTitle.textContent = voice.name;
-    profileSubtitle.textContent = `${voice.count} ${voice.count === 1 ? 'intervención' : 'intervenciones'} · ${voice.minYear}–${voice.maxYear} · cada eje = proporción de fragmentos con mención directa`;
+    profileSubtitle.textContent = `${voice.count} ${voice.count === 1 ? 'fragmento citado' : 'fragmentos citados'} · ${voice.minYear}–${voice.maxYear} · cada eje = proporción de fragmentos con mención directa`;
     drawVoiceRadar(profiles, voice.name);
     topicList.innerHTML = '';
     profiles.forEach((profile) => {
@@ -252,7 +253,7 @@ export function initVoiceExplorer({ quotes, openQuote, closeQuotePanel }) {
       row.querySelector('.voice-topic-meter i').style.width = `${profile.value}%`;
       row.querySelector('.voice-topic-terms').textContent = profile.termCounts.length
         ? profile.termCounts.slice(0, 3).map((item) => item.term).join(' · ')
-        : 'sin coincidencia directa en la muestra';
+        : 'sin coincidencia directa en los fragmentos citados';
       row.addEventListener('click', () => renderVoiceProfile(voice, profile.definition.id));
       topicList.appendChild(row);
     });
@@ -314,13 +315,13 @@ export function initVoiceExplorer({ quotes, openQuote, closeQuotePanel }) {
     empty.hidden = true;
     content.hidden = false;
     detailName.textContent = voice.name;
-    detailMeta.textContent = `${voice.count} ${voice.count === 1 ? 'intervención' : 'intervenciones'} en la muestra · ${voice.minYear}–${voice.maxYear}`;
-    detailSummary.textContent = `Señales detectadas en sus fragmentos: ${toneSummary}.`;
+    detailMeta.textContent = `${voice.count} ${voice.count === 1 ? 'fragmento citado' : 'fragmentos citados'} · ${voice.minYear}–${voice.maxYear}`;
+    detailSummary.textContent = `Señales detectadas en sus fragmentos citados: ${toneSummary}.`;
     detailQuote.textContent = wrapQuote(sample.q.text || 'Sin texto disponible');
     detailCitation.textContent = `— ${sample.q.participant || voice.name}, ${sample.q.formatted_date || sample.q.date || sample.q.year || 'fecha no especificada'}`;
     voiceFocus.quoteIndex = sample.index;
 
-    /* Enlace al acta publicada: la cita de la muestra vuelve a la fuente. */
+    /* Enlace al acta publicada: la cita vuelve a la fuente. */
     if (detailSource) {
       if (sample.q.source) {
         detailSource.hidden = false;
@@ -330,7 +331,7 @@ export function initVoiceExplorer({ quotes, openQuote, closeQuotePanel }) {
         detailSource.removeAttribute('href');
       }
     }
-    /* Contexto del corpus completo (no de la muestra): cuántas intervenciones
+    /* Contexto del corpus completo (no de los fragmentos citados): cuántas intervenciones
        son de esta voz en las 132 reuniones. Es el contraste que la sección
        «Las voces» no daba: 6 fragmentos curados frente a 483 intervenciones. */
     if (detailCorpus) {
@@ -385,7 +386,7 @@ export function initVoiceExplorer({ quotes, openQuote, closeQuotePanel }) {
     card.type = 'button';
     card.className = 'voice-card';
     card.setAttribute('aria-pressed', 'false');
-    card.setAttribute('aria-label', `Seleccionar ${voice.name}: ${voice.count} ${voice.count === 1 ? 'intervención' : 'intervenciones'} entre ${voice.minYear} y ${voice.maxYear}.`);
+    card.setAttribute('aria-label', `Seleccionar ${voice.name}: ${voice.count} ${voice.count === 1 ? 'fragmento citado' : 'fragmentos citados'} entre ${voice.minYear} y ${voice.maxYear}.`);
     card.innerHTML = `
       <span class="voice-card-index"></span>
       <span class="voice-card-name"></span>
@@ -396,7 +397,7 @@ export function initVoiceExplorer({ quotes, openQuote, closeQuotePanel }) {
       </span>`;
     card.querySelector('.voice-card-index').textContent = String(index + 1).padStart(2, '0');
     card.querySelector('.voice-card-name').textContent = voice.name;
-    card.querySelector('.voice-card-meta').textContent = `${voice.count} ${voice.count === 1 ? 'intervención' : 'intervenciones'}`;
+    card.querySelector('.voice-card-meta').textContent = `${voice.count} ${voice.count === 1 ? 'fragmento citado' : 'fragmentos citados'}`;
     card.querySelector('.voice-card-years').textContent = `${voice.minYear}–${voice.maxYear}`;
     ['hawkish', 'dovish', 'neutral'].forEach((tone) => {
       card.querySelector(`.voice-signal-bar .${tone}`).style.width = `${(voice.toneCounts[tone] / voice.count) * 100}%`;
@@ -408,9 +409,9 @@ export function initVoiceExplorer({ quotes, openQuote, closeQuotePanel }) {
   });
 
   /* Voz por defecto del directorio: Enrique Marshall Rivera. Es consejero en
-     el corpus completo (483 intervenciones, 116 reuniones) y tiene muestra
-     suficiente en la pieza para que el retrato no quede vacío. Si el nombre no
-     estuviera en esta muestra, queda el estado vacío de siempre. */
+     el corpus completo (483 intervenciones, 116 reuniones) y tiene fragmentos
+     citados suficientes para que el retrato no quede vacío. Si el nombre no
+     estuviera en la lista, queda el estado vacío de siempre. */
   const defaultVoiceName = 'Enrique Marshall Rivera';
   if (voices.some((voice) => voice.name === defaultVoiceName)) {
     selectVoice(defaultVoiceName);

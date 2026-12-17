@@ -229,7 +229,7 @@ export function initWordEvolution(quotesData = quotes) {
       }).join(' · ');
       return `${label === 'hawkish' ? 'Hawkish' : 'Dovish'}: ${current || 'sin registros'}`;
     }).join('   /   ');
-    readoutEl.textContent = readout || 'No hay términos suficientes en la muestra disponible.';
+    readoutEl.textContent = readout || 'No hay términos suficientes en los fragmentos citados.';
   };
 
   updateYear(PERIOD_START, 0);

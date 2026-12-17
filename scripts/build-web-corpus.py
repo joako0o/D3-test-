@@ -1,6 +1,10 @@
 #!/usr/bin/env python3
 """Create js/data/corpus.js (window.CORPUS) from the vendored FASE_2 results.
 
+Nota: la pieza es un laboratorio sin URL pública todavía. No se publican
+enlaces al repositorio de origen ni a un dominio; la procedencia se describe
+en data/fase-2/README.md y en la documentación interna.
+
 The browser must not download the 19 MB of data/fase-2: this script extracts
 only the aggregates the page actually reads, rounded and renamed, and writes a
 single classic script (`window.CORPUS`, same pattern as `window.QUOTES`).
@@ -189,7 +193,7 @@ def main() -> None:
     ]
 
     payload = {
-        "fuente": "joako0o/FASE_2",
+        "fuente": "actas RPM, Banco Central de Chile (2005-2015)",
         "universo": UNIVERSO,
         "resumen": {
             "filas": resumen["filas"],
@@ -224,7 +228,7 @@ def main() -> None:
     }
 
     OUTPUT.write_text(
-        "/* Generated from data/fase-2 (FASE_2 @ 9848cc7) by scripts/build-web-corpus.py. */\n"
+        "/* Generated from data/fase-2 by scripts/build-web-corpus.py. */\n"
         "/* Run `python3 scripts/build-web-corpus.py` to regenerate; do not edit manually. */\n"
         f"window.CORPUS = {json.dumps(payload, ensure_ascii=False, separators=(',', ':'))};\n",
         encoding="utf-8",

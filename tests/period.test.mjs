@@ -103,7 +103,9 @@ test('el HTML ya no promete 2000–2015, 16 años, 182 reuniones ni 17 participa
   assert.ok(html.includes('2005&ndash;2015'), 'debe declarar 2005–2015 en el marcado');
   assert.ok(html.includes('data-target="11"'), 'el contador de años debe ser 11');
   assert.ok(html.includes('data-target="132"'), 'el contador de reuniones debe ser 132');
-  assert.ok(html.includes('data-target="37"'), 'el contador de participantes debe ser 37');
+  assert.ok(html.includes('data-target="9725"'), 'el contador de intervenciones debe ser 9.725');
+  assert.ok(html.includes('data-target="55"'), 'el contador de actores debe ser 55');
+  assert.ok(!html.includes('data-target="99"'), 'no debe anunciarse 99 como tamaño de la pieza');
 });
 
 test('las dos tarjetas del epílogo apuntan a citas reales de quotes.js', () => {

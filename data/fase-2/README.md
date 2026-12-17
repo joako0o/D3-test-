@@ -1,12 +1,12 @@
-# Datos fuente FASE_2
+# Datos fuente
 
-Datos reales incorporados desde [`joako0o/FASE_2`](https://github.com/joako0o/FASE_2),
-para reemplazar progresivamente la maqueta de `js/data/quotes.js` en el
-scrollytelling.
+Datos reales incorporados al laboratorio (copia vendorizada del repositorio
+de análisis), para sustituir la maqueta inicial de `js/data/quotes.js`. La
+pieza aún no tiene URL pública: los enlaces al repositorio de origen no se
+publican en el sitio.
 
 ## Procedencia
 
-- Repositorio: `https://github.com/joako0o/FASE_2`
 - Commit incorporado: `9848cc75412b5ab06ab75f0c0b23fa7e4e3c5bea` (PR #7, 2026-12-16)
 - Periodo: 2005–2015
 - Corpus: 9.725 intervenciones
@@ -65,8 +65,8 @@ python3 scripts/select-crisis-particles.py
 ## Regla de uso
 
 Esta carpeta contiene la copia fuente y los agregados originales del commit
-`9848cc7`. No editar manualmente estos CSV: se re-vendorizan desde
-`joako0o/FASE_2`.
+`9848cc7`. No editar manualmente estos CSV: se re-vendorizan desde el
+repositorio de análisis.
 
 Las transformaciones para navegador NO van a `data/web/` (esa carpeta no
 existe). Van a `js/data/corpus.js` (`window.CORPUS`), que se genera con:

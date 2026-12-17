@@ -160,7 +160,7 @@ export function initActBrowser({ quotes, openQuote }) {
   }).sort((a, b) => a.date.localeCompare(b.date));
 
   if (!acts.length) return;
-  meta.textContent = `Muestra visible: ${acts.length} actas · ${acts.reduce((total, act) => total + act.count, 0)} fragmentos${excludedRows ? ` · ${excludedRows} fuera del período` : ''}`;
+  meta.textContent = `Actas con fragmento citado: ${acts.length} · ${acts.reduce((total, act) => total + act.count, 0)} fragmentos${excludedRows ? ` · ${excludedRows} fuera del período` : ''}`;
   [...new Set(acts.map((act) => act.year))].sort((a, b) => a - b).forEach((year) => {
     const option = document.createElement('option');
     option.value = String(year);
@@ -287,7 +287,7 @@ export function initActBrowser({ quotes, openQuote }) {
     } else {
       const emptyTerm = document.createElement('span');
       emptyTerm.className = 'acts-index-meta';
-      emptyTerm.textContent = 'sin términos directos en la muestra';
+      emptyTerm.textContent = 'sin términos directos en el fragmento';
       termList.appendChild(emptyTerm);
     }
 

@@ -4,8 +4,10 @@
  *   · «Corpus completo» — tono anual del corpus de 9.725 intervenciones
  *     (window.CORPUS.anios, de data/fase-2). VIVE ENTRE ±0,25: 9 de cada 10
  *     intervenciones son neutrales, así que el promedio se queda cerca de cero.
- *   · «Muestra curada» — el índice exploratorio (hawkish − dovish) / total de
- *     los 99 fragmentos de quotes.js, que se mueve entre ±0,9.
+ *   · «Fragmentos citados» — el índice exploratorio (hawkish − dovish) / total
+ *     de los fragmentos de quotes.js que la pieza cita, que se mueve entre ±0,9.
+ *     Es una capa visual (ilustrar cada señal), no la muestra analítica: los
+ *     resultados se calculan sobre el corpus completo.
  *
  * Antes el eje era fijo ±1 para todo: la serie real parecía una línea plana
  * pegada al cero. Ahora cada modo usa una escala ajustada a SUS datos
@@ -33,10 +35,10 @@ const MODE_COPY = {
       `El <em>score</em> del modelo no está calibrado: la escala se ajusta a los datos (±0,3), no a ±1.`,
   },
   muestra: {
-    aria: 'Índice exploratorio por año, agregado desde los 99 fragmentos visibles',
+    aria: 'Índice por año de los fragmentos citados en la pieza',
     note: () =>
-      `Índice de la <strong>muestra curada</strong>: (hawkish − dovish) / fragmentos con etiqueta de cada año. ` +
-      `Son 99 fragmentos elegidos a mano, no una proporción del corpus: se dibuja sobre su propia escala (±1).`,
+      `Índice de los <strong>fragmentos citados</strong>: (hawkish − dovish) / fragmentos con etiqueta de cada año. ` +
+      `Son extractos elegidos para ilustrar cada señal, no la muestra analítica: se dibuja sobre su propia escala (±1).`,
   },
 };
 

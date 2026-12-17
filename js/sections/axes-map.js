@@ -31,7 +31,7 @@ export function initD3Axes({ quotes, openQuote }) {
     .attr('width', width)
     .attr('height', height)
     .attr('role', 'img')
-    .attr('aria-label', 'Mapa de intervenciones: cada punto conserva su fecha, participante y fragmento')
+    .attr('aria-label', 'Mapa de fragmentos citados: cada punto conserva su fecha, participante y fragmento')
     .style('position', 'absolute')
     .style('inset', '0');
 
@@ -92,11 +92,11 @@ export function initD3Axes({ quotes, openQuote }) {
     .attr('y1', axisY).attr('y2', axisY);
 
   /* Capa de corpus: el tono anual de las 9.725 intervenciones (window.CORPUS),
-     dibujado con la MISMA métrica y el MISMO eje que los puntos de la muestra.
-     Los fragmentos curados se eligen para balancear hawkish/dovish y por eso
+     dibujado con la MISMA métrica y el MISMO eje que los puntos citados.
+     Los fragmentos citados se eligen para balancear hawkish/dovish y por eso
      viven lejos del cero; el corpus completo tiene 9 de cada 10 intervenciones
      neutrales y su promedio anual se queda pegado a la línea central (±0,25).
-     Ver los dos juntos es el punto: la muestra exagera la señal del corpus. */
+     Ver los dos juntos es el punto: el plano exagera la señal del corpus. */
   const corpusSeries = corpusYears()
     .filter((row) => Number.isFinite(Number(row.tono)))
     .map((row) => ({ date: new Date(row.anio, 6, 1), value: Number(row.tono), anio: row.anio, n: row.n }));
@@ -126,9 +126,8 @@ export function initD3Axes({ quotes, openQuote }) {
   }
 
   /* Puntos de dato nítidos en SVG. El enjambre 3D queda como atmósfera; este
-     plano es la lectura precisa de las 99 intervenciones dentro del rango
-     el período real del corpus (2005–2015) y el radio recupera la
-     magnitud del score de orientación. */
+     plano es la lectura precisa de los fragmentos citados dentro del período
+     real del corpus (2005–2015) y el radio recupera la magnitud del score. */
   const domainStart = PERIOD_DATE_START.getTime();
   const domainEnd = PERIOD_DATE_END.getTime();
   const axisQuotes = quotes
