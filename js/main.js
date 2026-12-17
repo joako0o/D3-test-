@@ -3499,14 +3499,16 @@ if (doorGroup.children.length > 0) {
   const baseDoorScale = (0.94 + 0.06 * doorEase) * heroMul * meetingMul;
   /* Captura la escala ya limitada del plano de La Reunión antes de que
      empiece el dolly. Sin este latch, al pasar crossT=0 el código volvía a
-     escribir la escala base y la puerta daba un salto de tamaño. */
+     escribir la escala base y la puerta daba un salto de tamaño.
+     El latch se mantiene en los DOS sentidos: antes se soltaba en cuanto
+     crossT bajaba (volviendo de La Sala a La Reunión), y la puerta reaparecía
+     con la escala base —~30 % más grande y más alta— mientras la cámara
+     deshacía el mismo recorrido. Solo se suelta al volver al plano estable
+     (crossT < 0,001), donde el tope responsive vuelve a aplicarse. */
   if (crossT < 0.001) {
     doorCrossScaleHold = 1;
   } else if (lastDoorCrossT <= 0.001 && crossT > 0.001) {
     doorCrossScaleHold = doorGroup.scale.x / Math.max(baseDoorScale, 1e-6);
-  }
-  if (crossT < lastDoorCrossT - 0.01) {
-    doorCrossScaleHold = 1;
   }
   doorGroup.scale.setScalar(baseDoorScale * doorCrossScaleHold);
   lastDoorCrossT = crossT;
