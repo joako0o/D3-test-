@@ -144,8 +144,7 @@ Cinco capas. La regla es que cada una solo puede depender de las de arriba.
 │   ├── sections/             · una sección de scrollytelling por archivo
 │   │   ├── act-browser.js      · "Navegador de actas"
 │   │   ├── voice-explorer.js   · "Las voces" — directorio editorial
-│   │   ├── timeline.js         · "Orientación por año" (D3, serie del corpus)
-│   │   └── chapter-rail.js     · índice fijo de capítulos
+│   │   └── timeline.js         · "Orientación por año" (D3, serie del corpus)
 │   ├── lib/three/            · Three.js r160 + addons (GLTF+Draco, BufferGeometryUtils, RoomEnvironment)
 │   ├── vendor/               · GSAP, ScrollTrigger, SplitText, CustomEase, D3, Lenis, Draco
 │   └── legacy/               · código no importado hoy (p. ej. dissolve.js), se conserva para retomar
@@ -285,7 +284,7 @@ Esto está escrito porque el proyecto llegó a tener **9.077 líneas en un solo
 y sin ninguna comprobación automática. Funcionaba, pero cada cambio era una
 apuesta. Las reglas de abajo existen para que no vuelva a pasar.
 
-El JS estaba igual de concentrado y ya no lo está: las cuatro secciones de
+El JS estaba igual de concentrado y ya no lo está: las tres secciones de
 scrollytelling viven en `js/sections/`, y `main.js` bajó de 4.742 a 3.395
 líneas (hoy ha vuelto a 4.285 con la puerta BCCh y su rig de luces, pero solo
 código de escena, no de secciones). Lo medido está en "Deuda estructural"; lo
@@ -624,9 +623,8 @@ lector pueda tocar nada (TBT).
    dos, con una dispersión enorme entre corridas). El `await` está acotado a
    100 ms, así que el peor caso es ese: la pinta anticipada se gana o no, pero
    nunca se paga más.
-3. **Las cuatro secciones de datos se construyen después de la primera pinta**
-   (`js/core/deferred-boot.js`): navegador de actas, voces, línea de tiempo e
-   índice de capítulos. Son ~1.500 nodos que
+3. **Las tres secciones de datos se construyen después de la primera pinta**
+   (`js/core/deferred-boot.js`): navegador de actas, voces y línea de tiempo. Son ~1.500 nodos que
    nadie ve en la portada. La cola es FIFO —el orden en que se crean los
    ScrollTrigger es parte del contrato—, corre una tarea por hueco y la cortina
    de carga **no se levanta hasta que están listas**.
@@ -644,7 +642,7 @@ lector pueda tocar nada (TBT).
    (`three.module.min.js`, 654 KB) más 4 addons sin minificar. `scripts/build-js.mjs`
    (esbuild, dependencia de desarrollo) los bundlea en **un solo `js/app.js`**:
    main.js + su grafo estático + three.js tree-shakeado desde el fuente modular
-   (`three@0.160.0`) + addons + las cuatro secciones, todo minificado. Se
+   (`three@0.160.0`) + addons + las tres secciones, todo minificado. Se
    eliminan el `<script type=importmap>` y ~14 peticiones de módulos que se
    encolaban sobre HTTP/1.1; queda fuera el código de three que no se usa
    (WebGPU, loaders de audio/SVG/TDS, OrbitControls…). **`js/app.js`: 707 KiB →
@@ -1031,12 +1029,10 @@ El orden sigue el arco de `docs/NARRATIVA.md` (actos I–V):
 4. **Acto IV — El Método** (`stagePipeline`): la idea y las dos señales (hawkish / dovish) en el encabezado y tres pasos verticales (fuente, criterio y ejemplos, clasificación guiada). En flujo normal, sin pin.
 5. **Acto V — Resultados** (`stageResults`): portada con las cifras del corpus (11 años, 132 reuniones, 9.725 intervenciones, 55 actores) y el alcance de lo que se mide; **orientación por año** (`stageTimeline`, una sola serie: tono anual del corpus completo); **las voces** (`stageVoices`, con el retrato del consejero en el corpus y el perfil temático) y **navegador de actas** (`stageActs`).
 6. **Cierre** (`stageClosing`): cifras, dos citas reales del corpus, fuente y vuelta al comienzo.
-7. **Índice de capítulos** (`#chapterRail`): siete destinos fijos que aparecen al salir de la portada.
 
 El orden del DOM no es estético: `cameraChoreographyStops` (`js/main.js`), la
 lista de secciones del HUD, los triggers de color/luz y la cola FIFO de
-`deferred-boot.js` lo leen. El capítulo `#chapterRail` apunta a esas mismas
-secciones: si se renombra una, actualizar el ancla y su `data-chapter`.
+`deferred-boot.js` lo leen.
 
 ## Datos
 
