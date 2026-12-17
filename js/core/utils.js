@@ -14,6 +14,22 @@ export const particleRandom = (index, salt = 0) => {
 
 export const clamp = (value, min, max) => Math.min(Math.max(value, min), max);
 
+/* Intensidad de la orientación de una cita, en [0, 1].
+ *
+ * El `score` de js/data/quotes.js es el score continuo del clasificador
+ * (`score_hd_continuo` de data/fase-2/resultados/clasificacion_wc600_9725.csv):
+ * positivo hacia hawkish, negativo hacia dovish. Lo que mide "cuánto" es la
+ * MAGNITUD; el signo ya lo expresa `label`. Antes se hacía clamp(score, 0, 1)
+ * sobre el valor con signo, así que TODAS las dovish (score ≈ −0,85) caían a
+ * 0 y colapsaban en la misma posición del eje. */
+export const getQuoteScoreMagnitude = (q) => {
+  const raw = q?.score;
+  /* 0 es un score válido (neutral exacto), así que no vale `Number(raw) || 0.7`:
+     lo que cuenta como «sin score» es null/undefined/vacío/NaN. */
+  if (raw === null || raw === undefined || raw === '' || !Number.isFinite(Number(raw))) return 0.7;
+  return clamp(Math.abs(Number(raw)), 0, 1);
+};
+
 /* Posición de una cita en el eje hawkish(+1)/dovish(−1).
  *
  * La comparten el mapa SVG de intervenciones y la nube de partículas: si
@@ -23,7 +39,7 @@ export const clamp = (value, min, max) => Math.min(Math.max(value, min), max);
  * recarga no mueva los puntos. */
 export const getQuoteAxisSentiment = (q) => {
   const label = q?.label || 'neutral';
-  const score = clamp(Number(q?.score) || 0.7, 0, 1);
+  const score = getQuoteScoreMagnitude(q);
   const seed = String(q?.date || '').length + String(q?.text || '').length;
   const x = Math.sin(seed * 9301 + 49297) * 233280;
   const seeded = x - Math.floor(x);

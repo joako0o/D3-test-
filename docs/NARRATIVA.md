@@ -47,8 +47,9 @@ explican cómo funciona el modelo. La explicación llega cuando ya no la
 necesita.
 
 **b) `stageCounters` dice "ANTES DE SEGUIR" en la posición 9 de 13.**
-Es una advertencia sobre el tamaño de la muestra (16 años declarados, 182
-reuniones, 99 fragmentos, 17 participantes). Llega cuando ya has seguido. Ese
+Es una advertencia sobre el tamaño de la muestra (once años declarados —
+2005–2015—, 132 reuniones y 9.725 intervenciones en el corpus, 99 fragmentos
+de 37 participantes en la pieza). Llega cuando ya has seguido. Ese
 mismo bloque, colocado al cerrar la metodología, es exactamente lo que hace
 falta antes de enseñar el primer resultado.
 
@@ -87,7 +88,7 @@ dispersión sin anunciar que empiezan los hallazgos.
 Cuatro movimientos y una sección nueva. El resto se queda donde está.
 
 **Por qué `stageTimeline` abre Resultados y no cierra:** es el único plano
-general que tienes (una línea por año, 2000–2015). Es el "esto es lo que
+general que tienes (una línea por año, 2005–2015). Es el "esto es lo que
 encontramos" que justifica las cuatro secciones de detalle que vienen detrás.
 Hoy está enterrado entre la metodología y el epílogo, donde no lo lee nadie.
 
@@ -143,7 +144,14 @@ sección y viaja con ella.
 
 ### Nota sobre los datos (afecta a lo que se puede prometer en Resultados)
 
-`js/data/quotes.js`: 99 citas, 17 participantes, 2001–2015 (faltan 2000, 2002, 2003
-y 2004), 35 hawkish / 35 dovish / 29 neutral, **0 citas con campo `source`** y
-el `score` es maqueta. Cualquier titular de Resultados tiene que sostenerse
-sobre eso, o el badge de "PROTOTIPO · DATOS DE PRUEBA" deja de ser suficiente.
+`js/data/quotes.js`: 99 citas, **37 participantes**, **2005–2015** (sin huecos),
+**33 hawkish / 33 dovish / 33 neutral**, cada cita con `id`, `meeting_id` y
+`source` que enlaza a la RPM original, y `score` real del modelo (con signo:
+positivo = hawkish, negativo = dovish).
+
+> Actualización 2026-12-16: la nota anterior decía «17 participantes,
+> 2001–2015, 35/35/29, 0 citas con `source`, score maqueta». Ya no es cierto:
+> el join con el corpus real está hecho y `quotes.js` se regenera con
+> `python3 scripts/build-particle-quotes.py` desde
+> `data/fase-2/candidatos-particulas.csv` y `candidatos-crisis.csv`. El badge
+> «PROTOTIPO · DATOS DE PRUEBA» se retiró de la pieza.

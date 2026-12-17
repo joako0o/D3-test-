@@ -12,6 +12,7 @@
 /* Misma URL (query incluida) que en main.js: con specifiers distintos el
    navegador instancia DOS módulos viewport.js, cada uno con su snapshot. */
 import { getViewportSize } from '../core/viewport.js?v=2';
+import { PERIOD_START, PERIOD_END, PERIOD_DATE_START, PERIOD_DATE_END } from '../core/period.js';
 
 let quotes = [];
 
@@ -74,7 +75,7 @@ export function initTimeline(quotesData = []) {
     /* El índice se agrega desde los registros visibles de quotes.js.
        Convención explícita: (hawkish − dovish) / total de fragmentos del año;
        neutral no desplaza el índice, pero sí permanece en el denominador. */
-    const years = d3.range(2000, 2016);
+    const years = d3.range(PERIOD_START, PERIOD_END + 1);
     const byYear = new Map(years.map((year) => [year, { year, hawkish: 0, dovish: 0, neutral: 0, total: 0 }]));
     const sourceYear = (q) => {
       const match = String(q.date || '').match(/^(\d{4})/);
@@ -109,8 +110,8 @@ export function initTimeline(quotesData = []) {
       });
       return ranges.map(([from, to]) => from === to ? String(from) : `${from}–${to}`).join(', ');
     };
-    const domainStart = new Date(2000, 0, 1);
-    const domainEnd = new Date(2015, 11, 31);
+    const domainStart = PERIOD_DATE_START;
+    const domainEnd = PERIOD_DATE_END;
     const x = d3.scaleTime().domain([domainStart, domainEnd]).range([0, innerW]);
     const y = d3.scaleLinear().domain([-1, 1]).range([innerH, 0]);
 

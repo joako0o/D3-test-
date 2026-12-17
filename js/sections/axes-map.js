@@ -14,7 +14,8 @@ import { pinQuote, axesState, focusReturn } from '../core/interaction-state.js';
 import { getViewportSize } from '../core/viewport.js?v=2';
 /* clamp llega de utils.js: se usaba THREE.MathUtils.clamp por costumbre, pero
    una sección de D3 no tiene por qué arrastrar Three.js para acotar un número. */
-import { clamp, getQuoteAxisSentiment } from '../core/utils.js';
+import { getQuoteAxisSentiment, getQuoteScoreMagnitude } from '../core/utils.js';
+import { PERIOD_DATE_START, PERIOD_DATE_END } from '../core/period.js';
 
 export function initD3Axes({ quotes, openQuote }) {
   const container = document.getElementById('d3-canvas');
@@ -47,7 +48,7 @@ export function initD3Axes({ quotes, openQuote }) {
   const innerH = height - margin.top - margin.bottom;
 
   const xScale = d3.scaleTime()
-    .domain([new Date(2000, 0, 1), new Date(2015, 11, 31)])
+    .domain([PERIOD_DATE_START, PERIOD_DATE_END])
     .range([margin.left, width - margin.right]);
 
   const yScale = d3.scaleLinear()
@@ -92,9 +93,10 @@ export function initD3Axes({ quotes, openQuote }) {
 
   /* Puntos de dato nítidos en SVG. El enjambre 3D queda como atmósfera; este
      plano es la lectura precisa de las 99 intervenciones dentro del rango
-     2000–2015 y el radio recupera el score de orientación. */
-  const domainStart = new Date(2000, 0, 1).getTime();
-  const domainEnd = new Date(2015, 11, 31).getTime();
+     el período real del corpus (2005–2015) y el radio recupera la
+     magnitud del score de orientación. */
+  const domainStart = PERIOD_DATE_START.getTime();
+  const domainEnd = PERIOD_DATE_END.getTime();
   const axisQuotes = quotes
     .map((q, index) => ({ q, index, date: new Date(q.date) }))
     .filter(({ date }) => date.getTime() >= domainStart && date.getTime() <= domainEnd);
@@ -134,7 +136,9 @@ export function initD3Axes({ quotes, openQuote }) {
       openQuote(d.index, { x: event.clientX, y: event.clientY });
     })
     .each(function ({ q }) {
-      const score = clamp(Number(q.score) || 0.7, 0, 1);
+      /* Magnitud, no valor con signo: las dovish (score ≈ −0,85) quedaban
+         con radio mínimo al pasar el negativo por clamp(score, 0, 1). */
+      const score = getQuoteScoreMagnitude(q);
       const radius = 2.8 + score * 2.1;
       const mark = d3.select(this);
       mark.select('.axes-data-halo')

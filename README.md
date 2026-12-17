@@ -1,6 +1,6 @@
 # In the Room Where Monetary Policy Happens
 
-Exploración interactiva de 16 años de reuniones de política monetaria en Chile (2000-2015). Un scrollytelling que combina datos textuales con indicadores macroeconómicos tradicionales.
+Exploración interactiva de once años de reuniones de política monetaria en Chile (2005-2015). Un scrollytelling que combina datos textuales con indicadores macroeconómicos tradicionales.
 
 ## Stack
 
@@ -28,7 +28,11 @@ npm run perf:willchange # comprueba que el halo no deja una capa de GPU retenida
 npm run lh           # Lighthouse real contra el sitio: puntaje y auditorías que restan
 npm run lint         # ESLint sobre el código propio: variables sin definir, imports sin usar…
 npm run format:check # Prettier sobre scripts/, tools/ y los JSON (format → los reescribe)
+npm test             # tests unitarios (node:test): período, taxonomía, eje de citas
 ```
+
+La integración continua (`.github/workflows/ci.yml`) corre `npm ci`, lint,
+formato, tests, build y `npm run check` en cada push a `main` y en cada PR.
 
 `npm run check` necesita las dependencias de desarrollo una sola vez
 (`npm install`).
@@ -128,6 +132,7 @@ Cinco capas. La regla es que cada una solo puede depender de las de arriba.
 │   │   ├── config.js         · cámara, luces, moneda, puerta, órbitas, La Sala, HERO
 │   │   ├── interaction-state.js · el ÚNICO puente entre las secciones DOM y la escena 3D
 │   │   ├── viewport.js       · getViewportSize() / isCompactWidth(), el tamaño del lienzo
+│   │   ├── period.js         · período del corpus (2005–2015): constantes y helpers
 │   │   └── utils.js          · particleRandom, clamp, getQuoteAxisSentiment (puros)
 │   ├── scene/
 │   │   ├── figures.js        · sistema de figuras (carga GLB, apila sobre pedestal, placeholders)
@@ -145,6 +150,12 @@ Cinco capas. La regla es que cada una solo puede depender de las de arriba.
 │   ├── vendor/               · GSAP, ScrollTrigger, SplitText, CustomEase, D3, Lenis, Draco
 │   └── legacy/               · código no importado hoy (p. ej. dissolve.js), se conserva para retomar
 └── js/README.md              · mapa y convenciones del código
+├── tests/                    · tests unitarios con node:test (`npm test`)
+│   ├── period.test.mjs          período, corpus CSV, copy sin cifras viejas, epílogo
+│   ├── topics.test.mjs          matcher por palabra (meta≠metal, peso≠pesado)
+│   └── quote-axis.test.mjs      eje hawkish/dovish, magnitud, trazabilidad id/source
+├── .github/workflows/ci.yml  CI: lint + formato + tests + build + check
+├── LICENSE                  ISC (ver § Licencia)
 ├── tools/
 │   ├── smoke-test.mjs     204 · `npm run check`
 │   └── build_door.py         generador paramétrico de la puerta BCCh (Blender, Cycles/EEVEE)
@@ -194,21 +205,23 @@ Es el archivo que hay que saber recorrer. Va en este orden:
 
 | Líneas | Región |
 |---|---|
-| 1–138 | imports, constantes del DOM, escena, cámara, luces, estado de módulo |
-| 139–250 | **tier de calidad 3D**: `deviceMemory`, GPU débil, techo de DPR, `window.__D3_PERF` |
-| 251–490 | precalentado de la escena (`warmUpScene`, texturas, introspección) |
-| 491–570 | figuras de La Sala + rig de luces de la puerta |
-| 571–813 | moneda, composición del hero |
-| 814–1836 | la puerta (Acto 2): respaldo procedural, GLB `Puerta_bcch_v3`, `BCCH_V3` + `buildOpenableBcchDoor()` |
-| 1837–1992 | enjambre de partículas (memoria trazable) |
-| 1993–2665 | órbitas de La Sala + `openQuote()` + navegación por teclado |
-| 2666–2837 | coreografía de cámara (`cameraChoreographyStops`) |
-| 2838–2902 | **DPR adaptable** (métrica de frame real) + **modo póster** (`enterPosterMode`) |
-| **2903–3731** | **`animate()`** — el bucle de render |
-| 3732–3926 | panel de cita, layout/resize, objetivos de partículas |
-| 3927–4141 | hook de señales, scrubber, hooks `?debug`, Lenis |
-| 4142–4854 | todos los `ScrollTrigger`, sección por sección |
-| 4855–5000 | "técnicas premium": color de fondo, parallax, velocidad de scroll |
+| 1–137 | imports (incl. `PERIOD_*` de `js/core/period.js`), constantes del DOM, escena, cámara, luces, estado de módulo |
+| 138–267 | **tier de calidad 3D**: `deviceMemory`, GPU débil, techo de DPR, `window.__D3_PERF` |
+| 268–429 | tier de calidad (cont.) + modo póster: qué GPU paga el 3D completo |
+| 430–621 | precalentado de la escena (`warmUpScene`, texturas, introspección) |
+| 622–698 | figuras de La Sala + rig de luces de la puerta (`doorLightGroup`) |
+| 699–989 | rig de luces de la puerta (spotlights dedicados) |
+| 990–1690 | la puerta (Acto 2): respaldo procedural, GLB `Puerta_bcch_v3`, `BCCH_V3` |
+| 1690–2032 | `buildOpenableBcchDoor()`: vano, jambas, bisagras, medallas |
+| 2033–2263 | enjambre de partículas (memoria trazable) |
+| 2264–2979 | órbitas de La Sala + `openQuote()` + navegación por teclado |
+| 2980–3072 | coreografía de cámara (`cameraChoreography`, `cameraChoreographyStops`) |
+| 3157–3222 | **modo póster** (`enterPosterMode`) |
+| **3223–3269** | **`animate()`** — orquestador de 19 líneas con el orden documentado |
+| 3271–4318 | las 17 fases del bucle: `updateClock` … `updateFigures`, `renderScene` |
+| 4319–4528 | panel de cita, layout/resize, objetivos de partículas, `get3DPosFromData` |
+| 4529–4696 | `initTextToParticlePOC`, `initParticleStoryScroll`, `updateScrubber` |
+| 4697–5714 | todos los `ScrollTrigger`, sección por sección, y el refresh final |
 
 Los números envejecen a cada commit. Para regenerar el mapa:
 
@@ -244,7 +257,7 @@ Dónde estaba el proyecto y dónde está ahora:
 |---|---|---|
 | `main.js` acapara el código | 4.742 líneas = **88 %** del JS propio | 4.285 = **55 %** (de 7.803 líneas propias, sin three.js ni vendor) |
 | Estado global suelto | **52 `let` de módulo** | **51**, y el estado compartido agrupado en objetos de `js/core/interaction-state.js` |
-| Una función hace demasiado | `animate()` = 485 líneas | `animate()` = **~640 líneas** — sin tocar, es el Paso 3 |
+| Una función hace demasiado | `animate()` = 485 líneas | `animate()` = **19 líneas** (orquestador); 17 funciones `update*`/`renderScene` con el orden documentado |
 | Secciones que no pertenecen ahí | 5 secciones dentro de `main.js` = **1.392 líneas** | **0** |
 | El archivo base del CSS es el que más pisa | `00-tokens-base.css`: **42 `!important`** de los 68 | igual, sin tocar |
 
@@ -253,9 +266,18 @@ Dónde estaba el proyecto y dónde está ahora:
 > `js/scene/build-door.js`), su rig de luces y el precalentado de shaders. Las
 > secciones siguen fuera: el crecimiento es de la escena, no del scrollytelling.
 
-Lo que queda es `animate()`, y es lo más delicado del archivo: ~640 líneas que
-actualizan seis sistemas por frame en un orden que importa y que nadie ha
-escrito. **El plan de salida** está en "Lo que aún está pendiente de ordenar".
+`animate()` ya no es una función de ~640 líneas: es un orquestador de 19
+líneas que fija el orden y delega en 17 funciones (`updateClock`,
+`updateDoorProgress`, `updateInputMixes`, `updateCoin`, `updateDoor`,
+`updateSwarm`, `updateFocus`, `updateParticleColors`,
+`updateParticlePositions`, `updateLights`, `updateCamera`, `updateRoomLight`,
+`updateFov`, `updateVeilAndFog`, `updateParticleOpacity`, `updateFigures`,
+`renderScene`). Ese orden —cada fase lee lo que dejó la anterior— está escrito
+en la cabecera de `animate()` y era invisible antes. La extracción fue
+literal: el AST de las 92 sentencias del bucle es idéntico antes y después
+(mismo orden y contenido; solo cambian los `return` que alimentan al
+orquestador). **El plan de salida** está en "Lo que aún está pendiente de
+ordenar".
 
 ## Cómo se trabaja en este repo
 
@@ -420,10 +442,21 @@ cita en el eje hawkish/dovish— la usaban el mapa SVG y la nube de partículas
 por separado. Ahora vive una sola vez en `js/core/utils.js`. Antes podían
 desincronizarse y nadie se habría enterado.
 
-**Paso 3 — partir `animate()`. ⬅ SIGUIENTE.**
-~640 líneas que actualizan seis sistemas distintos por frame. Cada uno tiene su
-propio estado y se puede extraer a `update<Sistema>(t, dt)`. Este es el que más
-cuidado pide: el orden de las actualizaciones importa y no está documentado.
+**Paso 3 — partir `animate()`. ✅ HECHO.**
+Era una función de ~640 líneas que actualizaba seis sistemas por frame en un
+orden que importaba y que nadie había escrito. Ahora es un orquestador de 19
+líneas con el orden documentado en su cabecera, que llama a 17 funciones
+`update<Fase>()` (más `renderScene()`). El refactor no cambia ni un píxel: el
+AST de las 92 sentencias del bucle es idéntico antes y después.
+
+> **Cómo se validó.** El diff de píxeles por sí solo no bastaba: las
+> capturas del hero y de La Sala tienen animación continua y el propio ruido
+> de dos pasadas del mismo build llega al 8 %. La prueba que sí decide es la
+> equivalencia estructural (92 sentencias, mismo orden, mismo contenido) más
+> `npm run check` y `npm test` en verde. Las cifras de `npm run shots` quedan
+> como red adicional para las once secciones deterministas.
+
+Ya no queda deuda del plan.
 
 **Cómo se valida un paso de estos.** Antes no había forma de verificar un
 refactor de este tamaño; ahora hay tres redes:
@@ -443,8 +476,14 @@ Con una excepción que hay que saber leer: **el hero y La Sala tienen animación
 continua** (la moneda gira, las partículas orbitan). Ahí el diff numérico sale
 alto —10 % en el hero— sin que haya cambiado nada, porque las dos capturas
 pillan la moneda en distinta fase de giro. En esas dos secciones el diff no
-decide: hay que mirar las dos imágenes. Las once restantes sí son deterministas
-y en el Paso 2 quedaron todas por debajo del 0,4 %.
+decide: hay que mirar las dos imágenes.
+
+Mejor todavía: **mide primero tu propio ruido**. Dos pasadas del MISMO build ya
+difieren entre 0,08 % y 1,8 % en las secciones sin hero (las partículas
+oscilan igual entre dos fotos) y hasta 8 % en el hero, así que un umbral fijo
+del 0,5 % puede dar falsos positivos. Para el Paso 3 la red que sí decidió fue
+`npm run check` + `npm test` y la **equivalencia estructural** de las 92
+sentencias del bucle (mismo orden y contenido antes y después).
 
 **Lo que NO conviene tocar todavía:** los `style="..."` inline que quedan en
 `index.html` son de la maqueta original y varios los pisa GSAP en caliente;
@@ -996,11 +1035,23 @@ sonda lo medía, así que leía los valores del relato en curso y no los suyos.)
 
 ## Datos
 
-Los datos son preliminares (maquetación). El dataset real proviene de transcripciones de reuniones de política monetaria del Banco Central de Chile.
+El corpus son las transcripciones de las reuniones de política monetaria (RPM)
+del Banco Central de Chile entre **2005 y 2015**: **132 reuniones**, **9.725
+intervenciones**, **55 actores**. La pieza muestra **99 fragmentos** de **37
+participantes** (33 hawkish, 33 dovish, 33 neutral), elegidos sobre el corpus
+completo y con `id`, `meeting_id` y `source` (enlace a la RPM original) en
+cada cita.
+
+- Corpus bruto: `data/fase-2/corpus_bcch_2005_2015.csv` (con celdas entrecomilladas con saltos de línea: son 16.237 líneas físicas para 9.725 filas reales).
+- Citas de la pieza: `js/data/quotes.js`, **generado** por `python3 scripts/build-particle-quotes.py` (no se edita a mano).
+- El período vive en un solo sitio: `js/core/period.js` (`PERIOD_START`, `PERIOD_END`, `PERIOD_YEARS`, `PERIOD_LABEL`).
 
 ## Licencia
 
-ISC
+ISC — ver el archivo [`LICENSE`](LICENSE).
+
+Los datos del corpus pertenecen al Banco Central de Chile y se citan con
+enlace a la reunión original; el código y la pieza son de este repositorio.
 
 ## Nivel premium (en progreso)
 

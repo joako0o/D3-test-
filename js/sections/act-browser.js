@@ -9,7 +9,8 @@
  * dárselas. Nada de leer variables de otro archivo por la puerta de atrás.
  */
 import { pinQuote } from '../core/interaction-state.js';
-import { normalizeTopicText } from '../data/topics.js';
+import { normalizeTopicText, topicHasTerm } from '../data/topics.js';
+import { PERIOD_START, PERIOD_END } from '../core/period.js';
 
 export function initActBrowser({ quotes, openQuote }) {
   const list = document.getElementById('actsList');
@@ -68,11 +69,12 @@ export function initActBrowser({ quotes, openQuote }) {
   ].map((term) => ({ ...term, normalized: normalizeTopicText(term.key) }));
 
   const eras = [
-    { id: 'E1', name: 'Despegue', from: 2000, to: 2003 },
-    { id: 'E2', name: 'Fiebre', from: 2004, to: 2007 },
-    { id: 'E3', name: 'Crisis', from: 2008, to: 2009 },
-    { id: 'E4', name: 'Normalización', from: 2010, to: 2014 },
-    { id: 'E5', name: 'Giro', from: 2015, to: 2015 },
+    /* Eras del corpus real (2005–2015). Antes había «Despegue 2000–2003» y
+       «Fiebre 2004–2007», dos tramos donde el corpus no tiene una sola fila. */
+    { id: 'E1', name: 'Fiebre', from: PERIOD_START, to: 2007 },
+    { id: 'E2', name: 'Crisis', from: 2008, to: 2009 },
+    { id: 'E3', name: 'Normalización', from: 2010, to: 2014 },
+    { id: 'E4', name: 'Giro', from: 2015, to: 2015 },
   ];
   const svgNS = 'http://www.w3.org/2000/svg';
   const makeSvg = (tag, attrs = {}) => {
@@ -102,7 +104,9 @@ export function initActBrowser({ quotes, openQuote }) {
   };
   const formatListDate = (date, year) => compactViewport() ? formatReaderDate(date, year) : formatDate(date, year);
   const getEra = (year) => eras.find((era) => year >= era.from && year <= era.to) || { id: '—', name: 'fuera de período' };
-  const getTerms = (row) => termDictionary.filter((term) => row.normalizedText.includes(term.normalized));
+  /* Por palabra, no por subcadena: `meta` no debe caer dentro de `metal`
+     ni `peso` dentro de `pesado`. Mismo matcher que el resto de la pieza. */
+  const getTerms = (row) => termDictionary.filter((term) => topicHasTerm(row.normalizedText, term.normalized));
   const getTone = (q) => ['hawkish', 'dovish', 'neutral'].includes(q.label) ? q.label : 'neutral';
   const toneText = { hawkish: 'Hawkish', dovish: 'Dovish', neutral: 'Neutral', mixed: 'Mixta' };
   const toneDetail = { hawkish: 'restrictiva', dovish: 'expansiva', neutral: 'sin orientación dominante' };
@@ -111,10 +115,9 @@ export function initActBrowser({ quotes, openQuote }) {
   let excludedRows = 0;
   quotes.forEach((q, index) => {
     const year = sourceYear(q);
-    /* El navegador respeta el período declarado de la pieza. El registro
-       1985 del fixture queda contabilizado como fuera de período, no
-       mezclado silenciosamente con las actas 2000–2015. */
-    if (!Number.isFinite(year) || year < 2000 || year > 2015) {
+    /* El navegador respeta el período real del corpus (2005–2015). Un
+       registro fuera de él se contabiliza aparte, no se mezcla en silencio. */
+    if (!Number.isFinite(year) || year < PERIOD_START || year > PERIOD_END) {
       excludedRows += 1;
       return;
     }

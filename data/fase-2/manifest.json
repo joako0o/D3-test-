@@ -1,10 +1,7 @@
 {
   "version": "proyecto_esencial_v1",
   "modelo_formal": "W+C+600",
-  "periodo": [
-    2005,
-    2015
-  ],
+  "periodo": [2005, 2015],
   "commit_historico_pre_condensacion": "7aa63cc",
   "sha256": {
     "README.md": "f7c37a46c2f0fd9ae1ad1c407bedc4a5104db24ce93f8c71d374b81609dd44ec",

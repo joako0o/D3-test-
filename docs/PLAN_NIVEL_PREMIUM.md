@@ -40,7 +40,7 @@ Tu moneda y tu puerta son **dos figuras**, no un universo. La estrategia es crea
 | **Termómetro / Vela de precio** | Presión inflacionaria | Menciones de inflación |
 | **Árbol / brote** | Crecimiento, holgura, "crecer con la historia" | Crecimiento económico |
 | **Manuscrito / volumen** | El acta, la pieza de archivo | Fuente trazable |
-| **Biblioteca de libros** | Corpus de 182 reuniones | Corpus total |
+| **Biblioteca de libros** | Corpus de 132 reuniones | Corpus total |
 | **Campana** | Inicio/fin de reunión | Reunión |
 
 Cada figura **no tiene que ser ultra-realista**: bajo luces de neblina y un material consistente (oro, obsidiana, azul), una silueta low-poly se ve premium.
@@ -73,7 +73,7 @@ El tema es **política monetaria**, no un compositor. Meter música de Pendereck
 - [ ] **Capas de profundidad del hero:** asegurar que las partículas que pasan detrás de la moneda queden delante de la puerta, respetando el orden moneda → partículas → puerta.
 
 ### Fase 1.5 — Ya implementado (Núcleo "una sola sala")
-- [ ] **HUD de La Sala de Deliberaciones** (`#chapterHud`): "La Sala de Deliberaciones · 16 años · un mismo espacio". — ⚠️ *Corregido en revisión 2026-08-30: NO existe en el código. Estaba marcado como hecho por error.*
+- [ ] **HUD de La Sala de Deliberaciones** (`#chapterHud`): "La Sala de Deliberaciones · once años · un mismo espacio". — ⚠️ *Corregido en revisión 2026-08-30: NO existe en el código. Estaba marcado como hecho por error.*
 - [x] **Gabinete de figuras** (`#figureCabinet`): lista las 6 figuras planeadas y su estado `buscando / por modelar / listo`.
 - [x] **Sistema de figuras con placeholder** (`js/scene/figures.js`): si el `.glb` no existe, dibuja un icosaedro + halo; si existe, lo carga y normaliza.
 - [x] **Nube de partículas nunca se apaga**: mínimo de atmósfera en todos los capítulos (antes caía a casi cero en algunos stages).

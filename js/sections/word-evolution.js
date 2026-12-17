@@ -10,6 +10,7 @@
  *     scripts clásicos ANTES del módulo, así que están disponibles.
  */
 import { normalizeTopicText } from '../data/topics.js';
+import { PERIOD_START, PERIOD_END, PERIOD_SPAN } from '../core/period.js';
 
 let quotes = [];
 
@@ -44,7 +45,7 @@ export function initWordEvolution(quotesData = quotes) {
   d3.select(svg).selectAll('*').remove();
   svg.removeAttribute('viewBox');
 
-  const years = d3.range(2000, 2016);
+  const years = d3.range(PERIOD_START, PERIOD_END + 1);
   const labels = ['hawkish', 'dovish'];
   const candidateTerms = [
     'inflación', 'precios', 'expectativas', 'tasa', 'tasas', 'aumento', 'subir', 'mantener', 'bajar', 'alza', 'riesgo',
@@ -122,7 +123,7 @@ export function initWordEvolution(quotesData = quotes) {
     : { top: 42, right: 128, bottom: 42, left: 72 };
   const laneGap = compactChart ? (H < 220 ? 25 : 34) : 42;
   const laneHeight = (H - margin.top - margin.bottom - laneGap) / 2;
-  const x = d3.scaleLinear().domain([2000, 2015]).range([margin.left, W - margin.right]);
+  const x = d3.scaleLinear().domain([PERIOD_START, PERIOD_END]).range([margin.left, W - margin.right]);
   const svgEl = d3.select(svg)
     .attr('viewBox', `0 0 ${W} ${H}`)
     /* Si el ratio del contenedor cambia entre el init y el redibujo, 'meet'
@@ -132,7 +133,7 @@ export function initWordEvolution(quotesData = quotes) {
   const chartGroup = svgEl.append('g').attr('class', 'word-chart-group');
   const cursor = svgEl.append('line')
     .attr('class', 'word-cursor')
-    .attr('x1', x(2000)).attr('x2', x(2000))
+    .attr('x1', x(PERIOD_START)).attr('x2', x(PERIOD_START))
     .attr('y1', margin.top - 4).attr('y2', H - margin.bottom + 3);
   const series = [];
 
@@ -165,7 +166,7 @@ export function initWordEvolution(quotesData = quotes) {
     const labelMaxY = laneBottom - (compactChart ? 3 : 4);
     const labelPositions = new Map();
     const labelSpecs = laneTerms.map((item, rank) => {
-      const finalValue = formatValue(label, item, 2015);
+      const finalValue = formatValue(label, item, PERIOD_END);
       return { rank, desired: y(finalValue) + (rank - 1) * labelGap };
     }).sort((a, b) => a.desired - b.desired);
     let nextLabelY = labelMinY;
@@ -206,14 +207,14 @@ export function initWordEvolution(quotesData = quotes) {
 
   years.forEach((year) => {
     const tick = compactChart
-      ? [2000, 2005, 2010, 2015].includes(year)
-      : ((year - 2000) % 3 === 0 || year === 2015);
+      ? [PERIOD_START, PERIOD_START + 3, PERIOD_START + 6, PERIOD_END].includes(year)
+      : ((year - PERIOD_START) % 3 === 0 || year === PERIOD_END);
     if (!tick) return;
     svgEl.append('text').attr('class', 'word-axis-label').attr('x', x(year)).attr('y', H - 12).attr('text-anchor', 'middle').text(year);
   });
 
   const updateYear = (year, reveal = 1) => {
-    const safeYear = Math.round(d3.max([2000, Math.min(2015, year)]));
+    const safeYear = Math.round(d3.max([PERIOD_START, Math.min(PERIOD_END, year)]));
     yearEl.textContent = safeYear;
     cursor.attr('x1', x(safeYear)).attr('x2', x(safeYear));
     series.forEach((item) => {
@@ -231,13 +232,13 @@ export function initWordEvolution(quotesData = quotes) {
     readoutEl.textContent = readout || 'No hay términos suficientes en la muestra disponible.';
   };
 
-  updateYear(2000, 0);
+  updateYear(PERIOD_START, 0);
   const onPointerMove = (event) => {
     const rect = svg.getBoundingClientRect();
     const localX = ((event.clientX - rect.left) / rect.width) * W;
     updateYear(x.invert(localX), 1);
   };
-  const onPointerLeave = () => updateYear(2000 + 15 * 0.5, 1);
+  const onPointerLeave = () => updateYear(PERIOD_START + PERIOD_SPAN * 0.5, 1);
   svg.addEventListener('pointermove', onPointerMove);
   chartWrap?.addEventListener('pointerleave', onPointerLeave);
   wordEvolutionDisposers.push(() => {
@@ -268,7 +269,7 @@ export function initWordEvolution(quotesData = quotes) {
     scrub: true,
     onUpdate: (self) => {
       const reveal = d3.min([1, d3.max([0, (self.progress - 0.08) / 0.52])]);
-      updateYear(2000 + self.progress * 15, reveal);
+      updateYear(PERIOD_START + self.progress * PERIOD_SPAN, reveal);
     },
   });
   wordEvolutionDisposers.push(() => wordEvolutionST.kill());

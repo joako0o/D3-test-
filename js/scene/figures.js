@@ -108,7 +108,7 @@ export const FIGURE_DEFS = [
   {
     id: 'corpus',
     label: 'Corpus',
-    subtitle: '182 reuniones de referencia',
+    subtitle: '132 reuniones de referencia',
     glb: 'figures/corpus.glb',
     available: false,
     x: -4.6, y: 0, z: -5.6,

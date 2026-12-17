@@ -35,6 +35,7 @@ import {
   deferBoot, onDeferredBootDone, deferredBootState, flushDeferredBoot, deferredBootDone,
 } from './core/deferred-boot.js';
 import { particleRandom, getQuoteAxisSentiment, frameDamp, frameDampT } from './core/utils.js';
+import { PERIOD_START, PERIOD_END, PERIOD_YEARS, PERIOD_LABEL, PERIOD_SPAN } from './core/period.js';
 
 /* D3 a pedido.
    `js/vendor/d3.min.js` son 91 KiB (273 KB sin comprimir) que la portada no
@@ -2147,6 +2148,13 @@ const totalQuotes = quotes.length;
 const uniqueParticipants = new Set(quotes.map(q => q.participant)).size;
 const counterItems = document.querySelectorAll('[data-counter]');
 if (counterItems.length >= 4) {
+  /* Los cuatro contadores salen del dato, no del marcado: antes el primero
+     decía «16 años / 2000–2015» y el segundo «182 reuniones», cifras que el
+     corpus real (2005–2015, 132 reuniones) no sostiene. */
+  counterItems[0].querySelector('.counter-number').dataset.target = PERIOD_YEARS.length.toString();
+  counterItems[0].querySelector('.counter-label small').textContent = PERIOD_LABEL;
+  counterItems[1].querySelector('.counter-number').dataset.target = '132';
+  counterItems[1].querySelector('.counter-label').innerHTML = 'reuniones en el corpus';
   counterItems[2].querySelector('.counter-number').dataset.target = totalQuotes.toString();
   counterItems[3].querySelector('.counter-number').dataset.target = uniqueParticipants.toString();
 }
@@ -3212,998 +3220,1090 @@ function enterPosterMode() {
   console.info('[perf] Modo póster: la escena 3D queda como imagen fija (DPR 0,75 no fue suficiente). El relato sigue en el DOM.');
 }
 
+/* ────────────────────────────────
+   animate() — el bucle de render, en fases ordenadas.
+
+   Antes esto era una función de ~990 líneas que actualizaba seis sistemas
+   por frame en un orden que importaba y nadie había escrito. Ahora cada
+   sistema vive en su propia función y este bucle SOLO fija el orden. El
+   orden NO es alfabético ni de gusto: cada fase lee lo que dejó la anterior.
+
+     0. updateClock          → now, frameDt, time (muestrea el delta real)
+     1. updateDoorProgress   → crossT → roomExitT / crossEff / roomPresence
+     2. updateInputMixes     → particleStoryMix, smoothMouseX/Y (frameDamp)
+     3. updateCoin           → moneda, halo y reflejo (depende de `time`)
+     4. updateDoor           → puerta + luces del pórtico → doorVisOpacity
+     5. updateSwarm          → grupo de partículas → roomSwarmT/Lead/roomWarm
+                               (depende de roomPresence y time)
+     6. updateFocus          → voz/acta/cita → mixes (depende de frameDt)
+     7. updateParticleColors → color por partícula (depende de roomWarm y mixes)
+     8. updateParticlePositions → posiciones (depende de roomSwarmT, mixes, time)
+     9. updateLights         → luces de la moneda (depende de doorVisOpacity)
+    10. updateCamera         → cámara + z del enjambre (depende de roomSwarmT/Lead,
+                               crossEff, roomExitT)
+    11. updateRoomLight      → luz interior (depende de roomPresence)
+    12. updateFov            → fov (depende de crossEff)
+    13. updateVeilAndFog     → niebla + veilShape (depende de crossEff, roomExitT)
+    14. updateParticleOpacity→ opacidad de la nube (depende de veilShape y roomSwarmT)
+    15. updateFigures        → figuras + órbitas (depende de roomExitT, time)
+    16. renderScene          → renderer.render + DPR adaptativo (depende de `now`)
+──────────────────────────────── */
 function animate() {
-  /* El tiempo de frame REAL: cuántos ms han pasado desde que corrió el
-     frame anterior. Es lo que ve el ojo, y es la métrica que debe gobernar
-     el DPR — no el coste de CPU de renderer.render(), que era la anterior:
-     en una iGPU el CPU despacha los draws en ~10 ms y la GPU se queda
-     atrás pintando, así que la métrica vieja decía "todo bien" a 25 fps.
-     Con ese número el adaptable nunca bajaba el DPR y la portada y la
-     puerta se arrastraban en los portátiles de gama media.
-     El parón por pestaña en segundo plano se descarta con `hiddenStale`
-     (visibilitychange), no con un tope de ms: a 2 fps los deltas son de
-     500 ms y cuentan; lo único que no cuenta es el primer frame tras
-     volver de segundo plano. */
-  frameCount++;
-  const now = performance.now();
-  /* dt real de ESTE frame (ms), con tope de 100: tras un stall (pestaña en
-     segundo plano, GC, otra pestaña) se recupera a ~6 frames por frame en
-     vez de teletransportarse. Lo alimentan los frameDamp de abajo: el lerp
-     clásico por frame (`x = lerp(x, target, coef)`) converge 2,4× más
-     rápido en un monitor de 144 Hz que en uno de 60 Hz —coef es una
-     fracción POR FRAME, no por tiempo—; a 30 fps, además, se arrastraba.
-     frameDamp re-deriva el coeficiente para el dt real, así la velocidad de
-     convergencia es la misma en cualquier refresco (investigación en
-     README → "Independiente del refresco"). */
-  const frameDt = lastFrameNow > 0 ? Math.min(now - lastFrameNow, 100) : (1000 / 60);
-  if (lastFrameNow > 0 && adaptiveArmed) {
-    if (hiddenStale) {
-      hiddenStale = false;
-    } else {
-      const frameDelta = now - lastFrameNow;
-      /* Un delta de 2 s+ es navegación, no GPU: no lo dejamos arruinar la
-         media. Con 2 s de tope, el parón típico de cambiar de pestaña
-         (rAF pausado) ya no llega: visibilitychange lo marca primero. */
-      if (frameDelta < 2000) frameSamples.push(frameDelta);
-    }
-  }
-  lastFrameNow = now;
-  const time = clock.getElapsedTime();
-  /* crossT es SOLO la entrada por la puerta. `exitT` ya no invierte esa
-     animación: al pasar de La Sala a El Método la sala se disuelve y la cámara
-     vuelve a la coreografía general sin mostrar un regreso por el umbral. */
-  const roomExitT = THREE.MathUtils.smoothstep(exitT, 0, 1);
-  const crossEff = crossT;
-  const roomPresence = crossT * (1 - roomExitT);
-  /* Apertura física de las hojas (pivotes en las bisagras, como el Blender):
-     cerrada en portada, abre al cruzar el umbral y vuelve a cerrar al volver. */
-  /* La fachada ya no se gobierna aquí: su fundido de entrada (Acto 2) vive
-     junto al fade de la puerta, donde ya está calculado doorVisOpacity. */
-  if (doorInteriorMeshes.length) {
-    /* El vestíbulo enmarca el umbral mientras se abre; una vez que la cámara
-       lo cruza se retira para no interponerse entre ella y La Sala. */
-    const interiorOn = crossT < 0.55;
-    for (let i = 0; i < doorInteriorMeshes.length; i++) doorInteriorMeshes[i].visible = interiorOn;
-  }
-  if (doorPivotL && doorPivotR) {
-    /* Respaldo procedural: queda oculto cuando el GLB BCCH está disponible. */
-    const openT = THREE.MathUtils.smoothstep(crossT, 0.14, 0.72);
-    const openRad = THREE.MathUtils.degToRad(85) * openT;
-    doorPivotL.rotation.z = openRad * (doorPivotL.userData.openSign || 1);
-    doorPivotR.rotation.z = openRad * (doorPivotR.userData.openSign || -1);
-  }
-  if (bcchPivotL && bcchPivotR) {
-    /* El GLB subido por el usuario no traía pivotes, así que lo partimos en
-       marco + hoja izquierda + hoja derecha y abrimos SUS propias hojas.
-       La apertura arranca ANTES y termina ANTES que el dolly: si abría
-       lento (0.10→0.66) la puerta seguía casi cerrada al inicio y tapaba a
-       La Sala justo cuando el lector esperaba verla. */
-    const openT = THREE.MathUtils.smoothstep(crossT, 0.04, 0.42);
-    const openRad = THREE.MathUtils.degToRad(78) * openT;
-    bcchPivotL.rotation.y = openRad;
-    bcchPivotR.rotation.y = -openRad;
-  }
-  if (doorGlowMat) {
-    /* Destello breve de umbral, no pared. El plano cálido se enciende apenas
-       se abre la puerta y se apaga antes de que la estatua quede encuadrada;
-       así no aparece la “figura” color piel que tapaba la entrada. */
-    const glowIn = THREE.MathUtils.smoothstep(crossT, 0.02, 0.22);
-    const glowOut = 1 - THREE.MathUtils.smoothstep(crossT, 0.32, 0.52);
-    const glowT = glowIn * glowOut;
-    doorGlowMat.opacity = 0.10 * glowT;
-    doorGlowMat.emissiveIntensity = 0.03 + 0.42 * glowT;
-  }
-  particleStoryKeys.forEach((key) => {
-    particleStoryMix[key] = frameDamp(
-      particleStoryMix[key],
-      particleStoryTarget[key],
-      reduceMotion ? 1 : 0.14,
-      frameDt
-    );
-  });
-  smoothMouseX = frameDamp(smoothMouseX, mouseX, 0.06, frameDt);
-  smoothMouseY = frameDamp(smoothMouseY, mouseY, 0.06, frameDt);
-  if (!isDragging) { dragRotY = frameDamp(dragRotY, 0, 0.05, frameDt); dragRotX = frameDamp(dragRotX, 0, 0.05, frameDt); }
-  if (coin.children.length > 0) {
-    if (coinBirth < 0) coinBirth = time;
-    const tElapsed = time - coinBirth;
-    const introT = Math.min(tElapsed / (reduceMotion ? 1.2 : 1.8), 1);
-    const introEase = 1 - Math.pow(1 - introT, 3);
-    const motionScale = reduceMotion ? 0.12 : 1;
-    /* Giro sobre su eje Y (como al inicio): la moneda rota completa,
-       no un balanceo. swaySpeedY es rad/s (~0.45 → una vuelta cada ~14s). */
-    coin.rotation.y = tElapsed * C.swaySpeedY * introEase * motionScale
-      + smoothMouseX * (HERO_DOOR_LOCKUP ? 0.08 : 0.22) * motionScale
-      + dragRotY;
-    coin.rotation.x = (HERO_DOOR_LOCKUP ? -0.11 : C.tiltBase)
-      + (HERO_DOOR_LOCKUP ? 0.018 : C.tiltOscillation) * Math.sin(tElapsed * C.tiltSpeed * motionScale)
-      + smoothMouseY * -0.12 * motionScale + dragRotX;
-    coin.position.y = C.baseY + C.floatAmount * Math.sin(tElapsed * C.floatSpeed * motionScale) * motionScale;
-    mouseLight.position.set(smoothMouseX * 2.5, CONFIG.coin.baseY + smoothMouseY * -1.8, 4.0);
-    coin.getWorldPosition(projectedPos);
-    projectedPos.project(camera);
-    /* Snapshot, no lectura viva: leer clientWidth aquí dentro fuerza un
-       reflujo cada frame (ver js/core/viewport.js). */
-    const vp = getViewportSnapshot();
-    const coinScreenX = (projectedPos.x * 0.5 + 0.5) * vp.width;
-    const coinScreenY = (-projectedPos.y * 0.5 + 0.5) * vp.height;
-    haloWrap.style.transform = `translate3d(${coinScreenX}px, ${coinScreenY}px, 0)`;
+  const { now, frameDt, time } = updateClock();
+  const { roomExitT, crossEff, roomPresence } = updateDoorProgress(crossT);
+  updateInputMixes(frameDt);
+  updateCoin(time);
+  const doorVisOpacity = updateDoor(frameDt);
+  const { roomSwarmT, roomSwarmLead, roomWarm } = updateSwarm({ roomPresence, time });
+  const { focusName, activeQuoteIndex, voiceStageMix, actStageMix, quoteStageMix } = updateFocus(frameDt);
+  updateParticleColors({ roomWarm, voiceStageMix, actStageMix, quoteStageMix, focusName, activeQuoteIndex });
+  updateParticlePositions({ roomSwarmT, frameDt, time, voiceStageMix, actStageMix, focusName });
+  updateLights(doorVisOpacity);
+  updateCamera({ roomSwarmLead, roomSwarmT, crossEff, roomExitT });
+  updateRoomLight(roomPresence);
+  updateFov(crossEff);
+  const veilShape = updateVeilAndFog({ crossEff, roomExitT });
+  updateParticleOpacity({ roomSwarmT, veilShape });
+  updateFigures({ roomExitT, time });
+  renderScene(now);
+}
 
-    coinFade = THREE.MathUtils.clamp(1 - (scatterProgress / 0.45), 0, 1);
-    if (objectReflection) {
-      if (HERO_DOOR_LOCKUP) {
-        objectReflection.style.opacity = '0';
-      } else {
-        const reflectionDistance = Math.max(20, coinTargetPx * 0.48);
-        objectReflection.style.transform = `translate3d(${coinScreenX}px, ${coinScreenY + reflectionDistance}px, 0) scale(${0.82 + coinFade * 0.18})`;
-        objectReflection.style.opacity = (coinFade * 0.46).toFixed(3);
-      }
-    }
-    coin.visible = (currentStage === 1) && (coinFade > 0.01);
-    if (HERO_DOOR_LOCKUP) coin.position.z = 0.55;
-    if (coin.visible) {
-      /* Con opacidad completa la moneda va por el pase OPAQUE: el blending
-         alfa paga la lectura y escritura del frame buffer incluso con
-         alfa = 1, y en GPUs débiles ese coste es desproporcionado
-         (investigación en README → Rendimiento del 3D). A coinFade = 1 —
-         casi todo el hero— los píxeles son idénticos; solo se cambia a
-         pase de blending durante el fundido hacia La Reunión. */
-      const coinTransparent = coinFade < 0.999;
-      for (let i = 0; i < coinMats.length; i++) {
-        coinMats[i].transparent = coinTransparent;
-        coinMats[i].opacity = coinFade;
-      }
-    }
+function updateClock() {
+frameCount++;
+const now = performance.now();
+/* dt real de ESTE frame (ms), con tope de 100: tras un stall (pestaña en
+   segundo plano, GC, otra pestaña) se recupera a ~6 frames por frame en
+   vez de teletransportarse. Lo alimentan los frameDamp de abajo: el lerp
+   clásico por frame (`x = lerp(x, target, coef)`) converge 2,4× más
+   rápido en un monitor de 144 Hz que en uno de 60 Hz —coef es una
+   fracción POR FRAME, no por tiempo—; a 30 fps, además, se arrastraba.
+   frameDamp re-deriva el coeficiente para el dt real, así la velocidad de
+   convergencia es la misma en cualquier refresco (investigación en
+   README → "Independiente del refresco"). */
+const frameDt = lastFrameNow > 0 ? Math.min(now - lastFrameNow, 100) : (1000 / 60);
+if (lastFrameNow > 0 && adaptiveArmed) {
+  if (hiddenStale) {
+    hiddenStale = false;
+  } else {
+    const frameDelta = now - lastFrameNow;
+    /* Un delta de 2 s+ es navegación, no GPU: no lo dejamos arruinar la
+       media. Con 2 s de tope, el parón típico de cambiar de pestaña
+       (rAF pausado) ya no llega: visibilitychange lo marca primero. */
+    if (frameDelta < 2000) frameSamples.push(frameDelta);
   }
+}
+lastFrameNow = now;
+const time = clock.getElapsedTime();
+  return { now, frameDt, time };
+}
 
-  /* puerta: acto 2 — fade sutil + parallax de frente (sin giro 360°) */
-  let doorVisOpacity = doorFade;
-  if (doorGroup.children.length > 0) {
-    /* El lockup de portada es un estado válido desde el primer frame. Si un
-       ScrollTrigger se refresca antes de que la página termine de medir sus
-       alturas, no debe convertir ese estado inicial en una puerta invisible.
-       El scroll sigue pudiendo apagarla después, fuera de este umbral. */
-    if (HERO_DOOR_LOCKUP && scatterProgress < 0.02 && exitT < 0.01) {
-      doorTarget = 1;
-      doorFade = Math.max(doorFade, 0.98);
-    }
-    doorFade = frameDamp(doorFade, doorTarget, 0.12, frameDt);
-    if (doorTarget === 0 && doorFade < 0.03) doorFade = 0;
-    /* La Sala (b1): la puerta se DISUELVE en la luz cálida al cruzar el umbral
-       (en modo 'classic' dissolve=0 → comportamiento previo intacto). */
-    /* crossT CRUDO (no crossEff): al salir de la sala hacia El Método
-       la puerta NO debe reaparecer. Solo vuelve si el scroll deshace
-       el cruce (crossT↓, de vuelta a La Reunión). */
-    /* La puerta procedural YA no se disuelve al cruzar: las hojas se abren
-       (ver apertura por pivotes más abajo) y el interior cálido asoma. */
-    const dissolve = 0;
-    /* Al salir hacia El Método, ocultar el pórtico inmediatamente: la cámara
-       puede reencuadrar la escena, pero el lector no ve una vuelta por la
-       misma puerta que acaba de cruzar. */
-    const postRoomDoorHide = DOOR_MODE === 'doorway'
-      ? THREE.MathUtils.smoothstep(exitT, 0.00, 0.18)
-      : 0;
-    doorVisOpacity = doorFade * (1 - dissolve) * (1 - postRoomDoorHide);
-    /* doorModel (no solo doorGroup.children) porque el grupo intermedio
-       doorModelGroup se añade siempre: si el GLB no cargó, la escena sigue
-       "teniendo" la puerta y se encendían niebla y sombra sobre la nada. */
-    doorGroup.visible = doorVisOpacity > 0.001 && !!doorModel;
-    /* Early-out real: cuando la puerta ya está apagada (dentro de La Sala o
-       más adelante), no hay que repintar materiales ni reescribir matrices
-       cada frame. Antes estos bucles corrían siempre que el modelo estuviera
-       cargado, ~60 veces por segundo sin que se viera nada. */
-    if (!doorGroup.visible) {
-      if (doorLightGroup) doorLightGroup.visible = false;
-      doorFloor.visible = false;
-      if (doorAura) doorAura.visible = false;
-      if (scene.fog) scene.fog.density = 0;
-    } else {
-    const doorEase = doorFade * doorFade * (3 - 2 * doorFade);
-    const lockupMix = HERO_DOOR_LOCKUP
-      ? 1 - THREE.MathUtils.smoothstep(scatterProgress, 0.18, 0.88)
-      : 0;
-    /* Stage 1: la puerta no sigue el mouse (solo la moneda). El parallax
-       vuelve cuando el lockup se suelta hacia La Reunión. */
-    const doorMouse = HERO_DOOR_LOCKUP ? (1 - lockupMix) : 1;
-    doorGroup.rotation.y = smoothMouseX * 0.05 * doorEase * doorMouse;
-    doorGroup.position.x = CONFIG.door.baseX;
-    doorGroup.position.z = HERO_DOOR_LOCKUP
-      ? (CONFIG.door.heroBaseZ ?? (CONFIG.door.baseZ ?? 0))
-      : (CONFIG.door.baseZ ?? 0);
-    const heroMul = HERO_DOOR_LOCKUP
-      ? THREE.MathUtils.lerp(
-          1.25 / Math.max(CONFIG.door.widthVsCoin, 1e-3),
-          1,
-          1 - THREE.MathUtils.smoothstep(scatterProgress, 0.18, 0.88)
-        )
-      : 1;
-    /* En La Reunión la puerta debe ser protagonista; el hero conserva su
-       escala contenida. `lockupMix` vale 1 en Stage 1 y 0 al entrar en Stage 2,
-       por eso esta transición no altera el tamaño de la portada. */
-    const meetingMul = HERO_DOOR_LOCKUP
-      ? THREE.MathUtils.lerp(1.55, 1, lockupMix)
-      : 1;
-    const baseDoorScale = (0.94 + 0.06 * doorEase) * heroMul * meetingMul;
-    /* Captura la escala ya limitada del plano de La Reunión antes de que
-       empiece el dolly. Sin este latch, al pasar crossT=0 el código volvía a
-       escribir la escala base y la puerta daba un salto de tamaño. */
-    if (crossT < 0.001) {
-      doorCrossScaleHold = 1;
-    } else if (lastDoorCrossT <= 0.001 && crossT > 0.001) {
-      doorCrossScaleHold = doorGroup.scale.x / Math.max(baseDoorScale, 1e-6);
-    }
-    if (crossT < lastDoorCrossT - 0.01) {
-      doorCrossScaleHold = 1;
-    }
-    doorGroup.scale.setScalar(baseDoorScale * doorCrossScaleHold);
-    lastDoorCrossT = crossT;
-    /* TOPE DE PORTADA: el pórtico completo (≈9,75 m de alto) no cabe en un
-       viewport bajo con el factor del lockup, y se recortaba arriba mientras
-       la escalinata caía sobre el titular. Se proyecta la figura y se encoge
-       SOLO durante el lockup (lockupMix) para que quepa entre el borde
-       superior y el tope del titular (band.bottom, en px, cacheado). */
-    /* El límite solo protege el plano estable de La Reunión. En cuanto
-       comienza el cruce (`crossT`), la cámara debe acercarse libremente a la
-       puerta; aplicar aquí el tope responsive encogía la puerta mientras el
-       lector atravesaba el umbral y rompía la animación. */
-    if (HERO_DOOR_LOCKUP && crossT < 0.01 && doorModel && doorLocalHeight > 0) {
-      const vpFit = getViewportSnapshot();
-      const worldH = doorLocalHeight * doorModelGroup.scale.y * doorGroup.scale.y;
-      const dist = Math.max(camera.position.distanceTo(doorGroup.position), 0.1);
-      const screenH = (worldH * vpFit.height) /
-        (2 * dist * Math.tan(THREE.MathUtils.degToRad(camera.fov * 0.5)));
-      _doorFitV.copy(doorGroup.position).project(camera);
-      const cyPx = (-_doorFitV.y * 0.5 + 0.5) * vpFit.height;
-      const heroMaxH = 2 * Math.max(80, Math.min(
-        cyPx - vpFit.height * 0.02,
-        (heroCoinFrame?.band?.bottom ?? vpFit.height * 0.72) - cyPx
-      ));
-      /* En La Reunión la puerta crece, pero nunca puede ocupar casi todo un
-         viewport bajo: el texto necesita conservar su jerarquía y la cornisa
-         no debe salir por arriba. El 52% deja espacio para título y párrafo.
-         Interpolamos el tope durante la transición para evitar un salto. */
-      const effectiveVpWidth = vpFit.width / Math.max(window.devicePixelRatio || 1, 1);
-      /* Algunos móviles/tablets entregan un viewport CSS ancho pero muy bajo
-         al rotar. En ese caso el ancho por sí solo no detecta el modo compacto. */
-      const compactScene = effectiveVpWidth <= 900 || vpFit.height <= 760;
-      const meetingMaxH = vpFit.height * (compactScene ? 0.30 : 0.52);
-      const maxScreenH = THREE.MathUtils.lerp(meetingMaxH, heroMaxH, lockupMix);
-      if (screenH > maxScreenH) {
-        doorGroup.scale.multiplyScalar(maxScreenH / screenH);
-      }
-    }
-    /* La puerta se APOYA, no flota: el pivote (centro de las hojas) se pone
-       donde haga falta para que la base de los escalones quede en groundY.
-       Anclar el pivote (el `baseY` anterior) hacía que al cambiar el tamaño la
-       puerta subiera o bajara sola y se despegara de su propia sombra. */
-    const doorBottomWorld = doorModel ? doorBottomOffset * doorModelGroup.scale.y * doorGroup.scale.x : 0;
-    const plantedY = (CONFIG.door.groundY ?? 0) - doorBottomWorld;
-    doorGroup.rotation.x = -0.12 * lockupMix + smoothMouseY * -0.03 * doorEase * doorMouse;
-    doorGroup.position.y = THREE.MathUtils.lerp(plantedY, CONFIG.coin.baseY, lockupMix) + smoothMouseY * -0.06 * doorEase * doorMouse;
-    const bcchVisualT = bcchDoorModel ? 1 : 0;
-    const proceduralVisualT = bcchDoorModel ? 0 : 1;
-    const bcchColorT = THREE.MathUtils.smoothstep(scatterProgress, 0.18, 0.88);
-    if (bcchDoorModel) bcchDoorModel.visible = doorVisOpacity > 0.001;
-    if (proceduralDoorModel) proceduralDoorModel.visible = doorVisOpacity > 0.001 && proceduralVisualT > 0.001;
-    /* Las piezas 'aperture' son las JAMBAS del marco (|x|≈0.40–0.48, z 0.0–0.2),
-       NO un tapón central: desvanecerlas "deformaba" el marco al abrir la
-       puerta (perdía el canto interior). Se mantienen sólidas; La Sala se
-       despeja con la apertura + el fundido de las hojas (leafHold, abajo). */
-    const apertureHold = 1;
-    /* Al terminar el dolly la cámara queda DE PIE sobre el peldaño superior
-       (roomCamZ −0.5 está ~0,5 delante del muro, que cae en z≈−1.0): la cara
-       alta de ese peldaño, encendida por la luz cálida de la sala, asomaba
-       como una franja beige al pie del cuadro durante toda La Sala. Desde
-       crossT≈0.86 (cámara en el plano del umbral) jambas, medallas y cornisa
-       ya están fuera de cuadro, así que el pórtico entero —marco, escalones,
-       medallas y aristas— se disuelve ahí, mientras la cámara todavía avanza
-       (el movimiento tapa el fundido). Simétrico al volver atrás. */
-    const porticoHold = 1 - THREE.MathUtils.smoothstep(crossT, 0.86, 0.96);
-    /* Ventana del fundido de las HOJAS (los dos bloques de materiales de
-       abajo la usan, por eso se declara aquí y no dentro de un bucle).
-       Ver CONFIG.door.leafFadeT: con la cámara terminando en ROOM_Z la
-       puerta ya queda detrás al llegar a esta ventana. */
-    const [lf0, lf1] = CONFIG.door?.leafFadeT ?? [0.84, 0.94];
-    const matDirty =
-      Math.abs(doorVisOpacity - doorMatCache.vis) > 1e-4 ||
-      Math.abs(bcchColorT - doorMatCache.colorT) > 1e-4 ||
-      Math.abs(crossT - doorMatCache.crossT) > 1e-4 ||
-      Math.abs(scatterProgress - doorMatCache.scatter) > 1e-4 ||
-      Math.abs(exitT - doorMatCache.exitT) > 1e-4 ||
-      Math.abs(doorFade - doorMatCache.fade) > 1e-4;
-    doorMatCache.vis = doorVisOpacity;
-    doorMatCache.colorT = bcchColorT;
-    doorMatCache.crossT = crossT;
-    doorMatCache.scatter = scatterProgress;
-    doorMatCache.exitT = exitT;
-    doorMatCache.fade = doorFade;
-    if (matDirty) for (let i = 0; i < bcchDoorMats.length; i++) {
-      const m = bcchDoorMats[i];
-      const kind = m.userData?.bcchKind || 'frame';
-      const isLeaf = kind === 'leaf';
-      /* 'medal' = discos de bronce fijos en la piedra: acabado de hoja
-         (bronce), fundido de marco (se quedan en la pared al cruzar). */
-      const isBronze = isLeaf || kind === 'medal';
-      const isAperture = kind === 'aperture';
-      const lightT = THREE.MathUtils.smoothstep(bcchColorT, 0.10, 1.0);
-      /* Las hojas abren hacia DENTRO (z→−). Antes se fundían en 0,55→0,75,
-         con la cámara todavía a 2,9…0,8 del umbral: el lector las veía
-         desvanecerse mientras ocupaban el 11–19 % de la pantalla. Ahora la
-         cámara termina DETRÁS de ellas (ROOM_Z), así que salen del encuadre
-         por sí solas y el fundido cae donde ya no se ven. */
-      const leafHold = isLeaf
-        ? 1 - THREE.MathUtils.smoothstep(crossT, lf0, lf1)
-        : 1;
-      const hold = isLeaf ? leafHold : (isAperture ? apertureHold : 1) * porticoHold;
-      const op = doorVisOpacity * bcchVisualT * hold;
-      /* Idéntico trato a la moneda: mientras la puerta está a opacidad
-         completa (todo el hero y el Acto 2, la zona donde más pantalla
-         ocupa) va por el pase OPAQUE y el GPU no paga el blending alfa
-         de una superficie que en realidad no es transparente. */
-      m.transparent = op < 0.999;
-      m.opacity = op;
-      m.color.copy(bcchHeroTint).lerp(bcchMeetTint, bcchColorT);
-      m.envMapIntensity = isBronze
-        ? THREE.MathUtils.lerp(0.22, 0.58, lightT)
-        : THREE.MathUtils.lerp(0.10, 0.24, lightT);
-      if (m.emissive) {
-        m.emissive.copy(isBronze ? bcchLeafGlow : bcchFrameGlow);
-        m.emissiveIntensity = (isBronze ? 0.006 : 0.0015) * lightT;
-      }
-    }
-    if (matDirty) {
-      for (let i = 0; i < bcchEdgeMats.length; i++) {
-        const rec = bcchEdgeMats[i];
-        const edgeHold = rec.kind === 'leaf'
-          ? (1 - THREE.MathUtils.smoothstep(crossT, lf0, lf1))
-          : (rec.kind === 'aperture' ? apertureHold : 1) * porticoHold;
-        rec.m.opacity = rec.baseOpacity * doorVisOpacity * bcchVisualT * edgeHold * (0.55 + 0.45 * bcchColorT);
-      }
-      for (let i = 0; i < proceduralDoorMats.length; i++) {
-        const pOp = doorVisOpacity * proceduralVisualT;
-        proceduralDoorMats[i].transparent = pOp < 0.999;
-        proceduralDoorMats[i].opacity = pOp;
-      }
-      for (let i = 0; i < doorLeafLineMats.length; i++) {
-        doorLeafLineMats[i].opacity = 0.42 * doorVisOpacity * proceduralVisualT;
-      }
-      for (let i = 0; i < doorFrameLineMats.length; i++) {
-        doorFrameLineMats[i].m.opacity = doorFrameLineMats[i].baseOpacity * doorVisOpacity * proceduralVisualT;
-      }
-    }
-    /* La fachada ya no se funde aparte: es parte de la figura en portada y
-       en el Acto 2, y su opacidad la lleva doorMats como el resto. */
-    if (matDirty && HERO_DOOR_LOCKUP && doorLeafMats.length) {
-      const leafT = THREE.MathUtils.smoothstep(scatterProgress, 0.28, 0.9);
-      /* El oro espejado llega con el CRUCE, como en la versión anterior del
-         sitio: durante el Acto 2 las hojas son bronce oscuro (el acabado del
-         generador / del GLB de referencia), no un dorado plano a full. */
-      const crossGold = THREE.MathUtils.smoothstep(crossT, 0.10, 0.60);
-      for (let i = 0; i < doorLeafMats.length; i++) {
-        const rec = doorLeafMats[i];
-        const m = rec.m;
-        const LF = CONFIG.door.leaf;
-        /* Fondo, ranuras y ornamentos por SEPARADO: si todo comparte dorado,
-           los relieves desaparecen. Base = bronce viejo, dark = incisiones,
-           orn = oro usado solo en molduras/rosetas/perlas. */
-        const isOrn = rec.tone === 'orn';
-        const isDark = rec.tone === 'dark';
-        const meet = isOrn ? LF.meetOrn : (isDark ? (LF.meetDark || LF.meet) : LF.meet);
-        const cross = isOrn ? LF.crossOrn : (isDark ? (LF.crossDark || LF.cross) : LF.cross);
-        const meetColor = isOrn ? doorLeafOrnBronze : (isDark ? doorLeafDarkBronze : doorLeafBaseBronze);
-        const crossColor = isOrn ? doorLeafOrnGold : (isDark ? doorLeafDarkGold : doorLeafBaseGold);
-        m.color.copy(doorLeafColorVoid)
-          .lerp(meetColor, leafT)
-          .lerp(crossColor, crossGold);
-        m.metalness = THREE.MathUtils.lerp(
-          THREE.MathUtils.lerp(LF.hero.metalness, meet.metalness, leafT), cross.metalness, crossGold);
-        m.roughness = THREE.MathUtils.lerp(
-          THREE.MathUtils.lerp(LF.hero.roughness, meet.roughness, leafT), cross.roughness, crossGold);
-        m.envMapIntensity = THREE.MathUtils.lerp(
-          THREE.MathUtils.lerp(LF.hero.envMapIntensity, meet.envMapIntensity, leafT), cross.envMapIntensity, crossGold);
-      }
-      /* Las hojas del modelo procedural permanecen visibles (cierran el
-         vano en portada); el fundido noche→oro lo da el color, no el visible. */
-      /* Piedra del pórtico por tonos: el muro se aclara hacia la referencia,
-         pero las juntas, acanaladuras y escalones conservan sombra propia. */
-      for (let i = 0; i < doorFrameMats.length; i++) {
-        const rec = doorFrameMats[i];
-        const m = rec.m;
-        const colors = doorFrameToneColors[rec.tone] || doorFrameToneColors.stone;
-        m.color.copy(colors.hero).lerp(colors.meet, leafT);
-        const FR = CONFIG.door.frameAnim;
-        const darkMul = rec.tone === 'dark' ? 0.72 : (rec.tone === 'granite' ? 0.82 : 1);
-        m.metalness = THREE.MathUtils.lerp(FR.hero.metalness, FR.meet.metalness, leafT) * darkMul;
-        m.roughness = THREE.MathUtils.lerp(FR.hero.roughness, FR.meet.roughness, leafT);
-        m.envMapIntensity = THREE.MathUtils.lerp(FR.hero.envMapIntensity, FR.meet.envMapIntensity, leafT) * darkMul;
-        if (m.bumpScale != null) {
-          const toneBump = rec.tone === 'dark' ? 0.55 : 1;
-          m.bumpScale = THREE.MathUtils.lerp(FR.hero.bumpScale, FR.meet.bumpScale, leafT) * toneBump;
-        }
-        if (m.emissive) {
-          m.emissive.setRGB(0, 0, 0);
-          m.emissiveIntensity = 0;
-        }
-      }
-      if (doorSpots[0]) {
-        doorSpots[0].color.copy(doorSpotKeyHero).lerp(doorSpotKeyMeet, leafT);
-        doorSpots[0].intensity = THREE.MathUtils.lerp(8.5, 13.5, leafT);
-      }
-      if (doorSpots[1]) {
-        doorSpots[1].color.copy(doorSpotRimHero).lerp(doorSpotRimMeet, leafT);
-        doorSpots[1].intensity = THREE.MathUtils.lerp(4.8, 7.5, leafT);
-      }
-      if (doorSpots[2]) {
-        doorSpots[2].intensity = THREE.MathUtils.lerp(2.4, 4.2, leafT);
-      }
-    }
 
-    /* rig de luces + fog solo mientras la puerta está presente */
-    const doorActive = doorVisOpacity > 0.01 && !!doorModel;
-    if (doorLightGroup) doorLightGroup.visible = doorActive;
-    doorFloor.visible = doorActive && !(HERO_DOOR_LOCKUP && scatterProgress < 0.55);
-    doorFloor.material.opacity = 0.8 * doorEase * (1 - dissolve);
-    if (scene.fog) scene.fog.density = doorActive ? CONFIG.door.fogDensity * doorEase : 0;
-    /* La sombra vive exactamente en la línea de suelo (doorBottomWorld ya se
-       usó arriba para apoyar el modelo), y solo existe si la puerta existe. */
-    doorFloor.position.set(doorGroup.position.x, doorGroup.position.y + doorBottomWorld, doorGroup.position.z);
-    if (doorAura && doorModel && doorFootprint) {
-      const localCenterY = (doorBottomOffset + doorTopOffset) * 0.5 * doorModelGroup.scale.y;
-      doorAura.position.set(0, localCenterY + 0.08, -0.34);
-      doorAura.scale.set(
-        doorFootprint.width * doorModelGroup.scale.x * 1.78,
-        Math.max(doorLocalHeight * doorModelGroup.scale.y * 1.08, 1),
-        1
-      );
-      const entryAuraOut = 1 - THREE.MathUtils.smoothstep(crossT, 0.12, 0.36);
-      const stageAura = THREE.MathUtils.smoothstep(scatterProgress, 0.48, 0.92) * entryAuraOut;
-      doorAuraMat.opacity = doorActive ? 0.18 * doorEase * stageAura : 0;
-      doorAura.visible = doorAuraMat.opacity > 0.002;
-    }
-    if (doorActive) {
-      _spotTarget.set(doorGroup.position.x, doorGroup.position.y, doorGroup.position.z);
-      doorSpots.forEach((sp) => {
-        sp.target.position.copy(_spotTarget);
-        sp.target.updateMatrixWorld();
-      });
-    }
-    }
-  }
+function updateDoorProgress(crossT) {
+/* crossT es SOLO la entrada por la puerta. `exitT` ya no invierte esa
+   animación: al pasar de La Sala a El Método la sala se disuelve y la cámara
+   vuelve a la coreografía general sin mostrar un regreso por el umbral. */
+const roomExitT = THREE.MathUtils.smoothstep(exitT, 0, 1);
+const crossEff = crossT;
+const roomPresence = crossT * (1 - roomExitT);
+/* Apertura física de las hojas (pivotes en las bisagras, como el Blender):
+   cerrada en portada, abre al cruzar el umbral y vuelve a cerrar al volver. */
+/* La fachada ya no se gobierna aquí: su fundido de entrada (Acto 2) vive
+   junto al fade de la puerta, donde ya está calculado doorVisOpacity. */
+if (doorInteriorMeshes.length) {
+  /* El vestíbulo enmarca el umbral mientras se abre; una vez que la cámara
+     lo cruza se retira para no interponerse entre ella y La Sala. */
+  const interiorOn = crossT < 0.55;
+  for (let i = 0; i < doorInteriorMeshes.length; i++) doorInteriorMeshes[i].visible = interiorOn;
+}
+if (doorPivotL && doorPivotR) {
+  /* Respaldo procedural: queda oculto cuando el GLB BCCH está disponible. */
+  const openT = THREE.MathUtils.smoothstep(crossT, 0.14, 0.72);
+  const openRad = THREE.MathUtils.degToRad(85) * openT;
+  doorPivotL.rotation.z = openRad * (doorPivotL.userData.openSign || 1);
+  doorPivotR.rotation.z = openRad * (doorPivotR.userData.openSign || -1);
+}
+if (bcchPivotL && bcchPivotR) {
+  /* El GLB subido por el usuario no traía pivotes, así que lo partimos en
+     marco + hoja izquierda + hoja derecha y abrimos SUS propias hojas.
+     La apertura arranca ANTES y termina ANTES que el dolly: si abría
+     lento (0.10→0.66) la puerta seguía casi cerrada al inicio y tapaba a
+     La Sala justo cuando el lector esperaba verla. */
+  const openT = THREE.MathUtils.smoothstep(crossT, 0.04, 0.42);
+  const openRad = THREE.MathUtils.degToRad(78) * openT;
+  bcchPivotL.rotation.y = openRad;
+  bcchPivotR.rotation.y = -openRad;
+}
+if (doorGlowMat) {
+  /* Destello breve de umbral, no pared. El plano cálido se enciende apenas
+     se abre la puerta y se apaga antes de que la estatua quede encuadrada;
+     así no aparece la “figura” color piel que tapaba la entrada. */
+  const glowIn = THREE.MathUtils.smoothstep(crossT, 0.02, 0.22);
+  const glowOut = 1 - THREE.MathUtils.smoothstep(crossT, 0.32, 0.52);
+  const glowT = glowIn * glowOut;
+  doorGlowMat.opacity = 0.10 * glowT;
+  doorGlowMat.emissiveIntensity = 0.03 + 0.42 * glowT;
+}
+  return { roomExitT, crossEff, roomPresence };
+}
 
-  /* enjambre: orbita y se dispersa por la pantalla al hacer scroll.
-     En La Sala la nube se recoloca delante de la cámara y se comprime;
-     de lo contrario el giro continuo la pasa detrás de la cámara en
-     ciertos ángulos y la sección queda sin partículas. */
-  const roomSwarmCfg = CONFIG.door?.roomSwarm ?? { x: 0, y: 0.55, lead: 2.0, leadOut: 1.2, scale: 0.35 };
-  const roomSwarmT = (DOOR_MODE === 'doorway' && roomPresence > 0)
-    ? THREE.MathUtils.smoothstep((roomPresence - 0.25) / 0.5, 0, 1)
-    : 0;
-  const roomSwarmScale = THREE.MathUtils.lerp(1, roomSwarmCfg.scale ?? 0.35, roomSwarmT);
-  /* La nube cruza la puerta CONTIGO: su centro viaja con la cámara, con un
-     adelanto fijo (lead), en vez de recolocarse de golpe dentro de la sala.
-     Antes el grupo se interpolaba a una z fija (−4) mientras la cámara
-     todavía estaba en +5, así que la nube se adelantaba SOLA: llegaba al
-     umbral en crossT ≈ 0,36, con la cámara a 5,9 de distancia. Con el
-     centro atado a la cámara, entran juntas. */
-  const roomSwarmLead = THREE.MathUtils.lerp(roomSwarmCfg.leadOut ?? 1.2, roomSwarmCfg.lead ?? 2.0, roomSwarmT);
-  /* La Z se fija DESPUÉS de colocar la cámara (bloque «la z del enjambre»
-     más abajo): depende de la cámara de ESTE frame. Calculada aquí, con la
-     del frame anterior, la nube se quedaba detrás en cuanto el dolly corría
-     (medido a bajo framerate: 0,75 por detrás en crossT 0,70). */
-  swarm.position.set(
-    THREE.MathUtils.lerp(0, roomSwarmCfg.x ?? 0, roomSwarmT),
-    THREE.MathUtils.lerp(0, roomSwarmCfg.y ?? 0.55, roomSwarmT),
-    swarm.position.z
+
+function updateInputMixes(frameDt) {
+particleStoryKeys.forEach((key) => {
+  particleStoryMix[key] = frameDamp(
+    particleStoryMix[key],
+    particleStoryTarget[key],
+    reduceMotion ? 1 : 0.14,
+    frameDt
   );
-  swarm.scale.setScalar(roomSwarmScale);
-  /* El tamaño del punto NO sigue a la escala del grupo (ver PARTICLE_SIZE).
-     Sin esta línea, al comprimir el enjambre a 0,35 dentro de la sala los
-     puntos se quedaban en 24–70 px: manchas blandas de las que se ve la
-     cola, no el núcleo, y por eso la nube salía gris justo donde más se la
-     mira (delante de la estatua). */
-  pMat.size = PARTICLE_SIZE * roomSwarmScale;
-  /* Dentro de la sala se frena el giro completo y queda una oscilación
-     suave: movimiento sin barrer la nube fuera del encuadre. */
-  const baseSwirl = time * 0.12 + scatterProgress * 0.8;
-  const roomSway = roomSwarmT * Math.sin(time * 0.35) * 0.06;
-  const storyLock = Math.max(
-    particleStoryMix.axes,
-    particleStoryMix.timeline,
-    particleStoryMix.voices * voiceFocusMix,
-    particleStoryMix.acts * actFocusMix
-  );
-  swarm.rotation.y = baseSwirl * (1 - roomSwarmT) * (1 - storyLock) + roomSway;
+});
+smoothMouseX = frameDamp(smoothMouseX, mouseX, 0.06, frameDt);
+smoothMouseY = frameDamp(smoothMouseY, mouseY, 0.06, frameDt);
+if (!isDragging) { dragRotY = frameDamp(dragRotY, 0, 0.05, frameDt); dragRotX = frameDamp(dragRotX, 0, 0.05, frameDt); }
+}
 
-  /* La Sala (b1): dentro de la sala la nube se tiñe de cálido (la "luz del
-     interior"). Las partículas son unlit (PointsMaterial), así que la luz
-     cálida se expresa teñiendo color; al salir, vuelve al tono base. */
-  const roomWarm = (DOOR_MODE === 'doorway')
-    ? THREE.MathUtils.smoothstep((roomPresence - 0.3) / 0.5, 0, 1)
+
+function updateCoin(time) {
+if (coin.children.length > 0) {
+  if (coinBirth < 0) coinBirth = time;
+  const tElapsed = time - coinBirth;
+  const introT = Math.min(tElapsed / (reduceMotion ? 1.2 : 1.8), 1);
+  const introEase = 1 - Math.pow(1 - introT, 3);
+  const motionScale = reduceMotion ? 0.12 : 1;
+  /* Giro sobre su eje Y (como al inicio): la moneda rota completa,
+     no un balanceo. swaySpeedY es rad/s (~0.45 → una vuelta cada ~14s). */
+  coin.rotation.y = tElapsed * C.swaySpeedY * introEase * motionScale
+    + smoothMouseX * (HERO_DOOR_LOCKUP ? 0.08 : 0.22) * motionScale
+    + dragRotY;
+  coin.rotation.x = (HERO_DOOR_LOCKUP ? -0.11 : C.tiltBase)
+    + (HERO_DOOR_LOCKUP ? 0.018 : C.tiltOscillation) * Math.sin(tElapsed * C.tiltSpeed * motionScale)
+    + smoothMouseY * -0.12 * motionScale + dragRotX;
+  coin.position.y = C.baseY + C.floatAmount * Math.sin(tElapsed * C.floatSpeed * motionScale) * motionScale;
+  mouseLight.position.set(smoothMouseX * 2.5, CONFIG.coin.baseY + smoothMouseY * -1.8, 4.0);
+  coin.getWorldPosition(projectedPos);
+  projectedPos.project(camera);
+  /* Snapshot, no lectura viva: leer clientWidth aquí dentro fuerza un
+     reflujo cada frame (ver js/core/viewport.js). */
+  const vp = getViewportSnapshot();
+  const coinScreenX = (projectedPos.x * 0.5 + 0.5) * vp.width;
+  const coinScreenY = (-projectedPos.y * 0.5 + 0.5) * vp.height;
+  haloWrap.style.transform = `translate3d(${coinScreenX}px, ${coinScreenY}px, 0)`;
+
+  coinFade = THREE.MathUtils.clamp(1 - (scatterProgress / 0.45), 0, 1);
+  if (objectReflection) {
+    if (HERO_DOOR_LOCKUP) {
+      objectReflection.style.opacity = '0';
+    } else {
+      const reflectionDistance = Math.max(20, coinTargetPx * 0.48);
+      objectReflection.style.transform = `translate3d(${coinScreenX}px, ${coinScreenY + reflectionDistance}px, 0) scale(${0.82 + coinFade * 0.18})`;
+      objectReflection.style.opacity = (coinFade * 0.46).toFixed(3);
+    }
+  }
+  coin.visible = (currentStage === 1) && (coinFade > 0.01);
+  if (HERO_DOOR_LOCKUP) coin.position.z = 0.55;
+  if (coin.visible) {
+    /* Con opacidad completa la moneda va por el pase OPAQUE: el blending
+       alfa paga la lectura y escritura del frame buffer incluso con
+       alfa = 1, y en GPUs débiles ese coste es desproporcionado
+       (investigación en README → Rendimiento del 3D). A coinFade = 1 —
+       casi todo el hero— los píxeles son idénticos; solo se cambia a
+       pase de blending durante el fundido hacia La Reunión. */
+    const coinTransparent = coinFade < 0.999;
+    for (let i = 0; i < coinMats.length; i++) {
+      coinMats[i].transparent = coinTransparent;
+      coinMats[i].opacity = coinFade;
+    }
+  }
+}
+}
+
+
+function updateDoor(frameDt) {
+
+/* puerta: acto 2 — fade sutil + parallax de frente (sin giro 360°) */
+let doorVisOpacity = doorFade;
+if (doorGroup.children.length > 0) {
+  /* El lockup de portada es un estado válido desde el primer frame. Si un
+     ScrollTrigger se refresca antes de que la página termine de medir sus
+     alturas, no debe convertir ese estado inicial en una puerta invisible.
+     El scroll sigue pudiendo apagarla después, fuera de este umbral. */
+  if (HERO_DOOR_LOCKUP && scatterProgress < 0.02 && exitT < 0.01) {
+    doorTarget = 1;
+    doorFade = Math.max(doorFade, 0.98);
+  }
+  doorFade = frameDamp(doorFade, doorTarget, 0.12, frameDt);
+  if (doorTarget === 0 && doorFade < 0.03) doorFade = 0;
+  /* La Sala (b1): la puerta se DISUELVE en la luz cálida al cruzar el umbral
+     (en modo 'classic' dissolve=0 → comportamiento previo intacto). */
+  /* crossT CRUDO (no crossEff): al salir de la sala hacia El Método
+     la puerta NO debe reaparecer. Solo vuelve si el scroll deshace
+     el cruce (crossT↓, de vuelta a La Reunión). */
+  /* La puerta procedural YA no se disuelve al cruzar: las hojas se abren
+     (ver apertura por pivotes más abajo) y el interior cálido asoma. */
+  const dissolve = 0;
+  /* Al salir hacia El Método, ocultar el pórtico inmediatamente: la cámara
+     puede reencuadrar la escena, pero el lector no ve una vuelta por la
+     misma puerta que acaba de cruzar. */
+  const postRoomDoorHide = DOOR_MODE === 'doorway'
+    ? THREE.MathUtils.smoothstep(exitT, 0.00, 0.18)
     : 0;
-
-  /* Al elegir una voz, el resto no desaparece: baja de intensidad para que
-     la selección se pueda leer dentro del enjambre y la huella colectiva
-     siga visible. El mismo tratamiento se usa para acta y cita, sin perder
-     jamás las filas vecinas. */
-  const focusName = voiceFocus.participant || voiceFocus.rendered;
-  voiceFocusMix = frameDamp(voiceFocusMix, voiceFocus.participant ? 1 : 0, reduceMotion ? 1 : 0.08, frameDt);
-  actFocusMix = frameDamp(actFocusMix, selectedActDate ? 1 : 0, reduceMotion ? 1 : 0.08, frameDt);
-  if (!voiceFocus.participant && voiceFocusMix < 0.005) voiceFocus.rendered = null;
-  const activeQuoteIndex = particleFocus.index >= 0 ? particleFocus.index : -1;
-  const voiceStageMix = particleStoryMix.voices * voiceFocusMix;
-  const actStageMix = particleStoryMix.acts * actFocusMix;
-  const quoteStageMix = particleStoryMix.quotes;
-  /* Solo se reescribe el color si algo cambió: con roomWarm, foco y quote
-     estables el coste de la nube baja casi a cero (las posiciones sí se
-     actualizan siempre porque hay deriva/ondulación). */
-  const colorDirty =
-    Math.abs(roomWarm - particleColorCache.roomWarm) > 1e-4 ||
-    Math.abs(voiceFocusMix - particleColorCache.voiceFocusMix) > 1e-3 ||
-    Math.abs(actFocusMix - particleColorCache.actFocusMix) > 1e-3 ||
-    Math.abs(quoteStageMix - particleColorCache.quoteStageMix) > 1e-3 ||
-    focusName !== particleColorCache.focusName ||
-    activeQuoteIndex !== particleColorCache.activeQuoteIndex ||
-    selectedActDate !== particleColorCache.selectedActDate;
-  particleColorCache.roomWarm = roomWarm;
-  particleColorCache.voiceFocusMix = voiceFocusMix;
-  particleColorCache.actFocusMix = actFocusMix;
-  particleColorCache.quoteStageMix = quoteStageMix;
-  particleColorCache.focusName = focusName;
-  particleColorCache.activeQuoteIndex = activeQuoteIndex;
-  particleColorCache.selectedActDate = selectedActDate;
-  /* Desvanecer lo que se pega a la lente: una partícula a 0,07 de la cámara
-     proyecta una mancha de 600 px. Con blending aditivo la contribución es
-     alfa × color, así que escalar el color la apaga sin tocar el material.
-     Solo marca el color como sucio si el factor cambia de verdad. */
-  const NEARFADE = SW.nearFade ?? null;
-  let nearFadeDirty = false;
-  if (NEARFADE) {
-    const pp = pGeo.attributes.position.array;
-    for (let i = 0; i < PCOUNT; i++) {
-      particleTmp.set(pp[i * 3], pp[i * 3 + 1], pp[i * 3 + 2]).applyMatrix4(swarm.matrixWorld);
-      const f = THREE.MathUtils.smoothstep(
-        particleTmp.distanceTo(camera.position), NEARFADE[0], NEARFADE[1]
-      );
-      if (Math.abs(f - pNearFade[i]) > 0.01) { pNearFade[i] = f; nearFadeDirty = true; }
-    }
-  }
-  if (colorDirty || nearFadeDirty) {
-    const cols = pGeo.attributes.color.array;
-    for (let i = 0; i < PCOUNT; i++) {
-      const idx = i * 3;
-      const q = quotes[i];
-      const isVoiceFocus = !!(focusName && q && q.participant === focusName);
-      const isActFocus = !!(selectedActDate && pActKeys[i] === selectedActDate);
-      const isQuoteFocus = i === activeQuoteIndex;
-      const voiceVisibility = focusName
-        ? THREE.MathUtils.lerp(1, isVoiceFocus ? 1 : 0.10, voiceStageMix)
-        : 1;
-      const actVisibility = selectedActDate
-        ? THREE.MathUtils.lerp(1, isActFocus ? 1 : 0.16, actStageMix)
-        : 1;
-      const quoteVisibilityMix = activeQuoteIndex >= 0 ? Math.max(0.55, quoteStageMix * 0.82) : 0;
-      const quoteVisibility = activeQuoteIndex >= 0
-        ? THREE.MathUtils.lerp(1, isQuoteFocus ? 1.15 : 0.28, quoteVisibilityMix)
-        : 1;
-      const visibility = voiceVisibility * actVisibility * quoteVisibility;
-      const warm = roomWarm * 0.22;
-      const litR = THREE.MathUtils.lerp(pColors[idx], 1.00, warm);
-      const litG = THREE.MathUtils.lerp(pColors[idx + 1], 0.80, warm);
-      const litB = THREE.MathUtils.lerp(pColors[idx + 2], 0.52, warm);
-      /* La atenuación narrativa no debe convertir el contexto en píxeles
-         negros. Se conserva un mínimo cromático y se interpola hacia él,
-         en vez de multiplicar el color hasta cero. El foco sigue teniendo
-         prioridad y puede superar 1 para ganar un poco de luz. */
-      const visibleMix = THREE.MathUtils.clamp(Math.max(visibility, 0.22), 0, 1);
-      const strength = Math.max(1, visibility);
-      const safeR = Math.max(pColors[idx] * 0.34, 0.14);
-      const safeG = Math.max(pColors[idx + 1] * 0.34, 0.16);
-      const safeB = Math.max(pColors[idx + 2] * 0.34, 0.20);
-      const fade = pNearFade[i];
-      cols[idx] = THREE.MathUtils.lerp(safeR, litR, visibleMix) * strength * fade;
-      cols[idx + 1] = THREE.MathUtils.lerp(safeG, litG, visibleMix) * strength * fade;
-      cols[idx + 2] = THREE.MathUtils.lerp(safeB, litB, visibleMix) * strength * fade;
-    }
-    pGeo.attributes.color.needsUpdate = true;
-  }
-
-  /* La misma nube cambia de gramática por acto. El plano y el timeline se
-     alinean sin jitter; voz y acta solo convergen con la selección activa. */
-  const positions = pGeo.attributes.position.array;
-  const swarmScatter = THREE.MathUtils.lerp(scatterProgress, 0.06, roomSwarmT);
-  const axesMix = particleTargetsReady ? particleStoryMix.axes : 0;
-  const timelineMix = particleTargetsReady ? particleStoryMix.timeline : 0;
-  /* t del frame para el enjambre: un solo Math.pow por frame en vez de
-     297 (99 × 3). Con reduceMotion salta directo al objetivo. */
-  const particleT = frameDampT(reduceMotion ? 1 : 0.16, frameDt);
-  const ambientLock = Math.max(axesMix, timelineMix, voiceStageMix, actStageMix);
-  /* Embudo del umbral: solo vive en la ventana de cruce (entra y sale con
-     suavidad, así la nube no se estruja en el hero ni dentro de la sala).
-     El hueco de la puerta está en el MUNDO, pero las posiciones de la nube
-     son locales al grupo, así que se pasa a mundo, se estruja y se vuelve. */
-  const FN_W = FN?.window ?? null;
-  const funnelMix = FN_W
-    ? THREE.MathUtils.smoothstep(crossT, FN_W[0], FN_W[1]) *
-      (1 - THREE.MathUtils.smoothstep(crossT, FN_W[2], FN_W[3]))
-    : 0;
-  if (funnelMix > 0) {
-    swarm.updateMatrixWorld(true);
-    funnelInv.copy(swarm.matrixWorld).invert();
-  }
-  for (let i = 0; i < PCOUNT; i++) {
-    const idx = i * 3;
-    const ox = pOriginalPos[idx], oy = pOriginalPos[idx+1], oz = pOriginalPos[idx+2];
-    const sx = pScatterPos[idx], sy = pScatterPos[idx+1], sz = pScatterPos[idx+2];
-    const baseX = THREE.MathUtils.lerp(ox, sx, swarmScatter);
-    const baseY = THREE.MathUtils.lerp(oy, sy, swarmScatter);
-    const baseZ = THREE.MathUtils.lerp(oz, sz, swarmScatter);
-    const wave = Math.sin(time * 0.9 + i * 0.5) * 0.08 * animMul * (1 - ambientLock);
-    let targetX = baseX + wave;
-    let targetY = baseY + wave;
-    let targetZ = baseZ;
-    const q = quotes[i];
-
-    if (axesMix > 0) {
-      targetX = THREE.MathUtils.lerp(targetX, pAxisPos[idx], axesMix);
-      targetY = THREE.MathUtils.lerp(targetY, pAxisPos[idx + 1], axesMix);
-      targetZ = THREE.MathUtils.lerp(targetZ, pAxisPos[idx + 2], axesMix);
-    }
-    if (timelineMix > 0) {
-      targetX = THREE.MathUtils.lerp(targetX, pTimelinePos[idx], timelineMix);
-      targetY = THREE.MathUtils.lerp(targetY, pTimelinePos[idx + 1], timelineMix);
-      targetZ = THREE.MathUtils.lerp(targetZ, pTimelinePos[idx + 2], timelineMix);
-    }
-    if (voiceStageMix > 0 && focusName && q?.participant === focusName) {
-      targetX = THREE.MathUtils.lerp(targetX, pVoiceFocusPos[idx], voiceStageMix);
-      targetY = THREE.MathUtils.lerp(targetY, pVoiceFocusPos[idx + 1], voiceStageMix);
-      targetZ = THREE.MathUtils.lerp(targetZ, pVoiceFocusPos[idx + 2], voiceStageMix);
-    }
-    if (actStageMix > 0 && selectedActDate && pActKeys[i] === selectedActDate) {
-      targetX = THREE.MathUtils.lerp(targetX, pActFocusPos[idx], actStageMix);
-      targetY = THREE.MathUtils.lerp(targetY, pActFocusPos[idx + 1], actStageMix);
-      targetZ = THREE.MathUtils.lerp(targetZ, pActFocusPos[idx + 2], actStageMix);
-    }
-
-    /* Embudo del umbral: cuando esta partícula va a pasar por el plano del
-       vano, su lateral se estruja hacia su carril dentro del hueco —entra
-       por la puerta contigo— y al salir se abre de nuevo hacia su sitio. */
-    if (funnelMix > 0) {
-      funnelTmp.set(targetX, targetY, targetZ).applyMatrix4(swarm.matrixWorld);
-      const near = 1 - THREE.MathUtils.smoothstep(Math.abs(funnelTmp.z - FN.z) / FN.depth, 0, 1);
-      if (near > 0.002) {
-        const k = near * (FN.squeeze ?? 0.75) * funnelMix;
-        funnelTmp.x += (funnelLane[i * 2] - funnelTmp.x) * k;
-        funnelTmp.y += (funnelLane[i * 2 + 1] - funnelTmp.y) * k;
-        /* El umbral ATRAE a las rezagadas (las que todavía no han cruzado).
-           Sin esto se quedan detrás de la cámara y, al pasarle por al lado,
-           se convierten en manchas de cientos de píxeles. */
-        if (funnelTmp.z > FN.z) {
-          funnelTmp.z += (FN.z - funnelTmp.z) * near * (FN.zSqueeze ?? 0.6) * funnelMix;
-        }
-        funnelTmp.applyMatrix4(funnelInv);
-        targetX = funnelTmp.x; targetY = funnelTmp.y; targetZ = funnelTmp.z;
-      }
-    }
-
-    positions[idx] += (targetX - positions[idx]) * particleT;
-    positions[idx + 1] += (targetY - positions[idx + 1]) * particleT;
-    positions[idx + 2] += (targetZ - positions[idx + 2]) * particleT;
-  }
-  pGeo.attributes.position.needsUpdate = true;
-
-  /* atenuar las luces genéricas de la moneda cuando la puerta domina.
-     En doorway se usa la opacidad REAL de la puerta: cuando se disuelve en
-     el umbral, las luces vuelven a su nivel (la sala no queda a oscuras). */
-  const camBlend = doorGroup.children.length > 0 ? doorVisOpacity : 0;
-  const dim = 1 - camBlend * 0.85;
-  key.intensity = L.key.intensity * dim;
-  fill.intensity = L.fill.intensity * dim;
-  rim.intensity = L.rim.intensity * dim;
-  front.intensity = L.front.intensity * dim;
-  ambient.intensity = L.ambient.intensity * dim;
-  /* Encuadre vivo (lockup → La Reunión a la misma distancia).
-     El cruce 2→3 congela ESTE pose: la puerta no cambia de tamaño
-     al arrancar el dolly, solo al cruzar el umbral. */
-  const choreo = cameraChoreography(storyProgress);
-  const lockupCamMix = HERO_DOOR_LOCKUP
+  doorVisOpacity = doorFade * (1 - dissolve) * (1 - postRoomDoorHide);
+  /* doorModel (no solo doorGroup.children) porque el grupo intermedio
+     doorModelGroup se añade siempre: si el GLB no cargó, la escena sigue
+     "teniendo" la puerta y se encendían niebla y sombra sobre la nada. */
+  doorGroup.visible = doorVisOpacity > 0.001 && !!doorModel;
+  /* Early-out real: cuando la puerta ya está apagada (dentro de La Sala o
+     más adelante), no hay que repintar materiales ni reescribir matrices
+     cada frame. Antes estos bucles corrían siempre que el modelo estuviera
+     cargado, ~60 veces por segundo sin que se viera nada. */
+  if (!doorGroup.visible) {
+    if (doorLightGroup) doorLightGroup.visible = false;
+    doorFloor.visible = false;
+    if (doorAura) doorAura.visible = false;
+    if (scene.fog) scene.fog.density = 0;
+  } else {
+  const doorEase = doorFade * doorFade * (3 - 2 * doorFade);
+  const lockupMix = HERO_DOOR_LOCKUP
     ? 1 - THREE.MathUtils.smoothstep(scatterProgress, 0.18, 0.88)
     : 0;
-  if (lockupCamMix > 0) {
-    const approachY = CONFIG.door.approachCamY ?? 0.62;
-    const approachZ = CONFIG.door.approachCamZ ?? CONFIG.camera.z;
-    choreo.pos.set(
-      0,
-      THREE.MathUtils.lerp(approachY, CONFIG.camera.y, lockupCamMix),
-      THREE.MathUtils.lerp(approachZ, CONFIG.camera.z, lockupCamMix)
-    );
-    /* AQUÍ se decide dónde cae la moneda en la pantalla.
-       La mira NO va a su centro: se desplaza para que la moneda aterrice
-       exactamente en getHeroCoinFrame().centerY, que es el centro de la
-       banda libre medida contra el titular real. Como la cámara proyecta
-       lo que mira en el centro del viewport:
-           screenY = vpH/2 + (look.y − coin.baseY) · pxPerUnit
-       despejando, look.y = coin.baseY + (centerY − vpH/2) / pxPerUnit.
-       pxPerUnit usa el fov real y la distancia real a la moneda (z = 0.55). */
-    const vpH = getViewportSnapshot().height;
-    const coinDist = Math.max(CONFIG.camera.z - 0.55, 1e-3);
-    const pxPerUnit = vpH / (2 * Math.tan((CONFIG.camera.fov * Math.PI) / 360) * coinDist);
-    const aimY = CONFIG.coin.baseY
-      + (heroCoinFrame.centerY - vpH / 2) / Math.max(pxPerUnit, 1e-6);
-    choreo.look.set(0, THREE.MathUtils.lerp(approachY, aimY, lockupCamMix), 0);
-  }
-
-  /* La Sala (b1): dolly de entrada por el umbral. La salida hacia El Método
-     ya NO invierte este plano: se mezcla hacia la coreografía general con el
-     pórtico oculto, para que no parezca que volvemos por la misma puerta. */
-  if (DOOR_MODE === 'doorway' && crossEff > 0.001) {
-    const enterY = CONFIG.door.approachCamY ?? 0.62;
-    const enterZ = CONFIG.door.approachCamZ ?? CONFIG.camera.z;
-    const crossEase = THREE.MathUtils.smoothstep(crossEff, 0, 1);
-    /* Trayectoria humana en cuatro gestos: aproximación frontal, subida
-       breve sobre los escalones, cruce del umbral y estabilización dentro de
-       la sala. Antes y sólo se interpolaba Z con Y prácticamente fija, así
-       que la cámara parecía atravesar la puerta a media altura. */
-    const stairT = THREE.MathUtils.smoothstep(crossEff, 0.04, 0.38);
-    const landingT = THREE.MathUtils.smoothstep(crossEff, 0.38, 0.72);
-    const stairLift = THREE.MathUtils.lerp(
-      0,
-      0,
-      landingT
-    );
-    camera.position.set(
-      THREE.MathUtils.lerp(0, CONFIG.camera.x, crossEase),
-      THREE.MathUtils.lerp(enterY, CONFIG.door.roomCamY ?? 0.62, crossEase) + stairLift,
-      THREE.MathUtils.lerp(enterZ, CONFIG.door.roomCamZ ?? -0.5, crossEase)
-    );
-    if (roomExitT > 0.001) camera.position.lerp(choreo.pos, roomExitT);
-    /* La z del enjambre, con la cámara ya colocada en este frame: la nube
-       queda `lead` por delante de ella y entra en la sala a la vez que
-       el lector (ver el cálculo de roomSwarmLead más arriba). */
-    swarm.position.z = THREE.MathUtils.lerp(0, camera.position.z - roomSwarmLead, roomSwarmT);
-    /* Encuadre del acercamiento (tres fases encadenadas por crossT):
-         1) mira neutra → centro de la puerta  [aimDoor: crossT 0 → 0.45]
-         2) mira bloqueada en la puerta mientras ésta se disuelve
-         3) puerta ya disuelta → mira al interior de la sala  [aimRoom: 0.55 → 0.95]
-       La fase 1 usa el centro de la FIGURA COMPLETA (pivot ± offsets reales
-       medidos al cargar el GLB), no el pivote de las hojas. Como la mira y el
-       dolly comparten easings suaves, la transición no tiene saltos. */
-    const [ad0, ad1] = CONFIG.door.aimDoorT ?? [0, 0.45];
-    const [ar0, ar1] = CONFIG.door.aimRoomT ?? [0.55, 0.95];
-    const aimDoor = THREE.MathUtils.smoothstep((crossEff - ad0) / Math.max(ad1 - ad0, 1e-3), 0, 1);
-    const aimRoom = THREE.MathUtils.smoothstep((crossEff - ar0) / Math.max(ar1 - ar0, 1e-3), 0, 1);
-    _lookBase.set(0, CONFIG.door.approachCamY ?? 0.62, 0);
-    _doorLook.set(
-      doorGroup.position.x,
-      doorGroup.position.y + (doorBottomOffset + doorTopOffset) * 0.5 * doorModelGroup.scale.y * doorGroup.scale.x,
-      doorGroup.position.z
-    );
-    _roomLook.copy(_lookBase).lerp(_doorLook, aimDoor).lerp(_roomLookTarget, aimRoom);
-    if (roomExitT > 0.001) _roomLook.lerp(choreo.look, roomExitT);
-    camera.lookAt(_roomLook);
-  } else {
-    /* Coreografía: la cámara viaja por los capítulos en vez de quedarse
-       clavada. La rama del dolly (crossEff>0) sigue mandando durante el
-       cruce; aquí se aplica el plano-secuencia del resto de la pieza. */
-    camera.position.copy(choreo.pos);
-    camera.lookAt(choreo.look);
-  }
-
-  /* La Sala (b1): la luz del interior sube AL ABRIR la puerta (0.10→0.45) y
-     se apaga al disolver hacia El Método, sin reactivar el pórtico. Antes
-     esperaba hasta 0.56 y, con el interior a oscuras, la estatua no se veía
-     cuando la puerta se abría: solo asomaba al estar entrando. */
-  if (roomLight) {
-    const lightT = DOOR_MODE === 'doorway'
-      ? THREE.MathUtils.smoothstep(roomPresence, 0.10, 0.45)
-      : 0;
-    roomLight.intensity = lightT * (CONFIG.door?.roomLight?.intensity ?? 10);
-  }
-
-  /* La Sala (b1): la cámara cruza el plano de la puerta. El FOV hace un
-     push breve 0 → 1 → 0 para vender la aceleración sin dejar un zoom
-     permanente al terminar el dolly. */
-  const targetFov = CONFIG.camera.fov + (
-    DOOR_MODE === 'doorway'
-      ? Math.sin(Math.PI * THREE.MathUtils.clamp(crossEff, 0, 1)) * (CONFIG.door?.fovKick ?? 4)
-      : 0
-  );
-  if (Math.abs(camera.fov - targetFov) > 0.01) {
-    camera.fov = targetFov;
-    camera.updateProjectionMatrix();
-  }
-
-  /* Velo concentrado en el cruce real del plano (crossT ≈ 0.8), no en el
-     centro arbitrario del trigger. Termina en 1 para devolver la escena a
-     su luminosidad normal una vez dentro. */
-  const veilShape = DOOR_MODE === 'doorway'
-    ? Math.sin(Math.PI * THREE.MathUtils.clamp((crossEff - 0.6) / 0.4, 0, 1))
-    : 0;
-  /* Salida hacia El Método: la sala no se apaga, se hunde. Una campana de
-     niebla (0 → pico en mitad del retroceso → 0) hace que la estatua se
-     desvanezca en profundidad mientras la cámara se aleja, en vez de
-     encogerse hasta desaparecer en 200 px como antes. Termina en 0 para
-     entregar El Método con la escena limpia. */
-  /* Forma asimétrica en dos tramos, medida contra la distancia real de la
-     cámara a la estatua (5 m al empezar → 10,7 m al final):
-       1) sube a `exitFog` en la primera mitad (a 7,6 m deja ver un 23 %);
-       2) `exitSink` la espesa otro `exitFogSink` entre 0,55 y 0,90: a 9,4 m
-          la estatua queda al 2 % y a 10 m por debajo del 0,1 %, es decir,
-          se hunde del todo ANTES de que `exitHide` la apague (0,85→0,95);
-       3) recién con la figura ya oculta (0,95→1,0) la niebla se despeja.
-     Antes la niebla empezaba a limpiarse en 0,90 con la estatua aún
-     encendida hasta 0,94: en ese hueco (≈65 px de scroll con la salida
-     larga) la figura volvía a verse nítida y luego desaparecía de golpe.
-     Solo afecta a las mallas: partículas y órbitas tienen fog:false. */
-  const exitClear = 1 - THREE.MathUtils.smoothstep(roomExitT, 0.95, 1.0);
-  const exitFogShape = DOOR_MODE === 'doorway'
-    ? THREE.MathUtils.smoothstep(roomExitT, 0.0, 0.5) * exitClear
-    : 0;
-  const exitSink = DOOR_MODE === 'doorway'
-    ? THREE.MathUtils.smoothstep(roomExitT, 0.55, 0.90) * exitClear
-    : 0;
-  if (scene.fog) {
-    const veil = veilShape * (CONFIG.door?.veilFog ?? 0);
-    const exitVeil = exitFogShape * (CONFIG.door?.exitFog ?? 0.16)
-      + exitSink * (CONFIG.door?.exitFogSink ?? 0.14);
-    scene.fog.density = Math.max(scene.fog.density, veil, exitVeil);
-  }
-  /* Opacidad de la nube en tres factores:
-     1) scatterProgress: al dispersarse, los 100 sprites se apilan en el
-        centro del frame. Bajar la opacidad con la dispersión mantiene el
-        polvo sutil y el centro limpio para leer los datos.
-     2) veilShape: atenuación puntual al pasar la cámara por el umbral (una
-        partícula cercana no debe leerse como un parche).
-     3) axesFocusT: cuando la sección de ejes está al frente, la nube cede
-        aún más — lo importante es el scatter de intervenciones. */
-  /* En el plano los puntos dejan de competir con el polvo ambiental: la
-     atm&oacute;sfera queda como profundidad, no como ruido sobre el dato. */
-  const stageDensity = Math.max(
-    axesFocusT,
-    particleStoryMix.voices * 0.72,
-    particleStoryMix.acts * 0.64,
-    particleStoryMix.timeline * 0.78,
-    particleStoryMix.quotes * 0.70
-  );
-  /* El dato contextual se atenúa, pero nunca se apaga: la Sala es UN solo
-     mundo visual, así que la nube permanece como atmósfera de fondo en
-     todos los capítulos (solo cede protagonismo al dato activo). */
-  const stageAlpha = Math.max(SW.stageFloor ?? 0.62, 1 - (SW.stageFalloff ?? 0.38) * stageDensity);
-  const ambientMin = Math.max(SW.ambientFloor ?? 0.62, 0.82 - 0.30 * scatterProgress);
-  /* Cuando la estatua central está al frente (dentro de La Sala), el
-     centro se despeja de partículas: la nube queda como polvo de fondo
-     (nunca se apaga) pero deja de ocultar a la figura. figureClear es
-     1 fuera de la sala, así el resto de la pieza no cambia. */
-  const figureClear = (DOOR_MODE === 'doorway')
-    ? 1 - (1 - (SW.figureFloor ?? 0.60)) * THREE.MathUtils.smoothstep((roomSwarmT - 0.1) / 0.5, 0, 1)
+  /* Stage 1: la puerta no sigue el mouse (solo la moneda). El parallax
+     vuelve cuando el lockup se suelta hacia La Reunión. */
+  const doorMouse = HERO_DOOR_LOCKUP ? (1 - lockupMix) : 1;
+  doorGroup.rotation.y = smoothMouseX * 0.05 * doorEase * doorMouse;
+  doorGroup.position.x = CONFIG.door.baseX;
+  doorGroup.position.z = HERO_DOOR_LOCKUP
+    ? (CONFIG.door.heroBaseZ ?? (CONFIG.door.baseZ ?? 0))
+    : (CONFIG.door.baseZ ?? 0);
+  const heroMul = HERO_DOOR_LOCKUP
+    ? THREE.MathUtils.lerp(
+        1.25 / Math.max(CONFIG.door.widthVsCoin, 1e-3),
+        1,
+        1 - THREE.MathUtils.smoothstep(scatterProgress, 0.18, 0.88)
+      )
     : 1;
-  pMat.opacity = ambientMin * (1 - 0.5 * veilShape) * stageAlpha * figureClear;
-
-  /* Figuras de la sala: se muestran recién al cruzar el umbral, nunca en
-     el hero (en la captura anterior los placeholders saturaban la portada).
-     Al rampar reveal entran suavemente y el script los sigue animando.
-
-     Ventana atada a `roomPresence` (crossT durante la entrada, y cae con
-     exitT al salir): así la estatua se revela EN PARALELO con la apertura de
-     las hojas (que abre en crossT 0.04→0.42) en vez de esperar al final del
-     dolly — antes recién asomaba ~0.29 y el lector veía el vano vacío. */
-  /* Entrada: ligada a crossT (la apertura de hojas). Salida: NO se deshace
-     el reveal —eso encogía y hundía la estatua mientras la cámara retrocedía,
-     dos movimientos contrarios a la vez—; la figura se queda entera, quieta
-     y a escala 1, y es la niebla de salida + la distancia lo que la disuelve.
-     `exitHide` solo decide cuándo dejar de dibujarla (0,85→0,95), cuando la
-     niebla ya la tapó por completo (ver exitSink). Antes este factor se
-     multiplicaba dentro de figureReveal y volvía a encoger/levantar la
-     estatua en el último tramo: dos movimientos que el lector alcanzaba a
-     ver si la niebla no la cubría. */
-  const figureReveal = DOOR_MODE === 'doorway'
-    ? THREE.MathUtils.smoothstep((crossT - 0.04) / 0.30, 0, 1)
-    : (currentStage !== 1 ? 1 : 0);
-  const exitHide = DOOR_MODE === 'doorway'
-    ? THREE.MathUtils.smoothstep(roomExitT, 0.85, 0.95)
-    : 0;
-  /* Luces de museo y órbitas durante la salida: se apagan con la niebla
-     (0,25→0,85), no de golpe con el reveal. Las órbitas no reciben niebla,
-     así que sin esto seguirían girando alrededor de una estatua ya oculta. */
-  const exitFade = 1 - THREE.MathUtils.smoothstep(roomExitT, 0.25, 0.85);
-  if (figureSystem) {
-    /* El bbox solo es válido cuando los GLB han cargado; por eso se resuelve
-       aquí (una vez por resize) y no en syncViewportAndObjects(). */
-    if (roomAimDirty) refreshRoomAim();
-    figureSystem.group.visible = figureReveal > 0.01 && exitHide < 0.99;
-    if (!figureSystem.group.visible) {
-      figureAccent.intensity = 0;
-      figureFill.intensity = 0;
-      orbitGroup.visible = false;
-      figureSystem.group.scale.setScalar(0.86 + 0.14 * figureReveal);
-      figureSystem.group.position.y = (1 - figureReveal) * 0.5;
-    } else {
-    figureSystem.group.scale.setScalar(0.86 + 0.14 * figureReveal);
-    figureSystem.group.position.y = (1 - figureReveal) * 0.5;
-    /* Sigue la iluminación de las figuras (placeholder no enciende nada):
-       la estatua se enciende como pieza de museo al cruzar y el relleno
-       frío por la izquierda le da volumen a la piedra. */
-    let statueReady = false;
-    /* Los placeholders de las figuras aún sin modelar (inflación, brote…)
-       viven a ±4,8 de la estatua: fuera del encuadre mientras la cámara
-       está DENTRO, pero con la cámara afuera (acercamiento por el umbral) o
-       retrocediendo hacia El Método entraban en el FOV y se veían dos
-       icosaedros grises flotando a los lados del pórtico, justo en el plano
-       más cuidado de la pieza. Solo existen mientras la cámara ha cruzado
-       (crossT > 0,6 ≈ z < 1,5) y todavía no ha empezado a salir. */
-    const placeholdersOn = crossT > 0.6 && roomExitT < 0.001;
-    figureSystem.figures.forEach((record) => {
-      if (record.placeholder) {
-        record.placeholder.visible = placeholdersOn;
-        record.placeholder.rotation.y = time * 0.18 * figureReveal;
-        record.placeholder.position.y = Math.sin(time * 0.6 + record.def.x) * 0.04 * figureReveal;
+  /* En La Reunión la puerta debe ser protagonista; el hero conserva su
+     escala contenida. `lockupMix` vale 1 en Stage 1 y 0 al entrar en Stage 2,
+     por eso esta transición no altera el tamaño de la portada. */
+  const meetingMul = HERO_DOOR_LOCKUP
+    ? THREE.MathUtils.lerp(1.55, 1, lockupMix)
+    : 1;
+  const baseDoorScale = (0.94 + 0.06 * doorEase) * heroMul * meetingMul;
+  /* Captura la escala ya limitada del plano de La Reunión antes de que
+     empiece el dolly. Sin este latch, al pasar crossT=0 el código volvía a
+     escribir la escala base y la puerta daba un salto de tamaño. */
+  if (crossT < 0.001) {
+    doorCrossScaleHold = 1;
+  } else if (lastDoorCrossT <= 0.001 && crossT > 0.001) {
+    doorCrossScaleHold = doorGroup.scale.x / Math.max(baseDoorScale, 1e-6);
+  }
+  if (crossT < lastDoorCrossT - 0.01) {
+    doorCrossScaleHold = 1;
+  }
+  doorGroup.scale.setScalar(baseDoorScale * doorCrossScaleHold);
+  lastDoorCrossT = crossT;
+  /* TOPE DE PORTADA: el pórtico completo (≈9,75 m de alto) no cabe en un
+     viewport bajo con el factor del lockup, y se recortaba arriba mientras
+     la escalinata caía sobre el titular. Se proyecta la figura y se encoge
+     SOLO durante el lockup (lockupMix) para que quepa entre el borde
+     superior y el tope del titular (band.bottom, en px, cacheado). */
+  /* El límite solo protege el plano estable de La Reunión. En cuanto
+     comienza el cruce (`crossT`), la cámara debe acercarse libremente a la
+     puerta; aplicar aquí el tope responsive encogía la puerta mientras el
+     lector atravesaba el umbral y rompía la animación. */
+  if (HERO_DOOR_LOCKUP && crossT < 0.01 && doorModel && doorLocalHeight > 0) {
+    const vpFit = getViewportSnapshot();
+    const worldH = doorLocalHeight * doorModelGroup.scale.y * doorGroup.scale.y;
+    const dist = Math.max(camera.position.distanceTo(doorGroup.position), 0.1);
+    const screenH = (worldH * vpFit.height) /
+      (2 * dist * Math.tan(THREE.MathUtils.degToRad(camera.fov * 0.5)));
+    _doorFitV.copy(doorGroup.position).project(camera);
+    const cyPx = (-_doorFitV.y * 0.5 + 0.5) * vpFit.height;
+    const heroMaxH = 2 * Math.max(80, Math.min(
+      cyPx - vpFit.height * 0.02,
+      (heroCoinFrame?.band?.bottom ?? vpFit.height * 0.72) - cyPx
+    ));
+    /* En La Reunión la puerta crece, pero nunca puede ocupar casi todo un
+       viewport bajo: el texto necesita conservar su jerarquía y la cornisa
+       no debe salir por arriba. El 52% deja espacio para título y párrafo.
+       Interpolamos el tope durante la transición para evitar un salto. */
+    const effectiveVpWidth = vpFit.width / Math.max(window.devicePixelRatio || 1, 1);
+    /* Algunos móviles/tablets entregan un viewport CSS ancho pero muy bajo
+       al rotar. En ese caso el ancho por sí solo no detecta el modo compacto. */
+    const compactScene = effectiveVpWidth <= 900 || vpFit.height <= 760;
+    const meetingMaxH = vpFit.height * (compactScene ? 0.30 : 0.52);
+    const maxScreenH = THREE.MathUtils.lerp(meetingMaxH, heroMaxH, lockupMix);
+    if (screenH > maxScreenH) {
+      doorGroup.scale.multiplyScalar(maxScreenH / screenH);
+    }
+  }
+  /* La puerta se APOYA, no flota: el pivote (centro de las hojas) se pone
+     donde haga falta para que la base de los escalones quede en groundY.
+     Anclar el pivote (el `baseY` anterior) hacía que al cambiar el tamaño la
+     puerta subiera o bajara sola y se despegara de su propia sombra. */
+  const doorBottomWorld = doorModel ? doorBottomOffset * doorModelGroup.scale.y * doorGroup.scale.x : 0;
+  const plantedY = (CONFIG.door.groundY ?? 0) - doorBottomWorld;
+  doorGroup.rotation.x = -0.12 * lockupMix + smoothMouseY * -0.03 * doorEase * doorMouse;
+  doorGroup.position.y = THREE.MathUtils.lerp(plantedY, CONFIG.coin.baseY, lockupMix) + smoothMouseY * -0.06 * doorEase * doorMouse;
+  const bcchVisualT = bcchDoorModel ? 1 : 0;
+  const proceduralVisualT = bcchDoorModel ? 0 : 1;
+  const bcchColorT = THREE.MathUtils.smoothstep(scatterProgress, 0.18, 0.88);
+  if (bcchDoorModel) bcchDoorModel.visible = doorVisOpacity > 0.001;
+  if (proceduralDoorModel) proceduralDoorModel.visible = doorVisOpacity > 0.001 && proceduralVisualT > 0.001;
+  /* Las piezas 'aperture' son las JAMBAS del marco (|x|≈0.40–0.48, z 0.0–0.2),
+     NO un tapón central: desvanecerlas "deformaba" el marco al abrir la
+     puerta (perdía el canto interior). Se mantienen sólidas; La Sala se
+     despeja con la apertura + el fundido de las hojas (leafHold, abajo). */
+  const apertureHold = 1;
+  /* Al terminar el dolly la cámara queda DE PIE sobre el peldaño superior
+     (roomCamZ −0.5 está ~0,5 delante del muro, que cae en z≈−1.0): la cara
+     alta de ese peldaño, encendida por la luz cálida de la sala, asomaba
+     como una franja beige al pie del cuadro durante toda La Sala. Desde
+     crossT≈0.86 (cámara en el plano del umbral) jambas, medallas y cornisa
+     ya están fuera de cuadro, así que el pórtico entero —marco, escalones,
+     medallas y aristas— se disuelve ahí, mientras la cámara todavía avanza
+     (el movimiento tapa el fundido). Simétrico al volver atrás. */
+  const porticoHold = 1 - THREE.MathUtils.smoothstep(crossT, 0.86, 0.96);
+  /* Ventana del fundido de las HOJAS (los dos bloques de materiales de
+     abajo la usan, por eso se declara aquí y no dentro de un bucle).
+     Ver CONFIG.door.leafFadeT: con la cámara terminando en ROOM_Z la
+     puerta ya queda detrás al llegar a esta ventana. */
+  const [lf0, lf1] = CONFIG.door?.leafFadeT ?? [0.84, 0.94];
+  const matDirty =
+    Math.abs(doorVisOpacity - doorMatCache.vis) > 1e-4 ||
+    Math.abs(bcchColorT - doorMatCache.colorT) > 1e-4 ||
+    Math.abs(crossT - doorMatCache.crossT) > 1e-4 ||
+    Math.abs(scatterProgress - doorMatCache.scatter) > 1e-4 ||
+    Math.abs(exitT - doorMatCache.exitT) > 1e-4 ||
+    Math.abs(doorFade - doorMatCache.fade) > 1e-4;
+  doorMatCache.vis = doorVisOpacity;
+  doorMatCache.colorT = bcchColorT;
+  doorMatCache.crossT = crossT;
+  doorMatCache.scatter = scatterProgress;
+  doorMatCache.exitT = exitT;
+  doorMatCache.fade = doorFade;
+  if (matDirty) for (let i = 0; i < bcchDoorMats.length; i++) {
+    const m = bcchDoorMats[i];
+    const kind = m.userData?.bcchKind || 'frame';
+    const isLeaf = kind === 'leaf';
+    /* 'medal' = discos de bronce fijos en la piedra: acabado de hoja
+       (bronce), fundido de marco (se quedan en la pared al cruzar). */
+    const isBronze = isLeaf || kind === 'medal';
+    const isAperture = kind === 'aperture';
+    const lightT = THREE.MathUtils.smoothstep(bcchColorT, 0.10, 1.0);
+    /* Las hojas abren hacia DENTRO (z→−). Antes se fundían en 0,55→0,75,
+       con la cámara todavía a 2,9…0,8 del umbral: el lector las veía
+       desvanecerse mientras ocupaban el 11–19 % de la pantalla. Ahora la
+       cámara termina DETRÁS de ellas (ROOM_Z), así que salen del encuadre
+       por sí solas y el fundido cae donde ya no se ven. */
+    const leafHold = isLeaf
+      ? 1 - THREE.MathUtils.smoothstep(crossT, lf0, lf1)
+      : 1;
+    const hold = isLeaf ? leafHold : (isAperture ? apertureHold : 1) * porticoHold;
+    const op = doorVisOpacity * bcchVisualT * hold;
+    /* Idéntico trato a la moneda: mientras la puerta está a opacidad
+       completa (todo el hero y el Acto 2, la zona donde más pantalla
+       ocupa) va por el pase OPAQUE y el GPU no paga el blending alfa
+       de una superficie que en realidad no es transparente. */
+    m.transparent = op < 0.999;
+    m.opacity = op;
+    m.color.copy(bcchHeroTint).lerp(bcchMeetTint, bcchColorT);
+    m.envMapIntensity = isBronze
+      ? THREE.MathUtils.lerp(0.22, 0.58, lightT)
+      : THREE.MathUtils.lerp(0.10, 0.24, lightT);
+    if (m.emissive) {
+      m.emissive.copy(isBronze ? bcchLeafGlow : bcchFrameGlow);
+      m.emissiveIntensity = (isBronze ? 0.006 : 0.0015) * lightT;
+    }
+  }
+  if (matDirty) {
+    for (let i = 0; i < bcchEdgeMats.length; i++) {
+      const rec = bcchEdgeMats[i];
+      const edgeHold = rec.kind === 'leaf'
+        ? (1 - THREE.MathUtils.smoothstep(crossT, lf0, lf1))
+        : (rec.kind === 'aperture' ? apertureHold : 1) * porticoHold;
+      rec.m.opacity = rec.baseOpacity * doorVisOpacity * bcchVisualT * edgeHold * (0.55 + 0.45 * bcchColorT);
+    }
+    for (let i = 0; i < proceduralDoorMats.length; i++) {
+      const pOp = doorVisOpacity * proceduralVisualT;
+      proceduralDoorMats[i].transparent = pOp < 0.999;
+      proceduralDoorMats[i].opacity = pOp;
+    }
+    for (let i = 0; i < doorLeafLineMats.length; i++) {
+      doorLeafLineMats[i].opacity = 0.42 * doorVisOpacity * proceduralVisualT;
+    }
+    for (let i = 0; i < doorFrameLineMats.length; i++) {
+      doorFrameLineMats[i].m.opacity = doorFrameLineMats[i].baseOpacity * doorVisOpacity * proceduralVisualT;
+    }
+  }
+  /* La fachada ya no se funde aparte: es parte de la figura en portada y
+     en el Acto 2, y su opacidad la lleva doorMats como el resto. */
+  if (matDirty && HERO_DOOR_LOCKUP && doorLeafMats.length) {
+    const leafT = THREE.MathUtils.smoothstep(scatterProgress, 0.28, 0.9);
+    /* El oro espejado llega con el CRUCE, como en la versión anterior del
+       sitio: durante el Acto 2 las hojas son bronce oscuro (el acabado del
+       generador / del GLB de referencia), no un dorado plano a full. */
+    const crossGold = THREE.MathUtils.smoothstep(crossT, 0.10, 0.60);
+    for (let i = 0; i < doorLeafMats.length; i++) {
+      const rec = doorLeafMats[i];
+      const m = rec.m;
+      const LF = CONFIG.door.leaf;
+      /* Fondo, ranuras y ornamentos por SEPARADO: si todo comparte dorado,
+         los relieves desaparecen. Base = bronce viejo, dark = incisiones,
+         orn = oro usado solo en molduras/rosetas/perlas. */
+      const isOrn = rec.tone === 'orn';
+      const isDark = rec.tone === 'dark';
+      const meet = isOrn ? LF.meetOrn : (isDark ? (LF.meetDark || LF.meet) : LF.meet);
+      const cross = isOrn ? LF.crossOrn : (isDark ? (LF.crossDark || LF.cross) : LF.cross);
+      const meetColor = isOrn ? doorLeafOrnBronze : (isDark ? doorLeafDarkBronze : doorLeafBaseBronze);
+      const crossColor = isOrn ? doorLeafOrnGold : (isDark ? doorLeafDarkGold : doorLeafBaseGold);
+      m.color.copy(doorLeafColorVoid)
+        .lerp(meetColor, leafT)
+        .lerp(crossColor, crossGold);
+      m.metalness = THREE.MathUtils.lerp(
+        THREE.MathUtils.lerp(LF.hero.metalness, meet.metalness, leafT), cross.metalness, crossGold);
+      m.roughness = THREE.MathUtils.lerp(
+        THREE.MathUtils.lerp(LF.hero.roughness, meet.roughness, leafT), cross.roughness, crossGold);
+      m.envMapIntensity = THREE.MathUtils.lerp(
+        THREE.MathUtils.lerp(LF.hero.envMapIntensity, meet.envMapIntensity, leafT), cross.envMapIntensity, crossGold);
+    }
+    /* Las hojas del modelo procedural permanecen visibles (cierran el
+       vano en portada); el fundido noche→oro lo da el color, no el visible. */
+    /* Piedra del pórtico por tonos: el muro se aclara hacia la referencia,
+       pero las juntas, acanaladuras y escalones conservan sombra propia. */
+    for (let i = 0; i < doorFrameMats.length; i++) {
+      const rec = doorFrameMats[i];
+      const m = rec.m;
+      const colors = doorFrameToneColors[rec.tone] || doorFrameToneColors.stone;
+      m.color.copy(colors.hero).lerp(colors.meet, leafT);
+      const FR = CONFIG.door.frameAnim;
+      const darkMul = rec.tone === 'dark' ? 0.72 : (rec.tone === 'granite' ? 0.82 : 1);
+      m.metalness = THREE.MathUtils.lerp(FR.hero.metalness, FR.meet.metalness, leafT) * darkMul;
+      m.roughness = THREE.MathUtils.lerp(FR.hero.roughness, FR.meet.roughness, leafT);
+      m.envMapIntensity = THREE.MathUtils.lerp(FR.hero.envMapIntensity, FR.meet.envMapIntensity, leafT) * darkMul;
+      if (m.bumpScale != null) {
+        const toneBump = rec.tone === 'dark' ? 0.55 : 1;
+        m.bumpScale = THREE.MathUtils.lerp(FR.hero.bumpScale, FR.meet.bumpScale, leafT) * toneBump;
       }
-      if (record.model) statueReady = true;
-    });
-    const statueT = statueReady ? figureReveal * exitFade * (1 - exitHide) : 0;
-    /* El foco apunta a la ESTATUA (0, ~0.9, -4.8), no al origen de la
-       escena: antes el target se reescribía con la z del grupo (0) y el
-       cono iluminaba el aire delante de la cámara. */
-    const statueRecord = figureSystem.figures.get('balanza');
-    const statueDef = statueRecord?.def;
-    const statueX = (statueDef?.x ?? 0) + figureSystem.group.position.x;
-    const statueZ = (statueDef?.z ?? (CONFIG.room?.figure?.z ?? -4.8));
-    const statueMidY = figureSystem.group.position.y + 0.55 * (statueDef?.scale ?? 1.15) + (statueRecord?.root?.position.y ?? 0);
-    figureAccent.intensity = statueT * (CONFIG.room?.accentIntensity ?? 14);
-    figureAccent.position.set(statueX + 0.9, 3.1, statueZ + 2.2);
-    figureAccentTarget.position.set(statueX, statueMidY, statueZ);
-    figureFill.position.set(statueX - 2.2, 1.5, statueZ + 2.1);
-    figureFill.intensity = statueT * (CONFIG.room?.fillIntensity ?? 4);
-
-    /* Órbitas: acompañan el mismo reveal que la figura y se apoyan sobre
-       el pedestal (por eso heredan la escala y el desplazamiento del
-       grupo de figuras). */
-    const plinth = figureSystem.figures.get('soporte');
-    orbitGroup.position.set(statueX, figureSystem.group.position.y + (plinth?.height ?? 0) * 0.25, statueZ);
-    orbitGroup.scale.setScalar(figureSystem.group.scale.x);
-    orbitMat.uniforms.uFocus.value = orbitFocusOwner();
-    updateOrbitals(reduceMotion ? 0 : time, statueT);
+      if (m.emissive) {
+        m.emissive.setRGB(0, 0, 0);
+        m.emissiveIntensity = 0;
+      }
+    }
+    if (doorSpots[0]) {
+      doorSpots[0].color.copy(doorSpotKeyHero).lerp(doorSpotKeyMeet, leafT);
+      doorSpots[0].intensity = THREE.MathUtils.lerp(8.5, 13.5, leafT);
+    }
+    if (doorSpots[1]) {
+      doorSpots[1].color.copy(doorSpotRimHero).lerp(doorSpotRimMeet, leafT);
+      doorSpots[1].intensity = THREE.MathUtils.lerp(4.8, 7.5, leafT);
+    }
+    if (doorSpots[2]) {
+      doorSpots[2].intensity = THREE.MathUtils.lerp(2.4, 4.2, leafT);
     }
   }
 
-  if (renderer && curtainUp) {
-    renderer.render(scene, camera);
-    /* Decisión cada ~90 frames, sobre el tiempo de frame REAL (se muestrea
-       al inicio de animate, no alrededor del render: ver el comentario de
-       ahí). Solo con la cortina ya abajo y no en headless: el harness de
-       shots/perf va a DPR 1 por definición y no se le mueve el búfer. */
-    if (adaptiveArmed && !reduceMotion && !IS_HEADLESS) {
-      if (frameSamples.length >= 90) {
-        let sum = 0;
-        for (let i = 0; i < frameSamples.length; i++) sum += frameSamples[i];
-        const avg = sum / frameSamples.length;
-        frameSamples.length = 0;
-        perfAvgMs = avg;
-        /* El suelo es 0,75, no 1,0: renderizar a resolución más baja que
-           la pantalla y dejar que el CSS escale el canvas es la técnica
-           que recomienda la propia guía de mejores prácticas de WebGL de
-           MDN para cuando el fill rate aprieta. Es el último escalón de
-           calidad antes del póster: ~44 % menos píxeles que DPR 1,0, y la
-           escena (oro liso, piedra, niebla) tolera el upscale sin romperse. */
-        if (avg > 26 && adaptiveDpr > 0.75) {
-          applyAdaptiveDpr(Math.max(0.75, adaptiveDpr - 0.25));
-        } else if (avg < 12 && adaptiveDpr < dprCap) {
-          applyAdaptiveDpr(Math.min(dprCap, adaptiveDpr + 0.25));
-        }
-        /* Umbral del modo póster: con el DPR ya en su suelo (0,75) y el
-           equipo sosteniendo menos de ~24 fps. Tres ventanas malas
-           seguidas = ~11 s de arrastre continuo, y a más de 15 s de que
-           se levantó la cortina, para no dispararlo sobre un parón
-           puntual (carga de una figura, cambio de pestaña…). */
-        if (adaptiveDpr <= 0.76 && avg > 42 && now - armedAt > 15000) {
-          posterStreak++;
-          if (posterStreak >= 3) enterPosterMode();
-        } else {
-          posterStreak = 0;
-        }
+  /* rig de luces + fog solo mientras la puerta está presente */
+  const doorActive = doorVisOpacity > 0.01 && !!doorModel;
+  if (doorLightGroup) doorLightGroup.visible = doorActive;
+  doorFloor.visible = doorActive && !(HERO_DOOR_LOCKUP && scatterProgress < 0.55);
+  doorFloor.material.opacity = 0.8 * doorEase * (1 - dissolve);
+  if (scene.fog) scene.fog.density = doorActive ? CONFIG.door.fogDensity * doorEase : 0;
+  /* La sombra vive exactamente en la línea de suelo (doorBottomWorld ya se
+     usó arriba para apoyar el modelo), y solo existe si la puerta existe. */
+  doorFloor.position.set(doorGroup.position.x, doorGroup.position.y + doorBottomWorld, doorGroup.position.z);
+  if (doorAura && doorModel && doorFootprint) {
+    const localCenterY = (doorBottomOffset + doorTopOffset) * 0.5 * doorModelGroup.scale.y;
+    doorAura.position.set(0, localCenterY + 0.08, -0.34);
+    doorAura.scale.set(
+      doorFootprint.width * doorModelGroup.scale.x * 1.78,
+      Math.max(doorLocalHeight * doorModelGroup.scale.y * 1.08, 1),
+      1
+    );
+    const entryAuraOut = 1 - THREE.MathUtils.smoothstep(crossT, 0.12, 0.36);
+    const stageAura = THREE.MathUtils.smoothstep(scatterProgress, 0.48, 0.92) * entryAuraOut;
+    doorAuraMat.opacity = doorActive ? 0.18 * doorEase * stageAura : 0;
+    doorAura.visible = doorAuraMat.opacity > 0.002;
+  }
+  if (doorActive) {
+    _spotTarget.set(doorGroup.position.x, doorGroup.position.y, doorGroup.position.z);
+    doorSpots.forEach((sp) => {
+      sp.target.position.copy(_spotTarget);
+      sp.target.updateMatrixWorld();
+    });
+  }
+  }
+}
+  return doorVisOpacity;
+}
+
+
+function updateSwarm({ roomPresence, time }) {
+/* enjambre: orbita y se dispersa por la pantalla al hacer scroll.
+   En La Sala la nube se recoloca delante de la cámara y se comprime;
+   de lo contrario el giro continuo la pasa detrás de la cámara en
+   ciertos ángulos y la sección queda sin partículas. */
+const roomSwarmCfg = CONFIG.door?.roomSwarm ?? { x: 0, y: 0.55, lead: 2.0, leadOut: 1.2, scale: 0.35 };
+const roomSwarmT = (DOOR_MODE === 'doorway' && roomPresence > 0)
+  ? THREE.MathUtils.smoothstep((roomPresence - 0.25) / 0.5, 0, 1)
+  : 0;
+const roomSwarmScale = THREE.MathUtils.lerp(1, roomSwarmCfg.scale ?? 0.35, roomSwarmT);
+/* La nube cruza la puerta CONTIGO: su centro viaja con la cámara, con un
+   adelanto fijo (lead), en vez de recolocarse de golpe dentro de la sala.
+   Antes el grupo se interpolaba a una z fija (−4) mientras la cámara
+   todavía estaba en +5, así que la nube se adelantaba SOLA: llegaba al
+   umbral en crossT ≈ 0,36, con la cámara a 5,9 de distancia. Con el
+   centro atado a la cámara, entran juntas. */
+const roomSwarmLead = THREE.MathUtils.lerp(roomSwarmCfg.leadOut ?? 1.2, roomSwarmCfg.lead ?? 2.0, roomSwarmT);
+/* La Z se fija DESPUÉS de colocar la cámara (bloque «la z del enjambre»
+   más abajo): depende de la cámara de ESTE frame. Calculada aquí, con la
+   del frame anterior, la nube se quedaba detrás en cuanto el dolly corría
+   (medido a bajo framerate: 0,75 por detrás en crossT 0,70). */
+swarm.position.set(
+  THREE.MathUtils.lerp(0, roomSwarmCfg.x ?? 0, roomSwarmT),
+  THREE.MathUtils.lerp(0, roomSwarmCfg.y ?? 0.55, roomSwarmT),
+  swarm.position.z
+);
+swarm.scale.setScalar(roomSwarmScale);
+/* El tamaño del punto NO sigue a la escala del grupo (ver PARTICLE_SIZE).
+   Sin esta línea, al comprimir el enjambre a 0,35 dentro de la sala los
+   puntos se quedaban en 24–70 px: manchas blandas de las que se ve la
+   cola, no el núcleo, y por eso la nube salía gris justo donde más se la
+   mira (delante de la estatua). */
+pMat.size = PARTICLE_SIZE * roomSwarmScale;
+/* Dentro de la sala se frena el giro completo y queda una oscilación
+   suave: movimiento sin barrer la nube fuera del encuadre. */
+const baseSwirl = time * 0.12 + scatterProgress * 0.8;
+const roomSway = roomSwarmT * Math.sin(time * 0.35) * 0.06;
+const storyLock = Math.max(
+  particleStoryMix.axes,
+  particleStoryMix.timeline,
+  particleStoryMix.voices * voiceFocusMix,
+  particleStoryMix.acts * actFocusMix
+);
+swarm.rotation.y = baseSwirl * (1 - roomSwarmT) * (1 - storyLock) + roomSway;
+
+/* La Sala (b1): dentro de la sala la nube se tiñe de cálido (la "luz del
+   interior"). Las partículas son unlit (PointsMaterial), así que la luz
+   cálida se expresa teñiendo color; al salir, vuelve al tono base. */
+const roomWarm = (DOOR_MODE === 'doorway')
+  ? THREE.MathUtils.smoothstep((roomPresence - 0.3) / 0.5, 0, 1)
+  : 0;
+  return { roomSwarmT, roomSwarmLead, roomWarm };
+}
+
+
+function updateFocus(frameDt) {
+/* Al elegir una voz, el resto no desaparece: baja de intensidad para que
+   la selección se pueda leer dentro del enjambre y la huella colectiva
+   siga visible. El mismo tratamiento se usa para acta y cita, sin perder
+   jamás las filas vecinas. */
+const focusName = voiceFocus.participant || voiceFocus.rendered;
+voiceFocusMix = frameDamp(voiceFocusMix, voiceFocus.participant ? 1 : 0, reduceMotion ? 1 : 0.08, frameDt);
+actFocusMix = frameDamp(actFocusMix, selectedActDate ? 1 : 0, reduceMotion ? 1 : 0.08, frameDt);
+if (!voiceFocus.participant && voiceFocusMix < 0.005) voiceFocus.rendered = null;
+const activeQuoteIndex = particleFocus.index >= 0 ? particleFocus.index : -1;
+const voiceStageMix = particleStoryMix.voices * voiceFocusMix;
+const actStageMix = particleStoryMix.acts * actFocusMix;
+const quoteStageMix = particleStoryMix.quotes;
+  return { focusName, activeQuoteIndex, voiceStageMix, actStageMix, quoteStageMix };
+}
+
+
+function updateParticleColors({ roomWarm, voiceStageMix, actStageMix, quoteStageMix, focusName, activeQuoteIndex }) {
+/* Solo se reescribe el color si algo cambió: con roomWarm, foco y quote
+   estables el coste de la nube baja casi a cero (las posiciones sí se
+   actualizan siempre porque hay deriva/ondulación). */
+const colorDirty =
+  Math.abs(roomWarm - particleColorCache.roomWarm) > 1e-4 ||
+  Math.abs(voiceFocusMix - particleColorCache.voiceFocusMix) > 1e-3 ||
+  Math.abs(actFocusMix - particleColorCache.actFocusMix) > 1e-3 ||
+  Math.abs(quoteStageMix - particleColorCache.quoteStageMix) > 1e-3 ||
+  focusName !== particleColorCache.focusName ||
+  activeQuoteIndex !== particleColorCache.activeQuoteIndex ||
+  selectedActDate !== particleColorCache.selectedActDate;
+particleColorCache.roomWarm = roomWarm;
+particleColorCache.voiceFocusMix = voiceFocusMix;
+particleColorCache.actFocusMix = actFocusMix;
+particleColorCache.quoteStageMix = quoteStageMix;
+particleColorCache.focusName = focusName;
+particleColorCache.activeQuoteIndex = activeQuoteIndex;
+particleColorCache.selectedActDate = selectedActDate;
+/* Desvanecer lo que se pega a la lente: una partícula a 0,07 de la cámara
+   proyecta una mancha de 600 px. Con blending aditivo la contribución es
+   alfa × color, así que escalar el color la apaga sin tocar el material.
+   Solo marca el color como sucio si el factor cambia de verdad. */
+const NEARFADE = SW.nearFade ?? null;
+let nearFadeDirty = false;
+if (NEARFADE) {
+  const pp = pGeo.attributes.position.array;
+  for (let i = 0; i < PCOUNT; i++) {
+    particleTmp.set(pp[i * 3], pp[i * 3 + 1], pp[i * 3 + 2]).applyMatrix4(swarm.matrixWorld);
+    const f = THREE.MathUtils.smoothstep(
+      particleTmp.distanceTo(camera.position), NEARFADE[0], NEARFADE[1]
+    );
+    if (Math.abs(f - pNearFade[i]) > 0.01) { pNearFade[i] = f; nearFadeDirty = true; }
+  }
+}
+if (colorDirty || nearFadeDirty) {
+  const cols = pGeo.attributes.color.array;
+  for (let i = 0; i < PCOUNT; i++) {
+    const idx = i * 3;
+    const q = quotes[i];
+    const isVoiceFocus = !!(focusName && q && q.participant === focusName);
+    const isActFocus = !!(selectedActDate && pActKeys[i] === selectedActDate);
+    const isQuoteFocus = i === activeQuoteIndex;
+    const voiceVisibility = focusName
+      ? THREE.MathUtils.lerp(1, isVoiceFocus ? 1 : 0.10, voiceStageMix)
+      : 1;
+    const actVisibility = selectedActDate
+      ? THREE.MathUtils.lerp(1, isActFocus ? 1 : 0.16, actStageMix)
+      : 1;
+    const quoteVisibilityMix = activeQuoteIndex >= 0 ? Math.max(0.55, quoteStageMix * 0.82) : 0;
+    const quoteVisibility = activeQuoteIndex >= 0
+      ? THREE.MathUtils.lerp(1, isQuoteFocus ? 1.15 : 0.28, quoteVisibilityMix)
+      : 1;
+    const visibility = voiceVisibility * actVisibility * quoteVisibility;
+    const warm = roomWarm * 0.22;
+    const litR = THREE.MathUtils.lerp(pColors[idx], 1.00, warm);
+    const litG = THREE.MathUtils.lerp(pColors[idx + 1], 0.80, warm);
+    const litB = THREE.MathUtils.lerp(pColors[idx + 2], 0.52, warm);
+    /* La atenuación narrativa no debe convertir el contexto en píxeles
+       negros. Se conserva un mínimo cromático y se interpola hacia él,
+       en vez de multiplicar el color hasta cero. El foco sigue teniendo
+       prioridad y puede superar 1 para ganar un poco de luz. */
+    const visibleMix = THREE.MathUtils.clamp(Math.max(visibility, 0.22), 0, 1);
+    const strength = Math.max(1, visibility);
+    const safeR = Math.max(pColors[idx] * 0.34, 0.14);
+    const safeG = Math.max(pColors[idx + 1] * 0.34, 0.16);
+    const safeB = Math.max(pColors[idx + 2] * 0.34, 0.20);
+    const fade = pNearFade[i];
+    cols[idx] = THREE.MathUtils.lerp(safeR, litR, visibleMix) * strength * fade;
+    cols[idx + 1] = THREE.MathUtils.lerp(safeG, litG, visibleMix) * strength * fade;
+    cols[idx + 2] = THREE.MathUtils.lerp(safeB, litB, visibleMix) * strength * fade;
+  }
+  pGeo.attributes.color.needsUpdate = true;
+}
+}
+
+
+function updateParticlePositions({ roomSwarmT, frameDt, time, voiceStageMix, actStageMix, focusName }) {
+/* La misma nube cambia de gramática por acto. El plano y el timeline se
+   alinean sin jitter; voz y acta solo convergen con la selección activa. */
+const positions = pGeo.attributes.position.array;
+const swarmScatter = THREE.MathUtils.lerp(scatterProgress, 0.06, roomSwarmT);
+const axesMix = particleTargetsReady ? particleStoryMix.axes : 0;
+const timelineMix = particleTargetsReady ? particleStoryMix.timeline : 0;
+/* t del frame para el enjambre: un solo Math.pow por frame en vez de
+   297 (99 × 3). Con reduceMotion salta directo al objetivo. */
+const particleT = frameDampT(reduceMotion ? 1 : 0.16, frameDt);
+const ambientLock = Math.max(axesMix, timelineMix, voiceStageMix, actStageMix);
+/* Embudo del umbral: solo vive en la ventana de cruce (entra y sale con
+   suavidad, así la nube no se estruja en el hero ni dentro de la sala).
+   El hueco de la puerta está en el MUNDO, pero las posiciones de la nube
+   son locales al grupo, así que se pasa a mundo, se estruja y se vuelve. */
+const FN_W = FN?.window ?? null;
+const funnelMix = FN_W
+  ? THREE.MathUtils.smoothstep(crossT, FN_W[0], FN_W[1]) *
+    (1 - THREE.MathUtils.smoothstep(crossT, FN_W[2], FN_W[3]))
+  : 0;
+if (funnelMix > 0) {
+  swarm.updateMatrixWorld(true);
+  funnelInv.copy(swarm.matrixWorld).invert();
+}
+for (let i = 0; i < PCOUNT; i++) {
+  const idx = i * 3;
+  const ox = pOriginalPos[idx], oy = pOriginalPos[idx+1], oz = pOriginalPos[idx+2];
+  const sx = pScatterPos[idx], sy = pScatterPos[idx+1], sz = pScatterPos[idx+2];
+  const baseX = THREE.MathUtils.lerp(ox, sx, swarmScatter);
+  const baseY = THREE.MathUtils.lerp(oy, sy, swarmScatter);
+  const baseZ = THREE.MathUtils.lerp(oz, sz, swarmScatter);
+  const wave = Math.sin(time * 0.9 + i * 0.5) * 0.08 * animMul * (1 - ambientLock);
+  let targetX = baseX + wave;
+  let targetY = baseY + wave;
+  let targetZ = baseZ;
+  const q = quotes[i];
+
+  if (axesMix > 0) {
+    targetX = THREE.MathUtils.lerp(targetX, pAxisPos[idx], axesMix);
+    targetY = THREE.MathUtils.lerp(targetY, pAxisPos[idx + 1], axesMix);
+    targetZ = THREE.MathUtils.lerp(targetZ, pAxisPos[idx + 2], axesMix);
+  }
+  if (timelineMix > 0) {
+    targetX = THREE.MathUtils.lerp(targetX, pTimelinePos[idx], timelineMix);
+    targetY = THREE.MathUtils.lerp(targetY, pTimelinePos[idx + 1], timelineMix);
+    targetZ = THREE.MathUtils.lerp(targetZ, pTimelinePos[idx + 2], timelineMix);
+  }
+  if (voiceStageMix > 0 && focusName && q?.participant === focusName) {
+    targetX = THREE.MathUtils.lerp(targetX, pVoiceFocusPos[idx], voiceStageMix);
+    targetY = THREE.MathUtils.lerp(targetY, pVoiceFocusPos[idx + 1], voiceStageMix);
+    targetZ = THREE.MathUtils.lerp(targetZ, pVoiceFocusPos[idx + 2], voiceStageMix);
+  }
+  if (actStageMix > 0 && selectedActDate && pActKeys[i] === selectedActDate) {
+    targetX = THREE.MathUtils.lerp(targetX, pActFocusPos[idx], actStageMix);
+    targetY = THREE.MathUtils.lerp(targetY, pActFocusPos[idx + 1], actStageMix);
+    targetZ = THREE.MathUtils.lerp(targetZ, pActFocusPos[idx + 2], actStageMix);
+  }
+
+  /* Embudo del umbral: cuando esta partícula va a pasar por el plano del
+     vano, su lateral se estruja hacia su carril dentro del hueco —entra
+     por la puerta contigo— y al salir se abre de nuevo hacia su sitio. */
+  if (funnelMix > 0) {
+    funnelTmp.set(targetX, targetY, targetZ).applyMatrix4(swarm.matrixWorld);
+    const near = 1 - THREE.MathUtils.smoothstep(Math.abs(funnelTmp.z - FN.z) / FN.depth, 0, 1);
+    if (near > 0.002) {
+      const k = near * (FN.squeeze ?? 0.75) * funnelMix;
+      funnelTmp.x += (funnelLane[i * 2] - funnelTmp.x) * k;
+      funnelTmp.y += (funnelLane[i * 2 + 1] - funnelTmp.y) * k;
+      /* El umbral ATRAE a las rezagadas (las que todavía no han cruzado).
+         Sin esto se quedan detrás de la cámara y, al pasarle por al lado,
+         se convierten en manchas de cientos de píxeles. */
+      if (funnelTmp.z > FN.z) {
+        funnelTmp.z += (FN.z - funnelTmp.z) * near * (FN.zSqueeze ?? 0.6) * funnelMix;
+      }
+      funnelTmp.applyMatrix4(funnelInv);
+      targetX = funnelTmp.x; targetY = funnelTmp.y; targetZ = funnelTmp.z;
+    }
+  }
+
+  positions[idx] += (targetX - positions[idx]) * particleT;
+  positions[idx + 1] += (targetY - positions[idx + 1]) * particleT;
+  positions[idx + 2] += (targetZ - positions[idx + 2]) * particleT;
+}
+pGeo.attributes.position.needsUpdate = true;
+}
+
+
+function updateLights(doorVisOpacity) {
+/* atenuar las luces genéricas de la moneda cuando la puerta domina.
+   En doorway se usa la opacidad REAL de la puerta: cuando se disuelve en
+   el umbral, las luces vuelven a su nivel (la sala no queda a oscuras). */
+const camBlend = doorGroup.children.length > 0 ? doorVisOpacity : 0;
+const dim = 1 - camBlend * 0.85;
+key.intensity = L.key.intensity * dim;
+fill.intensity = L.fill.intensity * dim;
+rim.intensity = L.rim.intensity * dim;
+front.intensity = L.front.intensity * dim;
+ambient.intensity = L.ambient.intensity * dim;
+}
+
+
+function updateCamera({ roomSwarmLead, roomSwarmT, crossEff, roomExitT }) {
+/* Encuadre vivo (lockup → La Reunión a la misma distancia).
+   El cruce 2→3 congela ESTE pose: la puerta no cambia de tamaño
+   al arrancar el dolly, solo al cruzar el umbral. */
+const choreo = cameraChoreography(storyProgress);
+const lockupCamMix = HERO_DOOR_LOCKUP
+  ? 1 - THREE.MathUtils.smoothstep(scatterProgress, 0.18, 0.88)
+  : 0;
+if (lockupCamMix > 0) {
+  const approachY = CONFIG.door.approachCamY ?? 0.62;
+  const approachZ = CONFIG.door.approachCamZ ?? CONFIG.camera.z;
+  choreo.pos.set(
+    0,
+    THREE.MathUtils.lerp(approachY, CONFIG.camera.y, lockupCamMix),
+    THREE.MathUtils.lerp(approachZ, CONFIG.camera.z, lockupCamMix)
+  );
+  /* AQUÍ se decide dónde cae la moneda en la pantalla.
+     La mira NO va a su centro: se desplaza para que la moneda aterrice
+     exactamente en getHeroCoinFrame().centerY, que es el centro de la
+     banda libre medida contra el titular real. Como la cámara proyecta
+     lo que mira en el centro del viewport:
+         screenY = vpH/2 + (look.y − coin.baseY) · pxPerUnit
+     despejando, look.y = coin.baseY + (centerY − vpH/2) / pxPerUnit.
+     pxPerUnit usa el fov real y la distancia real a la moneda (z = 0.55). */
+  const vpH = getViewportSnapshot().height;
+  const coinDist = Math.max(CONFIG.camera.z - 0.55, 1e-3);
+  const pxPerUnit = vpH / (2 * Math.tan((CONFIG.camera.fov * Math.PI) / 360) * coinDist);
+  const aimY = CONFIG.coin.baseY
+    + (heroCoinFrame.centerY - vpH / 2) / Math.max(pxPerUnit, 1e-6);
+  choreo.look.set(0, THREE.MathUtils.lerp(approachY, aimY, lockupCamMix), 0);
+}
+
+/* La Sala (b1): dolly de entrada por el umbral. La salida hacia El Método
+   ya NO invierte este plano: se mezcla hacia la coreografía general con el
+   pórtico oculto, para que no parezca que volvemos por la misma puerta. */
+if (DOOR_MODE === 'doorway' && crossEff > 0.001) {
+  const enterY = CONFIG.door.approachCamY ?? 0.62;
+  const enterZ = CONFIG.door.approachCamZ ?? CONFIG.camera.z;
+  const crossEase = THREE.MathUtils.smoothstep(crossEff, 0, 1);
+  /* Trayectoria de entrada: aproximación frontal y cruce del umbral con un
+     único suavizado. El antiguo `stairLift` (lerp(0, 0, …)) era un no-op
+     salido de una subida sobre los escalones que se retiró; se eliminó
+     junto con `stairT` para no dejar constantes muertas en el frame. */
+  camera.position.set(
+    THREE.MathUtils.lerp(0, CONFIG.camera.x, crossEase),
+    THREE.MathUtils.lerp(enterY, CONFIG.door.roomCamY ?? 0.62, crossEase),
+    THREE.MathUtils.lerp(enterZ, CONFIG.door.roomCamZ ?? -0.5, crossEase)
+  );
+  if (roomExitT > 0.001) camera.position.lerp(choreo.pos, roomExitT);
+  /* La z del enjambre, con la cámara ya colocada en este frame: la nube
+     queda `lead` por delante de ella y entra en la sala a la vez que
+     el lector (ver el cálculo de roomSwarmLead más arriba). */
+  swarm.position.z = THREE.MathUtils.lerp(0, camera.position.z - roomSwarmLead, roomSwarmT);
+  /* Encuadre del acercamiento (tres fases encadenadas por crossT):
+       1) mira neutra → centro de la puerta  [aimDoor: crossT 0 → 0.45]
+       2) mira bloqueada en la puerta mientras ésta se disuelve
+       3) puerta ya disuelta → mira al interior de la sala  [aimRoom: 0.55 → 0.95]
+     La fase 1 usa el centro de la FIGURA COMPLETA (pivot ± offsets reales
+     medidos al cargar el GLB), no el pivote de las hojas. Como la mira y el
+     dolly comparten easings suaves, la transición no tiene saltos. */
+  const [ad0, ad1] = CONFIG.door.aimDoorT ?? [0, 0.45];
+  const [ar0, ar1] = CONFIG.door.aimRoomT ?? [0.55, 0.95];
+  const aimDoor = THREE.MathUtils.smoothstep((crossEff - ad0) / Math.max(ad1 - ad0, 1e-3), 0, 1);
+  const aimRoom = THREE.MathUtils.smoothstep((crossEff - ar0) / Math.max(ar1 - ar0, 1e-3), 0, 1);
+  _lookBase.set(0, CONFIG.door.approachCamY ?? 0.62, 0);
+  _doorLook.set(
+    doorGroup.position.x,
+    doorGroup.position.y + (doorBottomOffset + doorTopOffset) * 0.5 * doorModelGroup.scale.y * doorGroup.scale.x,
+    doorGroup.position.z
+  );
+  _roomLook.copy(_lookBase).lerp(_doorLook, aimDoor).lerp(_roomLookTarget, aimRoom);
+  if (roomExitT > 0.001) _roomLook.lerp(choreo.look, roomExitT);
+  camera.lookAt(_roomLook);
+} else {
+  /* Coreografía: la cámara viaja por los capítulos en vez de quedarse
+     clavada. La rama del dolly (crossEff>0) sigue mandando durante el
+     cruce; aquí se aplica el plano-secuencia del resto de la pieza. */
+  camera.position.copy(choreo.pos);
+  camera.lookAt(choreo.look);
+}
+}
+
+
+function updateRoomLight(roomPresence) {
+/* La Sala (b1): la luz del interior sube AL ABRIR la puerta (0.10→0.45) y
+   se apaga al disolver hacia El Método, sin reactivar el pórtico. Antes
+   esperaba hasta 0.56 y, con el interior a oscuras, la estatua no se veía
+   cuando la puerta se abría: solo asomaba al estar entrando. */
+if (roomLight) {
+  const lightT = DOOR_MODE === 'doorway'
+    ? THREE.MathUtils.smoothstep(roomPresence, 0.10, 0.45)
+    : 0;
+  roomLight.intensity = lightT * (CONFIG.door?.roomLight?.intensity ?? 10);
+}
+}
+
+
+function updateFov(crossEff) {
+/* La Sala (b1): la cámara cruza el plano de la puerta. El FOV hace un
+   push breve 0 → 1 → 0 para vender la aceleración sin dejar un zoom
+   permanente al terminar el dolly. */
+const targetFov = CONFIG.camera.fov + (
+  DOOR_MODE === 'doorway'
+    ? Math.sin(Math.PI * THREE.MathUtils.clamp(crossEff, 0, 1)) * (CONFIG.door?.fovKick ?? 4)
+    : 0
+);
+if (Math.abs(camera.fov - targetFov) > 0.01) {
+  camera.fov = targetFov;
+  camera.updateProjectionMatrix();
+}
+}
+
+
+function updateVeilAndFog({ crossEff, roomExitT }) {
+/* Velo concentrado en el cruce real del plano (crossT ≈ 0.8), no en el
+   centro arbitrario del trigger. Termina en 1 para devolver la escena a
+   su luminosidad normal una vez dentro. */
+const veilShape = DOOR_MODE === 'doorway'
+  ? Math.sin(Math.PI * THREE.MathUtils.clamp((crossEff - 0.6) / 0.4, 0, 1))
+  : 0;
+/* Salida hacia El Método: la sala no se apaga, se hunde. Una campana de
+   niebla (0 → pico en mitad del retroceso → 0) hace que la estatua se
+   desvanezca en profundidad mientras la cámara se aleja, en vez de
+   encogerse hasta desaparecer en 200 px como antes. Termina en 0 para
+   entregar El Método con la escena limpia. */
+/* Forma asimétrica en dos tramos, medida contra la distancia real de la
+   cámara a la estatua (5 m al empezar → 10,7 m al final):
+     1) sube a `exitFog` en la primera mitad (a 7,6 m deja ver un 23 %);
+     2) `exitSink` la espesa otro `exitFogSink` entre 0,55 y 0,90: a 9,4 m
+        la estatua queda al 2 % y a 10 m por debajo del 0,1 %, es decir,
+        se hunde del todo ANTES de que `exitHide` la apague (0,85→0,95);
+     3) recién con la figura ya oculta (0,95→1,0) la niebla se despeja.
+   Antes la niebla empezaba a limpiarse en 0,90 con la estatua aún
+   encendida hasta 0,94: en ese hueco (≈65 px de scroll con la salida
+   larga) la figura volvía a verse nítida y luego desaparecía de golpe.
+   Solo afecta a las mallas: partículas y órbitas tienen fog:false. */
+const exitClear = 1 - THREE.MathUtils.smoothstep(roomExitT, 0.95, 1.0);
+const exitFogShape = DOOR_MODE === 'doorway'
+  ? THREE.MathUtils.smoothstep(roomExitT, 0.0, 0.5) * exitClear
+  : 0;
+const exitSink = DOOR_MODE === 'doorway'
+  ? THREE.MathUtils.smoothstep(roomExitT, 0.55, 0.90) * exitClear
+  : 0;
+if (scene.fog) {
+  const veil = veilShape * (CONFIG.door?.veilFog ?? 0);
+  const exitVeil = exitFogShape * (CONFIG.door?.exitFog ?? 0.16)
+    + exitSink * (CONFIG.door?.exitFogSink ?? 0.14);
+  scene.fog.density = Math.max(scene.fog.density, veil, exitVeil);
+}
+  return veilShape;
+}
+
+
+function updateParticleOpacity({ roomSwarmT, veilShape }) {
+/* Opacidad de la nube en tres factores:
+   1) scatterProgress: al dispersarse, los 100 sprites se apilan en el
+      centro del frame. Bajar la opacidad con la dispersión mantiene el
+      polvo sutil y el centro limpio para leer los datos.
+   2) veilShape: atenuación puntual al pasar la cámara por el umbral (una
+      partícula cercana no debe leerse como un parche).
+   3) axesFocusT: cuando la sección de ejes está al frente, la nube cede
+      aún más — lo importante es el scatter de intervenciones. */
+/* En el plano los puntos dejan de competir con el polvo ambiental: la
+   atm&oacute;sfera queda como profundidad, no como ruido sobre el dato. */
+const stageDensity = Math.max(
+  axesFocusT,
+  particleStoryMix.voices * 0.72,
+  particleStoryMix.acts * 0.64,
+  particleStoryMix.timeline * 0.78,
+  particleStoryMix.quotes * 0.70
+);
+/* El dato contextual se atenúa, pero nunca se apaga: la Sala es UN solo
+   mundo visual, así que la nube permanece como atmósfera de fondo en
+   todos los capítulos (solo cede protagonismo al dato activo). */
+const stageAlpha = Math.max(SW.stageFloor ?? 0.62, 1 - (SW.stageFalloff ?? 0.38) * stageDensity);
+const ambientMin = Math.max(SW.ambientFloor ?? 0.62, 0.82 - 0.30 * scatterProgress);
+/* Cuando la estatua central está al frente (dentro de La Sala), el
+   centro se despeja de partículas: la nube queda como polvo de fondo
+   (nunca se apaga) pero deja de ocultar a la figura. figureClear es
+   1 fuera de la sala, así el resto de la pieza no cambia. */
+const figureClear = (DOOR_MODE === 'doorway')
+  ? 1 - (1 - (SW.figureFloor ?? 0.60)) * THREE.MathUtils.smoothstep((roomSwarmT - 0.1) / 0.5, 0, 1)
+  : 1;
+pMat.opacity = ambientMin * (1 - 0.5 * veilShape) * stageAlpha * figureClear;
+}
+
+
+function updateFigures({ roomExitT, time }) {
+/* Figuras de la sala: se muestran recién al cruzar el umbral, nunca en
+   el hero (en la captura anterior los placeholders saturaban la portada).
+   Al rampar reveal entran suavemente y el script los sigue animando.
+
+   Ventana atada a `roomPresence` (crossT durante la entrada, y cae con
+   exitT al salir): así la estatua se revela EN PARALELO con la apertura de
+   las hojas (que abre en crossT 0.04→0.42) en vez de esperar al final del
+   dolly — antes recién asomaba ~0.29 y el lector veía el vano vacío. */
+/* Entrada: ligada a crossT (la apertura de hojas). Salida: NO se deshace
+   el reveal —eso encogía y hundía la estatua mientras la cámara retrocedía,
+   dos movimientos contrarios a la vez—; la figura se queda entera, quieta
+   y a escala 1, y es la niebla de salida + la distancia lo que la disuelve.
+   `exitHide` solo decide cuándo dejar de dibujarla (0,85→0,95), cuando la
+   niebla ya la tapó por completo (ver exitSink). Antes este factor se
+   multiplicaba dentro de figureReveal y volvía a encoger/levantar la
+   estatua en el último tramo: dos movimientos que el lector alcanzaba a
+   ver si la niebla no la cubría. */
+const figureReveal = DOOR_MODE === 'doorway'
+  ? THREE.MathUtils.smoothstep((crossT - 0.04) / 0.30, 0, 1)
+  : (currentStage !== 1 ? 1 : 0);
+const exitHide = DOOR_MODE === 'doorway'
+  ? THREE.MathUtils.smoothstep(roomExitT, 0.85, 0.95)
+  : 0;
+/* Luces de museo y órbitas durante la salida: se apagan con la niebla
+   (0,25→0,85), no de golpe con el reveal. Las órbitas no reciben niebla,
+   así que sin esto seguirían girando alrededor de una estatua ya oculta. */
+const exitFade = 1 - THREE.MathUtils.smoothstep(roomExitT, 0.25, 0.85);
+if (figureSystem) {
+  /* El bbox solo es válido cuando los GLB han cargado; por eso se resuelve
+     aquí (una vez por resize) y no en syncViewportAndObjects(). */
+  if (roomAimDirty) refreshRoomAim();
+  figureSystem.group.visible = figureReveal > 0.01 && exitHide < 0.99;
+  if (!figureSystem.group.visible) {
+    figureAccent.intensity = 0;
+    figureFill.intensity = 0;
+    orbitGroup.visible = false;
+    figureSystem.group.scale.setScalar(0.86 + 0.14 * figureReveal);
+    figureSystem.group.position.y = (1 - figureReveal) * 0.5;
+  } else {
+  figureSystem.group.scale.setScalar(0.86 + 0.14 * figureReveal);
+  figureSystem.group.position.y = (1 - figureReveal) * 0.5;
+  /* Sigue la iluminación de las figuras (placeholder no enciende nada):
+     la estatua se enciende como pieza de museo al cruzar y el relleno
+     frío por la izquierda le da volumen a la piedra. */
+  let statueReady = false;
+  /* Los placeholders de las figuras aún sin modelar (inflación, brote…)
+     viven a ±4,8 de la estatua: fuera del encuadre mientras la cámara
+     está DENTRO, pero con la cámara afuera (acercamiento por el umbral) o
+     retrocediendo hacia El Método entraban en el FOV y se veían dos
+     icosaedros grises flotando a los lados del pórtico, justo en el plano
+     más cuidado de la pieza. Solo existen mientras la cámara ha cruzado
+     (crossT > 0,6 ≈ z < 1,5) y todavía no ha empezado a salir. */
+  const placeholdersOn = crossT > 0.6 && roomExitT < 0.001;
+  figureSystem.figures.forEach((record) => {
+    if (record.placeholder) {
+      record.placeholder.visible = placeholdersOn;
+      record.placeholder.rotation.y = time * 0.18 * figureReveal;
+      record.placeholder.position.y = Math.sin(time * 0.6 + record.def.x) * 0.04 * figureReveal;
+    }
+    if (record.model) statueReady = true;
+  });
+  const statueT = statueReady ? figureReveal * exitFade * (1 - exitHide) : 0;
+  /* El foco apunta a la ESTATUA (0, ~0.9, -4.8), no al origen de la
+     escena: antes el target se reescribía con la z del grupo (0) y el
+     cono iluminaba el aire delante de la cámara. */
+  const statueRecord = figureSystem.figures.get('balanza');
+  const statueDef = statueRecord?.def;
+  const statueX = (statueDef?.x ?? 0) + figureSystem.group.position.x;
+  const statueZ = (statueDef?.z ?? (CONFIG.room?.figure?.z ?? -4.8));
+  const statueMidY = figureSystem.group.position.y + 0.55 * (statueDef?.scale ?? 1.15) + (statueRecord?.root?.position.y ?? 0);
+  figureAccent.intensity = statueT * (CONFIG.room?.accentIntensity ?? 14);
+  figureAccent.position.set(statueX + 0.9, 3.1, statueZ + 2.2);
+  figureAccentTarget.position.set(statueX, statueMidY, statueZ);
+  figureFill.position.set(statueX - 2.2, 1.5, statueZ + 2.1);
+  figureFill.intensity = statueT * (CONFIG.room?.fillIntensity ?? 4);
+
+  /* Órbitas: acompañan el mismo reveal que la figura y se apoyan sobre
+     el pedestal (por eso heredan la escala y el desplazamiento del
+     grupo de figuras). */
+  const plinth = figureSystem.figures.get('soporte');
+  orbitGroup.position.set(statueX, figureSystem.group.position.y + (plinth?.height ?? 0) * 0.25, statueZ);
+  orbitGroup.scale.setScalar(figureSystem.group.scale.x);
+  orbitMat.uniforms.uFocus.value = orbitFocusOwner();
+  updateOrbitals(reduceMotion ? 0 : time, statueT);
+  }
+}
+}
+
+
+function renderScene(now) {
+if (renderer && curtainUp) {
+  renderer.render(scene, camera);
+  /* Decisión cada ~90 frames, sobre el tiempo de frame REAL (se muestrea
+     al inicio de animate, no alrededor del render: ver el comentario de
+     ahí). Solo con la cortina ya abajo y no en headless: el harness de
+     shots/perf va a DPR 1 por definición y no se le mueve el búfer. */
+  if (adaptiveArmed && !reduceMotion && !IS_HEADLESS) {
+    if (frameSamples.length >= 90) {
+      let sum = 0;
+      for (let i = 0; i < frameSamples.length; i++) sum += frameSamples[i];
+      const avg = sum / frameSamples.length;
+      frameSamples.length = 0;
+      perfAvgMs = avg;
+      /* El suelo es 0,75, no 1,0: renderizar a resolución más baja que
+         la pantalla y dejar que el CSS escale el canvas es la técnica
+         que recomienda la propia guía de mejores prácticas de WebGL de
+         MDN para cuando el fill rate aprieta. Es el último escalón de
+         calidad antes del póster: ~44 % menos píxeles que DPR 1,0, y la
+         escena (oro liso, piedra, niebla) tolera el upscale sin romperse. */
+      if (avg > 26 && adaptiveDpr > 0.75) {
+        applyAdaptiveDpr(Math.max(0.75, adaptiveDpr - 0.25));
+      } else if (avg < 12 && adaptiveDpr < dprCap) {
+        applyAdaptiveDpr(Math.min(dprCap, adaptiveDpr + 0.25));
+      }
+      /* Umbral del modo póster: con el DPR ya en su suelo (0,75) y el
+         equipo sosteniendo menos de ~24 fps. Tres ventanas malas
+         seguidas = ~11 s de arrastre continuo, y a más de 15 s de que
+         se levantó la cortina, para no dispararlo sobre un parón
+         puntual (carga de una figura, cambio de pestaña…). */
+      if (adaptiveDpr <= 0.76 && avg > 42 && now - armedAt > 15000) {
+        posterStreak++;
+        if (posterStreak >= 3) enterPosterMode();
+      } else {
+        posterStreak = 0;
       }
     }
   }
 }
+}
+
 /* Un solo loop rAF: el ticker de GSAP (que ya maneja Lenis) maneja la escena.
    Antes había dos loops rAF independientes desincronizados. */
 gsap.ticker.add(animate);
@@ -4352,7 +4452,7 @@ function buildParticleStoryTargets() {
     const idx = index * 3;
     const date = /^\d{4}-\d{2}-\d{2}$/.test(String(q?.date || ''))
       ? new Date(`${q.date}T00:00:00Z`)
-      : new Date(`${Number(q?.year) || 2000}-01-01T00:00:00Z`);
+      : new Date(`${Number(q?.year) || PERIOD_START}-01-01T00:00:00Z`);
     const sentiment = getQuoteAxisSentiment(q);
     const axis = get3DPosFromData(date, sentiment);
     pAxisPos[idx] = axis.x;
@@ -4373,8 +4473,8 @@ function buildParticleStoryTargets() {
     pActFocusPos[idx + 2] = -1.05 + (particleRandom(index, 16) - 0.5) * 0.22;
 
     const yearMatch = String(q?.date || '').match(/^(\d{4})/);
-    const year = THREE.MathUtils.clamp(Number(yearMatch ? yearMatch[1] : q?.year) || 2000, 2000, 2015);
-    const yearT = (year - 2000) / 15;
+    const year = THREE.MathUtils.clamp(Number(yearMatch ? yearMatch[1] : q?.year) || PERIOD_START, PERIOD_START, PERIOD_END);
+    const yearT = (year - PERIOD_START) / PERIOD_SPAN;
     pTimelinePos[idx] = -2.65 + yearT * 5.3 + (particleRandom(index, 17) - 0.5) * 0.11;
     pTimelinePos[idx + 1] = 0.66 + sentiment * 1.05 + (particleRandom(index, 18) - 0.5) * 0.12;
     pTimelinePos[idx + 2] = -0.32 + (particleRandom(index, 19) - 0.5) * 0.18;
@@ -5056,7 +5156,7 @@ counterEls.forEach((el) => {
   const corpusYear = document.getElementById('corpusYear');
   const corpusPct  = document.getElementById('corpusPct');
   const corpusCoverageNote = document.getElementById('corpusCoverageNote');
-  const analysisYears = Array.from({ length: 16 }, (_, index) => 2000 + index);
+  const analysisYears = PERIOD_YEARS.slice();
   const sourceYear = (q) => {
     const match = String(q.date || '').match(/^(\d{4})/);
     return match ? Number(match[1]) : Number(q.year);
@@ -5105,7 +5205,7 @@ counterEls.forEach((el) => {
     if (corpusCoverageNote) {
       const parts = [];
       if (missingYears.length) parts.push(`sin muestra: ${formatYearRanges(missingYears)}`);
-      if (outsidePeriod) parts.push(`${outsidePeriod} fuera de 2000–2015`);
+      if (outsidePeriod) parts.push(`${outsidePeriod} fuera de ${PERIOD_LABEL}`);
       corpusCoverageNote.textContent = parts.length ? ` · ${parts.join(' · ')}` : '';
     }
   }
@@ -5331,6 +5431,25 @@ ScrollTrigger.create({
    Stage 6 — Quotes
 ──────────────────────────────── */
 const quoteEls = document.querySelectorAll('[data-quote]');
+
+/* Las tarjetas del epílogo son citas REALES del corpus, localizadas por `id`
+   (intervencion_id). Antes eran texto escrito a mano y una de las dos no
+   existía en corpus_bcch_2005_2015.csv. Hydration: si la cita está en
+   quotes.js, el texto, la etiqueta y la autoría se toman de ella; el marcado
+   del HTML queda como respaldo para que la tarjeta se lea sin JS. */
+quoteEls.forEach((el) => {
+  const id = el.dataset.quoteId;
+  const q = id ? quotes.find((item) => item.id === id) : null;
+  if (!q) return;
+  const textEl = el.querySelector('.quote-text');
+  const authorEl = el.querySelector('.quote-author');
+  const tagEl = el.querySelector('.quote-tag');
+  if (textEl) textEl.textContent = `\u201C${q.text}\u201D`;
+  if (authorEl) authorEl.textContent = `\u2014 ${q.participant}, ${q.formatted_date || q.date}`;
+  if (tagEl) tagEl.textContent = (q.label || 'neutral').charAt(0).toUpperCase() + (q.label || 'neutral').slice(1);
+  el.setAttribute('aria-label', `Abrir cita ${q.label} de ${q.participant}, ${q.formatted_date || q.date}`);
+});
+
 quoteEls.forEach((el) => {
   gsap.fromTo(el,
     { opacity: 0, y: 24 },
@@ -5346,10 +5465,14 @@ quoteEls.forEach((el) => {
      Antes los handlers de click no existían: el panel solo era alcanzable
      clickeando partículas del canvas (que además tapaba las tarjetas). */
   el.addEventListener('click', () => {
+    const id = el.dataset.quoteId;
     const name = el.dataset.quoteParticipant;
     const year = parseInt(el.dataset.quoteYear, 10);
-    let idx = quotes.findIndex(q => q.participant === name && q.year === year);
-    if (idx < 0) idx = quotes.findIndex(q => q.participant === name);
+    /* `id` primero (exacto, trazable al corpus); participante+año como
+       respaldo si alguna tarjeta no lo trae. */
+    let idx = id ? quotes.findIndex(q => q.id === id) : -1;
+    if (idx < 0 && name) idx = quotes.findIndex(q => q.participant === name && q.year === year);
+    if (idx < 0 && name) idx = quotes.findIndex(q => q.participant === name);
     if (idx >= 0) {
       focusReturn.card = el;
       pinQuote(idx);
