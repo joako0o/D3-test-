@@ -68,6 +68,7 @@ cambiar cómo se ve el sitio sin tocar una sola regla.
 | `26-room-voice-nav.css` | La Sala: navegación por teclado de las voces en órbita. |
 | `27-figure-cabinet.css` | Gabinete de figuras 3D (panel de estado). |
 | `28-height-fixes.css` | Ajustes por altura útil en portátiles reales (600–940 px). |
+| `29-actos-corpus.css` | Reordenamiento narrativo (kickers de acto, portada de Resultados, conmutador corpus/muestra de la línea de tiempo, nota y leyenda del mapa, retrato del consejero, enlaces de fuente, cierre y pie) y los ajustes de móvil que nacen de ese orden. |
 | `noscript.css` | **Solo se aplica sin JavaScript.** Va dentro de `<noscript>`. |
 
 ## Convenciones

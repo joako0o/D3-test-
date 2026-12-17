@@ -73,3 +73,44 @@ export const frameDampT = (coef, dtMs) => {
 /* frameDamp — lerp amortiguado con el dt real del frame (ver frameDampT). */
 export const frameDamp = (current, target, coef, dtMs) =>
   current + (target - current) * frameDampT(coef, dtMs);
+
+/* Envolver un texto en comillas tipográficas sin anidar comillas dobles.
+ *
+ * Dos fragmentos de la muestra ya traen comillas internas («Comunicado “En su
+ * reunión mensual…”», «actividad “resto”»). Si se envuelven con “…” el lector
+ * ve dos aperturas seguidas sin cierre. Cuando el texto ya usa comillas
+ * internas se envuelve con guillemets; cuando no, con las de siempre. */
+export const wrapQuote = (text) => {
+  const value = String(text == null ? '' : text);
+  if (!value) return '';
+  return /[“”«»"]/.test(value) ? `«${value}»` : `\u201C${value}\u201D`;
+};
+
+/* Un fragmento que en realidad es el comunicado oficial del Consejo (no una
+ * intervención personal) se marca como tal donde se cite. */
+export const isComunicado = (q) => /^Comunicado\b/i.test(String(q?.text || ''));
+
+/* ── Acceso a la capa de corpus ──────────────────────────────────────────
+   `js/data/corpus.js` (window.CORPUS) es un script clásico que se sirve antes
+   del bundle. Puede no estar (un entorno sin red, un test) así que todo lo que
+   lee de ahí tolera ausencia: sin CORPUS las secciones siguen funcionando con
+   la muestra curada de quotes.js, que es lo que dibujaban antes. */
+const corpus = () => (typeof window !== 'undefined' && window.CORPUS ? window.CORPUS : null);
+
+/** Serie anual del corpus completo: [{anio, n, h, d, n_, tono, score, reuniones}]. */
+export const corpusYears = () => corpus()?.anios || [];
+
+/** Perfil de un actor del corpus por nombre, o null si no está. */
+export const corpusActor = (name) => {
+  const list = corpus()?.actores || [];
+  if (!name) return null;
+  const norm = (value) => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+  const target = norm(name);
+  return list.find((item) => norm(item.actor) === target) || null;
+};
+
+/** Resumen del corpus {filas, reuniones, actores, ...} o null. */
+export const corpusSummary = () => corpus()?.resumen || null;
+
+/** Advertencias metodológicas declaradas por la fuente (strings). */
+export const corpusWarnings = () => corpus()?.advertencias || [];

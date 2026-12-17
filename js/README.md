@@ -10,7 +10,7 @@ esta tabla.**
 | `main.js` | Punto de entrada: escena, cámara, coreografía, bucle `animate()` e inicialización de los módulos de sección. |
 | `core/` | Lógica pura y de control sin Three.js visual: `config.js` (números), `viewport.js` (tamaño del lienzo), `interaction-state.js` (estado compartido), `utils.js` (helpers puros). |
 | `scene/` | Objetos 3D propios: `figures.js` (figuras/dioramas de La Sala) y `build-door.js` (puerta BCCh procedural). |
-| `data/` | Datos: `quotes.js` (script clásico, publica `window.QUOTES`) y `topics.js` (taxonomía temática, módulo ES). |
+| `data/` | Datos: `quotes.js` (script clásico, publica `window.QUOTES`; 99 citas curadas), `corpus.js` (script clásico, `window.CORPUS`; resumen del corpus completo generado por `scripts/build-web-corpus.py`) y `topics.js` (taxonomía temática, módulo ES). |
 | `lib/three/` | Three.js y sus addons (glTF, Draco, RoomEnvironment). **No se edita.** |
 | `vendor/` | GSAP, ScrollTrigger, SplitText, CustomEase, Lenis y d3. **No se edita.** |
 | `sections/` | Un módulo por gráfico/sección (evolución del lenguaje, voces, actas, ejes, timeline). |

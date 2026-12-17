@@ -34,7 +34,10 @@ import {
 import {
   deferBoot, onDeferredBootDone, deferredBootState, flushDeferredBoot, deferredBootDone,
 } from './core/deferred-boot.js';
-import { particleRandom, getQuoteAxisSentiment, frameDamp, frameDampT } from './core/utils.js';
+import {
+  particleRandom, getQuoteAxisSentiment, frameDamp, frameDampT,
+  wrapQuote, isComunicado, corpusSummary,
+} from './core/utils.js';
 import { PERIOD_START, PERIOD_END, PERIOD_YEARS, PERIOD_LABEL, PERIOD_SPAN } from './core/period.js';
 
 /* D3 a pedido.
@@ -252,7 +255,7 @@ const stageObserver = new IntersectionObserver((entries) => {
   });
 }, { threshold: 0.45 });
 stageObserver.observe(heroEl);
-document.querySelectorAll('.stage-hook, .stage-voices, .stage-acts, .stage-counters, .stage-pipeline, .stage-timeline, .stage-quotes, .stage-closing, #stageObjective, #stageHook, #stageAxes, #stageRoomContainer')
+document.querySelectorAll('.stage-hook, .stage-voices, .stage-acts, .stage-counters, .stage-pipeline, .stage-timeline, .stage-quotes, .stage-closing, .stage-results, #stageObjective, #stageHook, #stageAxes, #stageRoomContainer, #stageResults')
   .forEach(el => stageObserver.observe(el));
 
 const scene = new THREE.Scene();
@@ -2146,6 +2149,28 @@ for (let i = 0; i < PCOUNT; i++) {
 
 const totalQuotes = quotes.length;
 const uniqueParticipants = new Set(quotes.map(q => q.participant)).size;
+/* ── Capa de corpus (js/data/corpus.js → window.CORPUS) ────────────────
+   Las cifras del corpus completo (9.725 intervenciones, 132 reuniones, 55
+   actores, 11 años, 90,8 % neutrales) se escriben desde el dato oficial y no
+   desde el marcado: si el corpus cambia, la portada de Resultados, el cierre y
+   la nota del mapa cambian con él. Sin CORPUS queda el respaldo del HTML. */
+const corpusMeta = corpusSummary();
+if (corpusMeta) {
+  const fmtInt = (value) => Number(value).toLocaleString('es-CL');
+  const neutralPct = corpusMeta.filas ? ((corpusMeta.neutral / corpusMeta.filas) * 100).toFixed(1).replace('.', ',') : null;
+  const statValues = {
+    filas: fmtInt(corpusMeta.filas),
+    reuniones: fmtInt(corpusMeta.reuniones),
+    actores: fmtInt(corpusMeta.actores),
+    anios: String(PERIOD_YEARS.length),
+    neutralPct: neutralPct ? `${neutralPct}\u2009%` : null,
+  };
+  document.querySelectorAll('[data-corpus-stat]').forEach((el) => {
+    const value = statValues[el.dataset.corpusStat];
+    if (value) el.textContent = value;
+  });
+}
+
 const counterItems = document.querySelectorAll('[data-counter]');
 if (counterItems.length >= 4) {
   /* Los cuatro contadores salen del dato, no del marcado: antes el primero
@@ -2714,7 +2739,7 @@ function openQuote(i, anchor) {
   tag.textContent = (q.label || 'neutral').charAt(0).toUpperCase() + (q.label || 'neutral').slice(1);
   tag.className = 'tag ' + (q.label || 'neutral');
   document.getElementById('qpWhen').textContent = q.formatted_date || q.date || 'Fecha no especificada';
-  document.getElementById('qpText').textContent = '\u201C' + (q.text || 'Sin texto disponible') + '\u201D';
+  document.getElementById('qpText').textContent = wrapQuote(q.text || 'Sin texto disponible');
   document.getElementById('qpYear').textContent = q.year ? 'Año ' + q.year : 'Año no especificado';
   /* Puntuación continua del clasificador real, conservada como señal
      orientativa para la lectura del fragmento. */
@@ -2732,6 +2757,17 @@ function openQuote(i, anchor) {
       scoreBar.parentElement.classList.toggle('positive', sc > 0);
       scoreBar.parentElement.classList.toggle('neutral', sc === 0);
       document.getElementById('qpScoreVal').textContent = sc.toFixed(2);
+    }
+  }
+  /* Trazabilidad: cada cita enlaza al acta publicada por el Banco Central. */
+  const sourceLink = document.getElementById('qpSource');
+  if (sourceLink) {
+    if (q.source) {
+      sourceLink.hidden = false;
+      sourceLink.href = q.source;
+    } else {
+      sourceLink.hidden = true;
+      sourceLink.removeAttribute('href');
     }
   }
   const quotePanel = document.getElementById('quotePanel');
@@ -2995,14 +3031,19 @@ const cameraChoreographyStops = [
   { id: 'stageObjective',     pos: [0.00, 0.70, 4.45], look: [0.00, 0.78, -0.55] },  // dolly hacia el umbral
   /* #stageRoom se omite a propósito: el cruce puerta→sala lo gobierna el
      dolly propio (crossEff), así no lo pisamos con una deriva extra. */
+  /* ORDEN = ORDEN DEL DOM (docs/NARRATIVA.md, actos I–V). Las posiciones p
+     se calculan por la posición real de cada sección, pero el bucle que fuerza
+     monotonía recorre este array, así que si el orden no coincide con el del
+     documento la cámara retrocede en el punto equivocado. */
   { id: 'stageHook',          pos: [0.00, 0.60, 5.80], look: [0.00, 0.70, 0.00] },
+  { id: 'stagePipeline',      pos: [1.50, 0.80, 4.90], look: [0.00, 0.66, 0.00] },
+  { id: 'stageCounters',      pos: [0.00, 0.68, 5.50], look: [0.00, 0.70, 0.00] },
+  { id: 'stageResults',       pos: [0.00, 0.66, 5.55], look: [0.00, 0.70, 0.00] },
+  { id: 'stageTimeline',      pos: [-1.50, 0.80, 4.90], look: [0.00, 0.66, 0.00] },
   { id: 'stageAxes',          pos: [0.00, 0.60, 5.80], look: [0.00, 0.70, 0.00] },   // base, para alinear el SVG
   { id: 'stageWordEvolution', pos: [1.30, 0.74, 5.10], look: [0.00, 0.68, 0.00] },
   { id: 'stageVoices',        pos: [1.10, 0.74, 5.20], look: [0.00, 0.68, 0.00] },
   { id: 'stageActs',          pos: [-1.10, 0.74, 5.20], look: [0.00, 0.68, 0.00] },
-  { id: 'stageCounters',      pos: [0.00, 0.68, 5.50], look: [0.00, 0.70, 0.00] },
-  { id: 'stagePipeline',      pos: [1.50, 0.80, 4.90], look: [0.00, 0.66, 0.00] },
-  { id: 'stageTimeline',      pos: [-1.50, 0.80, 4.90], look: [0.00, 0.66, 0.00] },
   { id: 'stageQuotes',        pos: [0.00, 0.72, 5.40], look: [0.00, 0.70, 0.00] },
   { id: 'stageClosing',       pos: [0.00, 0.60, 5.80], look: [0.00, 0.70, 0.00] },   // base
 ];
@@ -4611,6 +4652,7 @@ function initParticleStoryScroll() {
   stageFor('#stageActs', 'acts');
   stageFor('#stageTimeline', 'timeline');
   stageFor('#stageQuotes', 'quotes');
+  stageFor('#stageResults', 'quotes');
 }
 
 // Global scroll scrubber
@@ -4623,14 +4665,16 @@ const sections = [
   { label: 'hero', start: 0 },
   { label: 'door', start: 0.04 },
   ...(DOOR_MODE === 'doorway' ? [{ label: 'sala', start: 0.13 }] : []),
-  { label: 'hook', start: 0.29 },
-  { label: 'axes', start: 0.38 },
-  { label: 'voices', start: 0.52 },
-  { label: 'acts', start: 0.61 },
-  { label: 'counters', start: 0.69 },
-  { label: 'pipeline', start: 0.75 },
-  { label: 'timeline', start: 0.83 },
-  { label: 'quotes', start: 0.91 },
+  { label: 'hook', start: 0.25 },
+  { label: 'pipeline', start: 0.32 },
+  { label: 'counters', start: 0.42 },
+  { label: 'results', start: 0.48 },
+  { label: 'timeline', start: 0.54 },
+  { label: 'axes', start: 0.62 },
+  { label: 'wordEvolution', start: 0.70 },
+  { label: 'voices', start: 0.77 },
+  { label: 'acts', start: 0.85 },
+  { label: 'quotes', start: 0.92 },
   { label: 'closing', start: 0.98 }
 ];
 
@@ -4749,6 +4793,33 @@ const lenis = new Lenis({
   smoothWheel: !reduceMotion,
 });
 lenis.on('scroll', ScrollTrigger.update);
+/* Lenis cachea `scrollHeight` y `limit` al construirse. Las secciones de datos
+   se montan DESPUÉS (deferred-boot) y el pin de la timeline suma su altura, así
+   que el límite viejo se quedaba corto: en headless el scroll programático se
+   topaba en un y fijo y los triggers de abajo quedaban congelados a media
+   opacidad (el mapa desaparecía a mitad de tramo). Se resincroniza en cada
+   refresh de layout y en cada resize del documento. */
+const refreshLenisSize = () => {
+  if (typeof lenis.resize === 'function') lenis.resize();
+  /* Lenis no expone su `limit`; tras resizear, la primera rueda puede seguir
+     topada en el límite viejo si el navegador disparó scroll antes del
+     refresh. Se fuerza una lectura de la posición real. */
+  if (typeof lenis.scroll === 'number') {
+    const max = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+    if (lenis.scroll > max) lenis.scroll = max;
+  }
+};
+if (typeof ResizeObserver === 'function') {
+  let lenisSizeFrame = 0;
+  const bodyObserver = new ResizeObserver(() => {
+    if (lenisSizeFrame) return;
+    lenisSizeFrame = requestAnimationFrame(() => {
+      lenisSizeFrame = 0;
+      refreshLenisSize();
+    });
+  });
+  bodyObserver.observe(document.documentElement);
+}
 gsap.ticker.add((time) => { lenis.raf(time * 1000); });
 gsap.ticker.lagSmoothing(0);
 /* Solo con ?debug o en headless: las sondas de rendimiento
@@ -5304,7 +5375,7 @@ counterEls.forEach((el) => {
     seedDots.forEach((d) => d.classList.toggle('lit', l2 > +d.dataset.th));
     seedCount.textContent = fmt(seedTotal * easeOut3(seg(l2, 0.12, 0.92)));
 
-    /* Panel 03 — fragmento + sello del veredicto + confianza */
+    /* Panel 03 — fragmento + sello del veredicto + score (no calibrado) */
     // La etiqueta y el score provienen de un registro visible de quotes.js.
     const l3 = seg(p, bounds[2].start, bounds[2].end);
     fragEl.style.opacity = easeOut3(seg(l3, 0.08, 0.40));
@@ -5402,8 +5473,14 @@ deferBoot(async () => {
    scrubbed en serie y el segundo partía desde opacity 0 → animaba 0→0,
    así que los ejes desaparecían de golpe sin fade.)
 ──────────────────────────────── */
+/* La ventana arranca en `top top` y no en `top 60%`: ahora la timeline va
+   JUSTO ENCIMA del mapa y su pin (`+=120%`) sigue ocupando la parte alta del
+   viewport cuando el mapa ya asomaba. Con `top 60%` el SVG fijo (inset 0) se
+   dibujaba a pantalla completa sobre el gráfico de la timeline durante toda
+   la transición. Con `top top`, el mapa solo aparece cuando la timeline ya
+   salió de pantalla. */
 gsap.timeline({
-  scrollTrigger: { trigger: '#stageAxes', start: 'top 60%', end: 'bottom top', scrub: true }
+  scrollTrigger: { trigger: '#stageAxes', start: 'top top', end: 'bottom top', scrub: true }
 })
   .fromTo('#d3-canvas', { opacity: 0 }, { opacity: 1, duration: 0.15, ease: 'none' }, 0)
   .to('#d3-canvas', { opacity: 0, duration: 0.15, ease: 'none', immediateRender: false }, 0.85);
@@ -5413,7 +5490,7 @@ gsap.timeline({
    geometría ni crear una capa borrosa paralela. */
 ScrollTrigger.create({
   trigger: '#stageAxes',
-  start: 'top 60%',
+  start: 'top top',
   end: 'bottom top',
   scrub: true,
   onUpdate: (self) => {
@@ -5444,9 +5521,20 @@ quoteEls.forEach((el) => {
   const textEl = el.querySelector('.quote-text');
   const authorEl = el.querySelector('.quote-author');
   const tagEl = el.querySelector('.quote-tag');
-  if (textEl) textEl.textContent = `\u201C${q.text}\u201D`;
-  if (authorEl) authorEl.textContent = `\u2014 ${q.participant}, ${q.formatted_date || q.date}`;
+  /* El fragmento de 2009 es el comunicado oficial del Consejo y ya viene
+     entrecomillado en el corpus: envolverlo otra vez con “…” dejaba dos
+     aperturas seguidas. `wrapQuote` usa guillemets cuando ya hay comillas
+     internas; para el comunicado además se cita sin comillas externas y se
+     rotula como tal. */
+  const comunicado = isComunicado(q);
+  if (textEl) textEl.textContent = comunicado ? q.text : wrapQuote(q.text);
+  if (authorEl) {
+    authorEl.textContent = `\u2014 ${q.participant}, ${q.formatted_date || q.date}${comunicado ? ' (comunicado oficial)' : ''}`;
+  }
   if (tagEl) tagEl.textContent = (q.label || 'neutral').charAt(0).toUpperCase() + (q.label || 'neutral').slice(1);
+  /* La tarjeta es un role="button": no se le anida un <a> (interactivo
+     dentro de interactivo). El enlace a la fuente vive en el panel de cita
+     (#qpSource), que es lo que abre la tarjeta al pulsarla. */
   el.setAttribute('aria-label', `Abrir cita ${q.label} de ${q.participant}, ${q.formatted_date || q.date}`);
 });
 
@@ -5527,11 +5615,12 @@ const bgSections = [
   { trigger: '#stageObjective', color: '#0c1020' },
   { trigger: '#stageRoom', color: '#0b0f1c' },
   { trigger: '#stageHook', color: '#0a0e1a' },
+  { trigger: '#stagePipeline', color: '#0c1020' },
+  { trigger: '#stageCounters', color: '#0a0e1a' },
+  { trigger: '#stageResults', color: '#0b0f1c' },
+  { trigger: '#stageTimeline', color: '#0a0e1a' },
   { trigger: '#stageAxes', color: '#0d1225' },
   { trigger: '#stageVoices', color: '#0b101c' },
-  { trigger: '#stageCounters', color: '#0a0e1a' },
-  { trigger: '#stagePipeline', color: '#0c1020' },
-  { trigger: '#stageTimeline', color: '#0a0e1a' },
   { trigger: '#stageQuotes', color: '#0d1225' },
   { trigger: '#stageClosing', color: '#0a0e1a' },
 ];
@@ -5574,11 +5663,12 @@ const ambientStates = [
   { trigger: '#stageObjective', alpha: 0.14 },
   { trigger: '#stageRoom',     alpha: 0.07 },
   { trigger: '#stageHook',     alpha: 0.025 },
+  { trigger: '#stagePipeline', alpha: 0.018 },
+  { trigger: '#stageCounters', alpha: 0.025 },
+  { trigger: '#stageResults',  alpha: 0.035 },
+  { trigger: '#stageTimeline', alpha: 0.035 },
   { trigger: '#stageAxes',     alpha: 0.015 },
   { trigger: '#stageVoices',   alpha: 0.035 },
-  { trigger: '#stageCounters', alpha: 0.025 },
-  { trigger: '#stagePipeline', alpha: 0.018 },
-  { trigger: '#stageTimeline', alpha: 0.035 },
   { trigger: '#stageQuotes',   alpha: 0.018 },
   { trigger: '#stageClosing',  alpha: 0.08 },
 ];
@@ -5676,8 +5766,31 @@ document.querySelectorAll('.quote-card').forEach((card) => {
    desincronizados del layout final, causando activaciones
    prematuras o tardías como la superposición en el hero).
 ──────────────────────────────── */
-const refreshST = () => ScrollTrigger.refresh();
+/* Un solo refresh no basta cuando hay pins: la primera pasada inserta el
+   pin-spacer del `.timeline-pin-wrapper` (que suma su altura al documento)
+   DESPUÉS de que los triggers que vienen detrás ya midieron su posición. Esa
+   segunda pasada, ya con los spacers puestos, es la que deja los start/end
+   correctos (comprobado: stageAxes arrancaba 1.080 px antes de su top real y
+   su SVG se desvanecía a media sección). */
+let secondRefreshTimer = 0;
+const refreshST = () => {
+  /* `sort()` ANTES de refrescar: ScrollTrigger ordena sus triggers por
+     `start` para calcularse en una pasada, pero el array conserva el orden de
+     creación. Con las secciones reordenadas en el DOM (docs/NARRATIVA.md), el
+     pin de la timeline se creó DESPUÉS de los triggers del mapa que ahora
+     están más abajo, así que al refrescar el mapa se medía antes de que el
+     pin-spacer sumara su altura: sus start/end quedaban 1.080 px cortos y el
+     SVG se desvanecía a media sección. Con sort() la pasada mide en orden. */
+  ScrollTrigger.sort();
+  ScrollTrigger.refresh();
+  clearTimeout(secondRefreshTimer);
+  secondRefreshTimer = setTimeout(() => {
+    ScrollTrigger.sort();
+    ScrollTrigger.refresh();
+  }, 120);
+};
 const refreshLayout = () => {
+  refreshLenisSize();
   syncViewportAndObjects();
   rebuildCameraChoreography();
   refreshST();
