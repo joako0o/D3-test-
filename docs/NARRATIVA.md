@@ -165,7 +165,7 @@ positivo = hawkish, negativo = dovish).
 El diagnóstico de arriba se aplicó y, tras revisar el recorrido completo, se
 retiraron las secciones que repetían una idea o la contaban dentro de un pin.
 
-Orden real de `index.html` hoy (8 `<section>` + 1 índice fijo):
+Orden real de `index.html` hoy (8 `<section>`):
 
 | # | Sección | Kicker visible | Qué hace |
 |---|---|---|---|
@@ -178,7 +178,6 @@ Orden real de `index.html` hoy (8 `<section>` + 1 índice fijo):
 | 6 | `stageVoices` | Acto V · Las voces | directorio y perfil de consejeros |
 | 7 | `stageActs` | Acto V · Navegador de actas | de la señal a la fuente |
 | 8 | `stageClosing` | — | cifras, dos citas y vuelta al comienzo |
-| — | `#chapterRail` | — | índice fijo de los siete capítulos numerados (02–08) |
 
 Retiradas en este recorte, con su motivo:
 

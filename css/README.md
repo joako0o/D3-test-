@@ -23,7 +23,7 @@ npm run build:css
 - Si agregas un archivo nuevo, respeta el prefijo numérico: el generador avisa
   y lo deja fuera si no lo lleva (`scripts/build-css.mjs`).
 
-Por qué una sola hoja y no 18: cada `<link>` es una petición que **bloquea el
+Por qué una sola hoja y no 17: cada `<link>` es una petición que **bloquea el
 render**, y sobre HTTP/1.1 se encolan de a seis por origen. Medido en
 producción con Lighthouse, las 21 hojas originales eran 58,6 KiB de bloqueo de render y
 850 ms de ahorro estimado, con las fuentes de la portada entrando a 3,1–3,6 s
@@ -65,7 +65,6 @@ cambiar cómo se ve el sitio sin tocar una sola regla.
 | `27-figure-cabinet.css` | Gabinete de figuras 3D (panel de estado). |
 | `28-height-fixes.css` | Ajustes por altura útil en portátiles reales (600–940 px). |
 | `29-actos-corpus.css` | Reordenamiento narrativo (kickers de acto, portada de Resultados con sus cifras del corpus, nota de la línea de tiempo, retrato del consejero, enlaces de fuente, cierre y pie) y los ajustes de móvil que nacen de ese orden. |
-| `30-chapter-rail.css` | Índice de capítulos fijo (columna inferior en escritorio, tira horizontal en móvil). |
 | `noscript.css` | **Solo se aplica sin JavaScript.** Va dentro de `<noscript>`. |
 
 ## Convenciones

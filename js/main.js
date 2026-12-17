@@ -22,7 +22,7 @@ import {
   selection, activeQuoteIndex, isPinned, peekQuote, clearPeek, pinQuote, clearSelection,
   voiceFocus, focusReturn, particleFocus,
 } from './core/interaction-state.js';
-/* Las cuatro secciones de datos (navegador de actas, voces, línea de tiempo
+/* Las tres secciones de datos (navegador de actas, voces, línea de tiempo
    y la muestra de El método) NO se importan aquí.
    Se cargan con `import()` dinámico y se construyen DESPUÉS de la primera
    pinta, desde js/core/deferred-boot.js: son ~1.500 nodos entre SVG de D3,
@@ -4597,14 +4597,6 @@ deferBoot(async () => {
   const { initActBrowser } = await import('./sections/act-browser.js');
   initActBrowser({ quotes, openQuote });
 });
-/* El índice de capítulos (columna fija) no depende de datos: se enciende en
-   cuanto Lenis y los anchors están listos, pero diferido para no competir con
-   la portada. */
-deferBoot(async () => {
-  const { initChapterRail } = await import('./sections/chapter-rail.js');
-  initChapterRail({ lenis });
-});
-
 /* Gancho de diagnóstico solo con ?debug: deja leer el estado de la escena
    (etapa, dispersión, visibilidad de la moneda, scroll) desde herramientas
    externas sin tocar el render. Sirvió para cazar el bug de "la moneda no
@@ -5388,7 +5380,7 @@ manager.onLoad = (() => {
     scheduleRefreshLayout();
   };
 })();
-/* Lo último que hace el arranque diferido: con las cuatro secciones ya en el
+/* Lo último que hace el arranque diferido: con las tres secciones ya en el
    DOM —y con el pin de la línea de tiempo sumando su altura— las posiciones
    de todos los triggers se recalculan UNA vez, contra el documento final. */
 onDeferredBootDone(scheduleRefreshLayout);

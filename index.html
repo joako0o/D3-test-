@@ -76,7 +76,7 @@
        y `npm run check` avisa si quedó viejo. Ver scripts/build-css.mjs y
        css/README.md. Las fuentes siguen siendo self-hosted: sin Google Fonts,
        el render no cambia entre local, CI y producción y funciona offline. -->
-  <link rel="stylesheet" href="css/bundle.css?v=54" />
+  <link rel="stylesheet" href="css/bundle.css?v=55" />
 
   <!-- UNA SOLA ENTRADA DE JS: js/app.js es el bundle de main.js + three.js
        (tree-shaken desde el fuente modular) + addons + core/scene/sections,
@@ -180,24 +180,6 @@
        `transform-origin: 0 50%` para que crezca de izquierda a derecha igual
        que antes. Quien escribe el valor es updateScrubber() en js/main.js. -->
   <div id="progressBar" role="progressbar" aria-label="Progreso de lectura" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" style="position: fixed; top: 0; left: 0; width: 100%; height: 2px; background: linear-gradient(90deg, var(--color-gold), var(--color-dovish)); z-index: 9999; transform: scaleX(0); transform-origin: 0 50%; transition: transform 0.1s ease-out;"></div>
-
-  <!-- Rail de capítulos. Con 14 secciones y ~25 pantallas de scroll, volver
-       a «Resultados» era recorrer doce pantallas: NN/g documenta que el
-       scrolljacking largo desorienta y que sin navegación persistente cuesta
-       escapar. Seis destinos, fijos a la derecha en escritorio y en una tira
-       horizontal inferior en móvil; se oculta en el hero y sin JavaScript
-       (noscript.css). La activación la gobierna js/sections/chapter-rail.js. -->
-  <nav id="chapterRail" class="chapter-rail" aria-label="Capítulos de la lectura" hidden>
-    <ol class="chapter-rail-list">
-      <li><a class="chapter-rail-link" href="#stageObjective" data-chapter="stageObjective"><span class="chapter-rail-num" aria-hidden="true">02</span><span class="chapter-rail-label">La reuni&oacute;n</span></a></li>
-      <li><a class="chapter-rail-link" href="#stageRoom" data-chapter="stageRoom"><span class="chapter-rail-num" aria-hidden="true">03</span><span class="chapter-rail-label">La sala</span></a></li>
-      <li><a class="chapter-rail-link" href="#stagePipeline" data-chapter="stagePipeline"><span class="chapter-rail-num" aria-hidden="true">04</span><span class="chapter-rail-label">El m&eacute;todo</span></a></li>
-      <li><a class="chapter-rail-link" href="#stageResults" data-chapter="stageResults"><span class="chapter-rail-num" aria-hidden="true">05</span><span class="chapter-rail-label">Resultados</span></a></li>
-      <li><a class="chapter-rail-link" href="#stageVoices" data-chapter="stageVoices"><span class="chapter-rail-num" aria-hidden="true">06</span><span class="chapter-rail-label">Las voces</span></a></li>
-      <li><a class="chapter-rail-link" href="#stageActs" data-chapter="stageActs"><span class="chapter-rail-num" aria-hidden="true">07</span><span class="chapter-rail-label">Las actas</span></a></li>
-      <li><a class="chapter-rail-link" href="#stageClosing" data-chapter="stageClosing"><span class="chapter-rail-num" aria-hidden="true">08</span><span class="chapter-rail-label">Cierre</span></a></li>
-    </ol>
-  </nav>
 
   <!-- Section indicator -->
   <div id="sectionIndicator" style="position: fixed; top: 16px; left: 50%; transform: translateX(-50%); z-index: 9999; font-family: var(--font-body); font-size: 10px; letter-spacing: 3px; text-transform: uppercase; color: var(--color-text-muted); opacity: 0; transition: opacity 0.3s; pointer-events: none;">hero</div>
