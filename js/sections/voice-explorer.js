@@ -11,6 +11,7 @@
 import { voiceFocus, pinQuote } from '../core/interaction-state.js';
 import { TOPIC_DEFINITIONS, normalizeTopicText, topicHasTerm } from '../data/topics.js';
 import { PERIOD_START, PERIOD_END } from '../core/period.js';
+import { wrapQuote, corpusActor, corpusSummary } from '../core/utils.js';
 
 
 export function initVoiceExplorer({ quotes, openQuote, closeQuotePanel }) {
@@ -33,6 +34,9 @@ export function initVoiceExplorer({ quotes, openQuote, closeQuotePanel }) {
   const topicList = document.getElementById('voiceTopicList');
   const evidenceQuote = document.getElementById('voiceProfileEvidenceQuote');
   const evidenceCitation = document.getElementById('voiceProfileEvidenceCitation');
+  const portrait = document.getElementById('voiceProfilePortrait');
+  const detailCorpus = document.getElementById('voiceDetailCorpus');
+  const detailSource = document.getElementById('voiceDetailSource');
   if (!rail || !meta || !empty || !content || !detailOpen || !profileOpen || !profilePanel || !profileClose || !radar || !topicList || !evidenceQuote || !evidenceCitation || !quotes.length) return;
 
   const getSourceYear = (q) => {
@@ -161,13 +165,74 @@ export function initVoiceExplorer({ quotes, openQuote, closeQuotePanel }) {
   function setProfileEvidence(voice, rows) {
     const sample = getVoiceSample(rows) || getVoiceSample(voice.rows);
     if (!sample) return;
-    evidenceQuote.textContent = `“${sample.q.text || 'Sin texto disponible'}”`;
+    evidenceQuote.textContent = wrapQuote(sample.q.text || 'Sin texto disponible');
     evidenceCitation.textContent = `— ${sample.q.participant || voice.name}, ${sample.q.formatted_date || sample.q.date || sample.q.year || 'fecha no especificada'}`;
+  }
+
+  const fmtNum = (value) => Number(value).toLocaleString('es-CL');
+  const fmtSigned = (value, digits = 2) => {
+    const n = Number(value);
+    if (!Number.isFinite(n)) return '—';
+    return `${n >= 0 ? '+' : '−'}${Math.abs(n).toFixed(digits).replace('.', ',')}`;
+  };
+
+  /* Retrato del consejero en el corpus completo (Acto V).
+     La muestra curada enseña 6–8 fragmentos por voz; el corpus oficial tiene
+     el perfil completo de esa persona: cuántas de las 9.725 intervenciones son
+     suyas, en cuántas de las 132 reuniones habló y cómo se reparten hawkish,
+     dovish y neutral. No se mezcla con la muestra: cada cifra dice su fuente.
+     El Consejo como órgano no es una persona — se marca como voz
+     institucional y no se le atribuye un «cargo». */
+  function renderPortrait(voice) {
+    if (!portrait) return;
+    const profile = corpusActor(voice?.name);
+    if (!profile) {
+      portrait.hidden = true;
+      portrait.innerHTML = '';
+      return;
+    }
+    const summary = corpusSummary();
+    const total = profile.n || 0;
+    const institutional = profile.tipo === 'consejo_institucional';
+    const pct = (value) => (total ? (value / total) * 100 : 0);
+    const roleText = institutional
+      ? 'Voz institucional · agrupa las intervenciones del Consejo como órgano, no de una persona'
+      : (profile.cargo || 'Cargo no registrado');
+    portrait.hidden = false;
+    portrait.innerHTML = `
+      <strong class="voice-profile-portrait-name"></strong>
+      <span class="voice-profile-portrait-role"></span>
+      <span class="voice-profile-portrait-meta"></span>
+      <span class="voice-profile-bar" role="img"></span>
+      <span class="voice-profile-legend"></span>`;
+    portrait.querySelector('.voice-profile-portrait-name').textContent = profile.actor;
+    const roleEl = portrait.querySelector('.voice-profile-portrait-role');
+    roleEl.textContent = roleText;
+    if (institutional) roleEl.classList.add('is-institutional');
+    portrait.querySelector('.voice-profile-portrait-meta').textContent =
+      `${fmtNum(profile.n)} intervenciones en ${fmtNum(profile.reuniones)} ${profile.reuniones === 1 ? 'reunión' : 'reuniones'} ` +
+      `(${summary ? ((profile.n / summary.filas) * 100).toFixed(1).replace('.', ',') : '—'} % del corpus) · ` +
+      `score medio ${fmtSigned(profile.score)} (no calibrado)`;
+    const bar = portrait.querySelector('.voice-profile-bar');
+    bar.innerHTML = `
+      <i class="hawkish" style="width:${pct(profile.h).toFixed(2)}%"></i>
+      <i class="neutral" style="width:${pct(profile.n_).toFixed(2)}%"></i>
+      <i class="dovish" style="width:${pct(profile.d).toFixed(2)}%"></i>`;
+    bar.setAttribute(
+      'aria-label',
+      `${profile.actor} en el corpus completo: ${profile.h} hawkish, ${profile.d} dovish, ${profile.n_} neutrales de ${profile.n} intervenciones`
+    );
+    const legend = portrait.querySelector('.voice-profile-legend');
+    legend.innerHTML = `
+      <span><b class="hawkish">Hawkish</b> ${fmtNum(profile.h)} (${pct(profile.h).toFixed(1).replace('.', ',')} %)</span>
+      <span><b class="dovish">Dovish</b> ${fmtNum(profile.d)} (${pct(profile.d).toFixed(1).replace('.', ',')} %)</span>
+      <span><b class="neutral">Neutral</b> ${fmtNum(profile.n_)} (${pct(profile.n_).toFixed(1).replace('.', ',')} %)</span>`;
   }
 
   function renderVoiceProfile(voice, activeTopicId = null) {
     if (!voice) return;
     const profiles = getTopicProfile(voice);
+    renderPortrait(voice);
     profileTitle.textContent = voice.name;
     profileSubtitle.textContent = `${voice.count} ${voice.count === 1 ? 'intervención' : 'intervenciones'} · ${voice.minYear}–${voice.maxYear} · cada eje = proporción de fragmentos con mención directa`;
     drawVoiceRadar(profiles, voice.name);
@@ -251,9 +316,42 @@ export function initVoiceExplorer({ quotes, openQuote, closeQuotePanel }) {
     detailName.textContent = voice.name;
     detailMeta.textContent = `${voice.count} ${voice.count === 1 ? 'intervención' : 'intervenciones'} en la muestra · ${voice.minYear}–${voice.maxYear}`;
     detailSummary.textContent = `Señales detectadas en sus fragmentos: ${toneSummary}.`;
-    detailQuote.textContent = `“${sample.q.text || 'Sin texto disponible'}”`;
+    detailQuote.textContent = wrapQuote(sample.q.text || 'Sin texto disponible');
     detailCitation.textContent = `— ${sample.q.participant || voice.name}, ${sample.q.formatted_date || sample.q.date || sample.q.year || 'fecha no especificada'}`;
     voiceFocus.quoteIndex = sample.index;
+
+    /* Enlace al acta publicada: la cita de la muestra vuelve a la fuente. */
+    if (detailSource) {
+      if (sample.q.source) {
+        detailSource.hidden = false;
+        detailSource.href = sample.q.source;
+      } else {
+        detailSource.hidden = true;
+        detailSource.removeAttribute('href');
+      }
+    }
+    /* Contexto del corpus completo (no de la muestra): cuántas intervenciones
+       son de esta voz en las 132 reuniones. Es el contraste que la sección
+       «Las voces» no daba: 6 fragmentos curados frente a 483 intervenciones. */
+    if (detailCorpus) {
+      const profile = corpusActor(voice.name);
+      if (profile) {
+        detailCorpus.hidden = false;
+        detailCorpus.innerHTML = '';
+        const strong = document.createElement('strong');
+        strong.textContent = `${fmtNum(profile.n)} intervenciones en el corpus completo`;
+        detailCorpus.append(
+          strong,
+          document.createTextNode(
+            ` (${fmtNum(profile.reuniones)} ${profile.reuniones === 1 ? 'reunión' : 'reuniones'} de 132) · ` +
+            `H ${fmtNum(profile.h)} / D ${fmtNum(profile.d)} / N ${fmtNum(profile.n_)} · score medio ${fmtSigned(profile.score)} (no calibrado)`
+          )
+        );
+      } else {
+        detailCorpus.hidden = true;
+        detailCorpus.textContent = '';
+      }
+    }
   }
 
   function selectVoice(name) {
@@ -308,6 +406,15 @@ export function initVoiceExplorer({ quotes, openQuote, closeQuotePanel }) {
     rail.appendChild(item);
     cards.push({ card, voice });
   });
+
+  /* Voz por defecto del directorio: Enrique Marshall Rivera. Es consejero en
+     el corpus completo (483 intervenciones, 116 reuniones) y tiene muestra
+     suficiente en la pieza para que el retrato no quede vacío. Si el nombre no
+     estuviera en esta muestra, queda el estado vacío de siempre. */
+  const defaultVoiceName = 'Enrique Marshall Rivera';
+  if (voices.some((voice) => voice.name === defaultVoiceName)) {
+    selectVoice(defaultVoiceName);
+  }
 
   detailOpen.addEventListener('click', () => {
     if (voiceFocus.quoteIndex < 0) return;

@@ -3,6 +3,10 @@ js/lib/three/
 js/vendor/
 # Dato generado (CRLF, una línea por campo)
 js/data/quotes.js
+# Dato generado por scripts/build-web-corpus.py (una línea JSON)
+js/data/corpus.js
+# Copia vendorizada de joako0o/FASE_2: no se reformatea
+data/fase-2/
 # Derivados de scripts/build-js.mjs: se pisan al reconstruir
 js/app.js
 js/**/*.min.js

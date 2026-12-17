@@ -14,7 +14,7 @@ import { pinQuote, axesState, focusReturn } from '../core/interaction-state.js';
 import { getViewportSize } from '../core/viewport.js?v=2';
 /* clamp llega de utils.js: se usaba THREE.MathUtils.clamp por costumbre, pero
    una sección de D3 no tiene por qué arrastrar Three.js para acotar un número. */
-import { getQuoteAxisSentiment, getQuoteScoreMagnitude } from '../core/utils.js';
+import { getQuoteAxisSentiment, getQuoteScoreMagnitude, corpusYears } from '../core/utils.js';
 import { PERIOD_DATE_START, PERIOD_DATE_END } from '../core/period.js';
 
 export function initD3Axes({ quotes, openQuote }) {
@@ -90,6 +90,40 @@ export function initD3Axes({ quotes, openQuote }) {
     .attr('class', 'axes-zero-line')
     .attr('x1', margin.left).attr('x2', width - margin.right)
     .attr('y1', axisY).attr('y2', axisY);
+
+  /* Capa de corpus: el tono anual de las 9.725 intervenciones (window.CORPUS),
+     dibujado con la MISMA métrica y el MISMO eje que los puntos de la muestra.
+     Los fragmentos curados se eligen para balancear hawkish/dovish y por eso
+     viven lejos del cero; el corpus completo tiene 9 de cada 10 intervenciones
+     neutrales y su promedio anual se queda pegado a la línea central (±0,25).
+     Ver los dos juntos es el punto: la muestra exagera la señal del corpus. */
+  const corpusSeries = corpusYears()
+    .filter((row) => Number.isFinite(Number(row.tono)))
+    .map((row) => ({ date: new Date(row.anio, 6, 1), value: Number(row.tono), anio: row.anio, n: row.n }));
+  if (corpusSeries.length >= 2) {
+    const corpusLine = d3.line()
+      .x((d) => xScale(d.date))
+      .y((d) => yScale(d.value))
+      .curve(d3.curveLinear);
+    const corpusLayer = g.append('g').attr('class', 'axes-corpus-layer');
+    corpusLayer.append('path')
+      .attr('class', 'axes-corpus-line')
+      .attr('d', corpusLine(corpusSeries));
+    corpusLayer.selectAll('.axes-corpus-dot')
+      .data(corpusSeries)
+      .join('circle')
+      .attr('class', 'axes-corpus-dot')
+      .attr('cx', (d) => xScale(d.date))
+      .attr('cy', (d) => yScale(d.value))
+      .attr('r', 2.4)
+      .append('title')
+      .text((d) => `${d.anio}: tono anual del corpus ${d.value >= 0 ? '+' : ''}${d.value.toFixed(3)} · ${d.n.toLocaleString('es-CL')} intervenciones`);
+    corpusLayer.append('text')
+      .attr('class', 'axes-corpus-label')
+      .attr('x', xScale(corpusSeries[0].date) + 4)
+      .attr('y', yScale(corpusSeries[0].value) - 9)
+      .text('tono anual del corpus completo');
+  }
 
   /* Puntos de dato nítidos en SVG. El enjambre 3D queda como atmósfera; este
      plano es la lectura precisa de las 99 intervenciones dentro del rango

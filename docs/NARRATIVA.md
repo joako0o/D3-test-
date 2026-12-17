@@ -1,8 +1,9 @@
 # Narrativa: qué cuenta hoy la pieza y qué debería contar
 
-Documento de trabajo. Recoge el arco que quieres contar, lo que el DOM cuenta
-hoy realmente, y el reordenamiento propuesto. **Nada de esto está ejecutado
-todavía**: es la decisión previa.
+Documento de trabajo. Recoge el arco que quieres contar, lo que el DOM contaba
+antes y el reordenamiento propuesto. **Ejecutado**: el orden de `index.html` ya
+sigue el §4 (actos I–V, portada de Resultados incluida). Las secciones de este
+documento describen el estado previo y la decisión que lo cambió.
 
 ---
 

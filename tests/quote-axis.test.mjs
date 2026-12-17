@@ -41,7 +41,10 @@ test('las 33 dovish NO colapsan en la misma posición del eje', () => {
   const ys = dovish.map((q) => getQuoteAxisSentiment(q));
   assert.equal(new Set(ys.map((y) => y.toFixed(4))).size, dovish.length, 'cada cita dovish tiene una altura propia');
   assert.ok(Math.min(...ys) < -0.55, 'las más dovish deben bajar de −0,55');
-  assert.ok(Math.max(...ys) > -0.6, 'y las menos dovish quedarse cerca de −0,6');
+  /* El eje de la muestra va de 0,30 a 0,70 en magnitud: con score −0,67 la
+     dovish más suave queda en −0,57, no en −0,60 (el tope superior de
+     magnitud del corpus es 0,9628, no 1). */
+  assert.ok(Math.max(...ys) > -0.58, 'y las menos dovish quedarse cerca de −0,57');
   assert.ok(
     ys.every((y) => y < 0),
     'ninguna dovish cruza el cero'

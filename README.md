@@ -103,7 +103,7 @@ Cinco capas. La regla es que cada una solo puede depender de las de arriba.
 
 | Capa | Dónde | Qué es |
 |---|---|---|
-| **Datos** | `js/data/quotes.js` | Las 99 citas. Script clásico, publica `window.QUOTES`. |
+| **Datos** | `js/data/quotes.js`, `js/data/corpus.js` | Las 99 citas (`window.QUOTES`) y el resumen del corpus completo (`window.CORPUS`). Scripts clásicos generados; no se editan a mano. |
 | **Configuración** | `js/core/config.js` | Todos los números de la escena. Ni una línea de lógica. |
 | **Funciones puras** | `js/data/topics.js`, `js/core/utils.js` | Sin DOM, sin Three.js. Testables tal cual. |
 | **Entorno** | `js/core/viewport.js` | El tamaño del lienzo. Lee el DOM, nada más. |
@@ -139,6 +139,7 @@ Cinco capas. La regla es que cada una solo puede depender de las de arriba.
 │   │   └── build-door.js     · puerta BCCh procedural: respaldo si el GLB no carga (port del .py de Blender)
 │   ├── data/
 │   │   ├── quotes.js         · las 99 citas (dato, no código; <script> clásico)
+│   │   ├── corpus.js         · resumen del corpus completo (window.CORPUS; lo genera scripts/build-web-corpus.py)
 │   │   └── topics.js         · taxonomía temática + normalización de texto (puro)
 │   ├── sections/             · una sección de scrollytelling por archivo
 │   │   ├── act-browser.js      · "Navegador de actas"
@@ -154,7 +155,6 @@ Cinco capas. La regla es que cada una solo puede depender de las de arriba.
 │   ├── period.test.mjs          período, corpus CSV, copy sin cifras viejas, epílogo
 │   ├── topics.test.mjs          matcher por palabra (meta≠metal, peso≠pesado)
 │   └── quote-axis.test.mjs      eje hawkish/dovish, magnitud, trazabilidad id/source
-├── .github/workflows/ci.yml  CI: lint + formato + tests + build + check
 ├── LICENSE                  ISC (ver § Licencia)
 ├── tools/
 │   ├── smoke-test.mjs     204 · `npm run check`
@@ -1024,27 +1024,37 @@ sonda lo medía, así que leía los valores del relato en curso y no los suyos.)
 
 ## Secciones del scrollytelling
 
-1. **Hero** — Título con moneda 3D flotante
-2. **Puerta** — Transición hacia el interior del Banco Central
-3. **Hook** — "¿Qué dice el acta?"
-4. **Ejes + Contadores** — Sentimiento hawkish/dovish y estadísticas
-5. **Metodología** — Pipeline de procesamiento de texto a datos
-6. **Timeline** — Orientación de política monetaria en el tiempo
-7. **Citas** — Frases destacadas de los participantes
-8. **Cierre** — Conclusión del proyecto
+El orden sigue el arco de `docs/NARRATIVA.md` (actos I–V):
+
+1. **Acto I — Hero**: título con la moneda 3D flotante.
+2. **Acto II — La Reunión** (`stageObjective`): qué es una RPM, de ahí sale un acta.
+3. **Acto III — La Sala** (`stageRoom`): el acta contiene más de lo que creemos.
+4. **Acto IV — El Método**: hook («El método»), pipeline del método (cuatro pasos) y alcance de los datos (contadores: dos escalas de lectura).
+5. **Acto V — Resultados**: portada de Resultados, orientación por año (conmutable entre corpus completo y muestra curada), mapa de intervenciones (con el tono anual del corpus como referencia), evolución del lenguaje, las voces (con el retrato del consejero en el corpus y el perfil temático) y navegador de actas.
+6. **Epílogo — Volver a la evidencia** (`stageQuotes`): dos citas reales del corpus.
+7. **Cierre** (`stageClosing`): cifras del corpus, fuente y vuelta al comienzo.
+
+El orden del DOM no es estético: `cameraChoreographyStops` (`js/main.js`), la
+lista de secciones del HUD, los triggers de color/luz y la cola FIFO de
+`deferred-boot.js` lo leen. Si se mueve una sección, mover también su entrada
+en esos cinco sitios y correr `npm run shots`.
 
 ## Datos
 
-El corpus son las transcripciones de las reuniones de política monetaria (RPM)
-del Banco Central de Chile entre **2005 y 2015**: **132 reuniones**, **9.725
-intervenciones**, **55 actores**. La pieza muestra **99 fragmentos** de **37
+El corpus son las actas de las reuniones de política monetaria (RPM) del Banco
+Central de Chile entre **2005 y 2015**: **132 reuniones**, **9.725
+intervenciones**, **55 actores**. Son registros institucionales, no
+transcripciones estenográficas: las actas resumen lo que se dijo, y la pieza no
+reconstruye ni transcribe el resto. La pieza muestra **99 fragmentos** de **37
 participantes** (33 hawkish, 33 dovish, 33 neutral), elegidos sobre el corpus
 completo y con `id`, `meeting_id` y `source` (enlace a la RPM original) en
 cada cita.
 
-- Corpus bruto: `data/fase-2/corpus_bcch_2005_2015.csv` (con celdas entrecomilladas con saltos de línea: son 16.237 líneas físicas para 9.725 filas reales).
+- Corpus bruto: `data/fase-2/corpus_bcch_2005_2015.csv` (con celdas entrecomilladas con saltos de línea: son 16.237 líneas físicas para 9.725 filas reales). Copia vendorizada de [`joako0o/FASE_2`](https://github.com/joako0o/FASE_2) en `9848cc7`; ver `data/fase-2/README.md`.
 - Citas de la pieza: `js/data/quotes.js`, **generado** por `python3 scripts/build-particle-quotes.py` (no se edita a mano).
+- Capa de corpus completo: `js/data/corpus.js` (`window.CORPUS`: 11 años, 132 reuniones y 55 perfiles con radar y temas), **generado** por `python3 scripts/build-web-corpus.py` desde los CSV de `data/fase-2/`. Es la fuente de la portada de Resultados, del conmutador «Corpus completo / Muestra curada» de la línea de tiempo, del retrato del consejero en «Las voces» y del tono anual dibujado sobre el mapa.
 - El período vive en un solo sitio: `js/core/period.js` (`PERIOD_START`, `PERIOD_END`, `PERIOD_YEARS`, `PERIOD_LABEL`).
+- Advertencias que el copy repite (vienen de `window.CORPUS.advertencias`): el `score` del modelo **no está calibrado**; H/D/N describen evidencia textual, no identidad política; el radar mide énfasis relativo, no habilidad; asociación no implica causalidad.
 
 ## Licencia
 

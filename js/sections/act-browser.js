@@ -11,6 +11,7 @@
 import { pinQuote } from '../core/interaction-state.js';
 import { normalizeTopicText, topicHasTerm } from '../data/topics.js';
 import { PERIOD_START, PERIOD_END } from '../core/period.js';
+import { wrapQuote } from '../core/utils.js';
 
 export function initActBrowser({ quotes, openQuote }) {
   const list = document.getElementById('actsList');
@@ -30,6 +31,7 @@ export function initActBrowser({ quotes, openQuote }) {
   const evidenceQuote = document.getElementById('actEvidenceQuote');
   const evidenceCitation = document.getElementById('actEvidenceCitation');
   const openEvidence = document.getElementById('actOpenEvidence');
+  const sourceLink = document.getElementById('actSourceLink');
   const browser = document.getElementById('actsBrowser');
   const intro = document.querySelector('.acts-intro');
   if (!list || !meta || !yearFilter || !dateEl || !dateSubEl || !eraEl || !signalNameEl || !signalCountEl || !signalExplanationEl || !participantsEl || !termNetwork || !termList || !evidenceList || !evidenceMeta || !evidenceQuote || !evidenceCitation || !openEvidence || !browser || !intro || !quotes.length) return;
@@ -224,9 +226,20 @@ export function initActBrowser({ quotes, openQuote }) {
     [...termList.querySelectorAll('.act-term-chip')].forEach((button) => {
       button.setAttribute('aria-pressed', String(button.dataset.termKey === activeTermKey));
     });
-    evidenceQuote.textContent = `“${row.q.text || 'Sin texto disponible'}”`;
+    evidenceQuote.textContent = wrapQuote(row.q.text || 'Sin texto disponible');
     evidenceCitation.textContent = `— ${row.q.participant || 'Participante anónimo'}, ${row.q.formatted_date || formatDate(act.date, act.year)}`;
     openEvidence.dataset.quoteIndex = String(row.index);
+    /* Enlace a la fuente: el navegador de actas cierra volviendo al acta
+       publicada por el Banco Central, no solo a la cita en pantalla. */
+    if (sourceLink) {
+      if (row.q.source) {
+        sourceLink.hidden = false;
+        sourceLink.href = row.q.source;
+      } else {
+        sourceLink.hidden = true;
+        sourceLink.removeAttribute('href');
+      }
+    }
   };
 
   const renderAct = (act) => {
@@ -379,6 +392,17 @@ export function initActBrowser({ quotes, openQuote }) {
   renderList('all');
   const defaultAct = acts.find((act) => act.date === '2010-05-13') || acts.slice().sort((a, b) => b.count - a.count || a.date.localeCompare(b.date))[0] || acts[0];
   selectAct(defaultAct);
+  /* El índice arranca mostrando el acta por defecto; sin esto la lista podía
+     abrir desplazada y el acta resaltada quedaba fuera de vista. */
+  {
+    const selected = listItems.find(({ act: listAct }) => listAct.id === defaultAct.id);
+    if (selected) {
+      const listBox = list.getBoundingClientRect();
+      const btnBox = selected.button.getBoundingClientRect();
+      if (btnBox.top < listBox.top) list.scrollTop += btnBox.top - listBox.top;
+      else if (btnBox.bottom > listBox.bottom) list.scrollTop += btnBox.bottom - listBox.bottom;
+    }
+  }
 
   gsap.timeline({
     scrollTrigger: {
