@@ -2147,8 +2147,6 @@ for (let i = 0; i < PCOUNT; i++) {
 
 
 
-const totalQuotes = quotes.length;
-const uniqueParticipants = new Set(quotes.map(q => q.participant)).size;
 /* ── Capa de corpus (js/data/corpus.js → window.CORPUS) ────────────────
    Las cifras del corpus completo (9.725 intervenciones, 132 reuniones, 55
    actores, 11 años, 90,8 % neutrales) se escriben desde el dato oficial y no
@@ -2173,15 +2171,19 @@ if (corpusMeta) {
 
 const counterItems = document.querySelectorAll('[data-counter]');
 if (counterItems.length >= 4) {
-  /* Los cuatro contadores salen del dato, no del marcado: antes el primero
-     decía «16 años / 2000–2015» y el segundo «182 reuniones», cifras que el
-     corpus real (2005–2015, 132 reuniones) no sostiene. */
+  /* Los cuatro contadores son los del CORPUS COMPLETO y salen del dato, no del
+     marcado: antes el primero decía «16 años / 2000–2015», el segundo «182
+     reuniones», y los dos últimos contaban los 99 fragmentos citados / 37
+     participantes de la muestra visual. Eso hacía creer que la pieza sólo
+     trabaja con 99 casos, cuando los resultados se calculan sobre las 9.725
+     intervenciones. Los fragmentos citados son la capa visual, no esto. */
+  const corpusCounts = corpusSummary();
   counterItems[0].querySelector('.counter-number').dataset.target = PERIOD_YEARS.length.toString();
   counterItems[0].querySelector('.counter-label small').textContent = PERIOD_LABEL;
-  counterItems[1].querySelector('.counter-number').dataset.target = '132';
+  counterItems[1].querySelector('.counter-number').dataset.target = String(corpusCounts?.reuniones ?? 132);
   counterItems[1].querySelector('.counter-label').innerHTML = 'reuniones en el corpus';
-  counterItems[2].querySelector('.counter-number').dataset.target = totalQuotes.toString();
-  counterItems[3].querySelector('.counter-number').dataset.target = uniqueParticipants.toString();
+  counterItems[2].querySelector('.counter-number').dataset.target = String(corpusCounts?.filas ?? 9725);
+  counterItems[3].querySelector('.counter-number').dataset.target = String(corpusCounts?.actores ?? 55);
 }
 
 function createParticleTexture() {
@@ -5186,12 +5188,15 @@ counterEls.forEach((el) => {
         onEnter: () => {
           if (isTodo) return;
           const target = parseInt(rawTarget, 10);
+          /* Miles con separador es-CL: 9.725 se lee como cifra, 9725 parece un
+             código. Se aplica al no haber decimales en estos contadores. */
+          const format = target >= 1000 ? (v) => Math.round(v).toLocaleString('es-CL') : (v) => String(Math.round(v));
           const obj = { val: 0 };
           gsap.to(obj, {
             val: target,
             duration: 1.5,
             ease: 'cinematicSilk',
-            onUpdate: () => { numEl.textContent = Math.round(obj.val); },
+            onUpdate: () => { numEl.textContent = format(obj.val); },
           });
         },
       }
@@ -5418,7 +5423,7 @@ counterEls.forEach((el) => {
       debugEl.classList.add('visible');
       debugSection.textContent = 'Pipeline';
       debugProgress.textContent = Math.round(p * 100) + '%';
-      const panelNames = ['01 · Fuente', '02 · Muestra / criterio', '03 · Clasificación guiada', '04 · Revisión / trazabilidad'];
+      const panelNames = ['01 · Fuente', '02 · Criterio / ejemplos', '03 · Clasificación guiada', '04 · Revisión / trazabilidad'];
       debugPanelInfo.textContent = panelNames[activeIdx] || '—';
       debugBar.style.transform = 'scaleX(' + p + ')';
     }

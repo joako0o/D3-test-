@@ -257,7 +257,7 @@ if (missing.length) {
     `  ⚠ SIN PUNTAJE en ${missing.map(([d]) => d).join(', ')}: Chromium no emitió capturas (NO_SCREENSHOTS).`
   );
   console.log('    Las métricas y las auditorías de arriba sí midieron. El puntaje tómalo en un');
-  console.log('    navegador real: npm run lh -- --origin=https://joako0o.github.io/D3-test-');
+  console.log('    navegador real: npm run lh -- --origin=http://localhost:8000');
   process.exit(1);
 }
 console.log('  (SwiftShader: suelo medible, no el número de un equipo real. El diagnóstico sí vale.)');

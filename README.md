@@ -61,18 +61,18 @@ y fuentes son lo que hay en el repo: se publica tal cual.
   `npm run lh` corre el Lighthouse de verdad e imprime las cinco métricas que
   deciden el puntaje (LCP 25 % · TBT 30 % · CLS 25 % · FCP 10 % · SI 10 %) y
   las auditorías que restan, ordenadas por ahorro estimado. Contra la URL
-  publicada: `npm run lh -- --origin=https://joako0o.github.io/D3-test-`
-  (eso hay que correrlo en una máquina con salida a internet: el sandbox
-  filtra el egreso y no alcanza github.io).
+  definitiva: `npm run lh -- --origin=<origen>` (la pieza es todavía un
+  laboratorio sin dominio; se añadirá cuando se publique).
   **Ojo con el número del sandbox:** ese Chromium pinta con SwiftShader, así
   que el raster cuesta mucho más que en una GPU real y el puntaje que sale
   aquí es un SUELO, no el de producción. Lo que sí se transfiere tal cual es
   el diagnóstico —qué archivo pesa de más, qué bloquea el render, qué fuente
   es el LCP—, porque eso es propiedad del código y no de la GPU.
-- **SEO**: `robots.txt`, `sitemap.xml`, `<link rel=canonical>`, Open Graph +
-  Twitter Card con `og-image.jpg` (1200×630) y datos estructurados JSON-LD
-  (`WebPage` + `Dataset`) en `index.html`. Tras publicar, verificar la
-  propiedad en Google Search Console y enviar `sitemap.xml` una vez.
+- **SEO**: `robots.txt`, Open Graph + Twitter Card y datos estructurados
+  JSON-LD (`WebPage` + `Dataset`) en `index.html`. La pieza es un laboratorio
+  sin URL pública todavía: no lleva `<link rel=canonical>`, `og:url`, `og:image`
+  ni `sitemap.xml` con dominio; se añaden al publicar en el destino oficial
+  (junto con `og-image.jpg`, que queda en el árbol para entonces).
 
 ### Móvil
 
@@ -185,7 +185,7 @@ Cinco capas. La regla es que cada una solo puede depender de las de arriba.
 │                           comentario BCCH_V3 de main.js.
 ├── tools/door-diag.html      visor de diagnóstico de la puerta BCCh: silueta con luz
 │                           plana, apertura por URL, corte en planta (ver cabecera)
-├── og-image.jpg             imagen para las tarjetas de redes (meta og:image)
+├── og-image.jpg             imagen para las tarjetas de redes (se usará al publicar)
 ├── servidor.bat             doble clic para `python -m http.server` en Windows
 └── docs/
     ├── NARRATIVA.md          el arco narrativo: qué cuenta hoy y qué debería contar
@@ -676,7 +676,7 @@ hero, que es la moneda girando; `npm run hero:check` sigue dando 12/12.
 **Ojo con el número del sandbox**: el Chromium de aquí pinta con SwiftShader y
 no emite capturas, así que `npm run lh` da las métricas y las auditorías pero
 **no el puntaje**. El 56 de partida y el de llegada se confirman en un navegador
-real (o con `npm run lh -- --origin=https://joako0o.github.io/D3-test-`).
+real (o con `npm run lh -- --origin=<origen>`).
 
 ### Dos cosas que aparecieron al medir
 
@@ -1045,12 +1045,13 @@ El corpus son las actas de las reuniones de política monetaria (RPM) del Banco
 Central de Chile entre **2005 y 2015**: **132 reuniones**, **9.725
 intervenciones**, **55 actores**. Son registros institucionales, no
 transcripciones estenográficas: las actas resumen lo que se dijo, y la pieza no
-reconstruye ni transcribe el resto. La pieza muestra **99 fragmentos** de **37
-participantes** (33 hawkish, 33 dovish, 33 neutral), elegidos sobre el corpus
-completo y con `id`, `meeting_id` y `source` (enlace a la RPM original) en
-cada cita.
+reconstruye ni transcribe el resto. Los resultados se calculan sobre ese
+corpus completo; `js/data/quotes.js` es una **capa visual de fragmentos
+citados** (33 hawkish, 33 dovish, 33 neutral) con `id`, `meeting_id` y
+`source` (enlace a la RPM original). Ese número no se anuncia como el tamaño
+de la muestra: es lo que se cita para ilustrar cada señal.
 
-- Corpus bruto: `data/fase-2/corpus_bcch_2005_2015.csv` (con celdas entrecomilladas con saltos de línea: son 16.237 líneas físicas para 9.725 filas reales). Copia vendorizada de [`joako0o/FASE_2`](https://github.com/joako0o/FASE_2) en `9848cc7`; ver `data/fase-2/README.md`.
+- Corpus bruto: `data/fase-2/corpus_bcch_2005_2015.csv` (con celdas entrecomilladas con saltos de línea: son 16.237 líneas físicas para 9.725 filas reales). Copia vendorizada del repositorio de análisis (commit `9848cc7`); ver `data/fase-2/README.md`. La pieza no publica enlaces al repositorio de origen.
 - Citas de la pieza: `js/data/quotes.js`, **generado** por `python3 scripts/build-particle-quotes.py` (no se edita a mano).
 - Capa de corpus completo: `js/data/corpus.js` (`window.CORPUS`: 11 años, 132 reuniones y 55 perfiles con radar y temas), **generado** por `python3 scripts/build-web-corpus.py` desde los CSV de `data/fase-2/`. Es la fuente de la portada de Resultados, del conmutador «Corpus completo / Muestra curada» de la línea de tiempo, del retrato del consejero en «Las voces» y del tono anual dibujado sobre el mapa.
 - El período vive en un solo sitio: `js/core/period.js` (`PERIOD_START`, `PERIOD_END`, `PERIOD_YEARS`, `PERIOD_LABEL`).

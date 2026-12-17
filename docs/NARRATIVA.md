@@ -48,9 +48,9 @@ explican cómo funciona el modelo. La explicación llega cuando ya no la
 necesita.
 
 **b) `stageCounters` dice "ANTES DE SEGUIR" en la posición 9 de 13.**
-Es una advertencia sobre el tamaño de la muestra (once años declarados —
-2005–2015—, 132 reuniones y 9.725 intervenciones en el corpus, 99 fragmentos
-de 37 participantes en la pieza). Llega cuando ya has seguido. Ese
+Es una advertencia sobre el alcance de los datos (once años —2005–2015—,
+132 reuniones, 9.725 intervenciones, 55 actores en el corpus; la pieza cita
+fragmentos de esas actas). Llega cuando ya has seguido. Ese
 mismo bloque, colocado al cerrar la metodología, es exactamente lo que hace
 falta antes de enseñar el primer resultado.
 
@@ -72,7 +72,7 @@ dispersión sin anunciar que empiezan los hallazgos.
 
   ACTO IV   stageHook             EL MÉTODO — el acta se convierte en señales
             stagePipeline         cómo, en cuatro pasos            ← sube del #9
-            stageCounters         qué tamaño tiene la muestra      ← sube del #8
+            stageCounters         alcance del corpus              ← sube del #8
                                   (aquí "antes de seguir" por fin significa algo)
 
   ACTO V    [NUEVO]               portada de RESULTADOS            ← no existe
@@ -145,7 +145,8 @@ sección y viaja con ella.
 
 ### Nota sobre los datos (afecta a lo que se puede prometer en Resultados)
 
-`js/data/quotes.js`: 99 citas, **37 participantes**, **2005–2015** (sin huecos),
+`js/data/quotes.js`: capa visual de fragmentos citados (no se anuncia como
+tamaño de muestra; los resultados salen del corpus completo), **2005–2015** (sin huecos),
 **33 hawkish / 33 dovish / 33 neutral**, cada cita con `id`, `meeting_id` y
 `source` que enlaza a la RPM original, y `score` real del modelo (con signo:
 positivo = hawkish, negativo = dovish).
