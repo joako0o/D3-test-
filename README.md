@@ -1,6 +1,6 @@
 # In the Room Where Monetary Policy Happens
 
-Exploración interactiva de 16 años de reuniones de política monetaria en Chile (2000-2015). Un scrollytelling que combina datos textuales con indicadores macroeconómicos tradicionales.
+Exploración interactiva de once años de reuniones de política monetaria en Chile (2005-2015). Un scrollytelling que combina datos textuales con indicadores macroeconómicos tradicionales.
 
 ## Stack
 
@@ -28,7 +28,11 @@ npm run perf:willchange # comprueba que el halo no deja una capa de GPU retenida
 npm run lh           # Lighthouse real contra el sitio: puntaje y auditorías que restan
 npm run lint         # ESLint sobre el código propio: variables sin definir, imports sin usar…
 npm run format:check # Prettier sobre scripts/, tools/ y los JSON (format → los reescribe)
+npm test             # tests unitarios (node:test): período, taxonomía, eje de citas
 ```
+
+La integración continua (`.github/workflows/ci.yml`) corre `npm ci`, lint,
+formato, tests, build y `npm run check` en cada push a `main` y en cada PR.
 
 `npm run check` necesita las dependencias de desarrollo una sola vez
 (`npm install`).
@@ -57,24 +61,24 @@ y fuentes son lo que hay en el repo: se publica tal cual.
   `npm run lh` corre el Lighthouse de verdad e imprime las cinco métricas que
   deciden el puntaje (LCP 25 % · TBT 30 % · CLS 25 % · FCP 10 % · SI 10 %) y
   las auditorías que restan, ordenadas por ahorro estimado. Contra la URL
-  publicada: `npm run lh -- --origin=https://joako0o.github.io/D3-test-`
-  (eso hay que correrlo en una máquina con salida a internet: el sandbox
-  filtra el egreso y no alcanza github.io).
+  definitiva: `npm run lh -- --origin=<origen>` (la pieza es todavía un
+  laboratorio sin dominio; se añadirá cuando se publique).
   **Ojo con el número del sandbox:** ese Chromium pinta con SwiftShader, así
   que el raster cuesta mucho más que en una GPU real y el puntaje que sale
   aquí es un SUELO, no el de producción. Lo que sí se transfiere tal cual es
   el diagnóstico —qué archivo pesa de más, qué bloquea el render, qué fuente
   es el LCP—, porque eso es propiedad del código y no de la GPU.
-- **SEO**: `robots.txt`, `sitemap.xml`, `<link rel=canonical>`, Open Graph +
-  Twitter Card con `og-image.jpg` (1200×630) y datos estructurados JSON-LD
-  (`WebPage` + `Dataset`) en `index.html`. Tras publicar, verificar la
-  propiedad en Google Search Console y enviar `sitemap.xml` una vez.
+- **SEO**: `robots.txt`, Open Graph + Twitter Card y datos estructurados
+  JSON-LD (`WebPage` + `Dataset`) en `index.html`. La pieza es un laboratorio
+  sin URL pública todavía: no lleva `<link rel=canonical>`, `og:url`, `og:image`
+  ni `sitemap.xml` con dominio; se añaden al publicar en el destino oficial
+  (junto con `og-image.jpg`, que queda en el árbol para entonces).
 
 ### Móvil
 
 - Las reglas de teléfono viven en `css/20-breakpoints.css` (`≤768`, `≤600`,
   `≤430`, y `≤430 × alto ≤620`). Contrato que hay que conservar:
-  - Los contenedores fijados con `overflow-y:auto` (`.word-evolution-pin-wrapper`,
+  - Los contenedores fijados con `overflow-y:auto` (`.timeline-pin-wrapper`,
     `.voices-pin-wrapper`, `.acts-pin-wrapper`) llevan `overscroll-behavior:
     auto` en móvil. Con `contain` el dedo desplaza el interior hasta el tope
     y la página deja de avanzar (trampa de scroll); en escritorio la rueda
@@ -87,7 +91,7 @@ y fuentes son lo que hay en el repo: se publica tal cual.
   - Táctil en el lienzo: el toque se decide en `pointerup` (un deslizamiento
     que arranca sobre la nube no abre el panel) y el radio de acierto es
     `CONFIG.interaction.touchRadiusMul` veces el del ratón. Los puntos del
-    mapa de intervenciones llevan un círculo de toque invisible de 28 px.
+    enjambre llevan un círculo de toque invisible de 28 px.
 - Para comprobarlo sin teléfono: Chrome → F12 → icono de dispositivo
   (Ctrl+Shift+M), elegir *iPhone 12/13* o *Pixel 7* y recorrer la pieza con
   el ratón como si fuera un dedo. Los puntajes reales de PageSpeed Insights
@@ -99,7 +103,7 @@ Cinco capas. La regla es que cada una solo puede depender de las de arriba.
 
 | Capa | Dónde | Qué es |
 |---|---|---|
-| **Datos** | `js/data/quotes.js` | Las 99 citas. Script clásico, publica `window.QUOTES`. |
+| **Datos** | `js/data/quotes.js`, `js/data/corpus.js` | Las 99 citas (`window.QUOTES`) y el resumen del corpus completo (`window.CORPUS`). Scripts clásicos generados; no se editan a mano. |
 | **Configuración** | `js/core/config.js` | Todos los números de la escena. Ni una línea de lógica. |
 | **Funciones puras** | `js/data/topics.js`, `js/core/utils.js` | Sin DOM, sin Three.js. Testables tal cual. |
 | **Entorno** | `js/core/viewport.js` | El tamaño del lienzo. Lee el DOM, nada más. |
@@ -128,23 +132,29 @@ Cinco capas. La regla es que cada una solo puede depender de las de arriba.
 │   │   ├── config.js         · cámara, luces, moneda, puerta, órbitas, La Sala, HERO
 │   │   ├── interaction-state.js · el ÚNICO puente entre las secciones DOM y la escena 3D
 │   │   ├── viewport.js       · getViewportSize() / isCompactWidth(), el tamaño del lienzo
+│   │   ├── period.js         · período del corpus (2005–2015): constantes y helpers
 │   │   └── utils.js          · particleRandom, clamp, getQuoteAxisSentiment (puros)
 │   ├── scene/
 │   │   ├── figures.js        · sistema de figuras (carga GLB, apila sobre pedestal, placeholders)
 │   │   └── build-door.js     · puerta BCCh procedural: respaldo si el GLB no carga (port del .py de Blender)
 │   ├── data/
 │   │   ├── quotes.js         · las 99 citas (dato, no código; <script> clásico)
+│   │   ├── corpus.js         · resumen del corpus completo (window.CORPUS; lo genera scripts/build-web-corpus.py)
 │   │   └── topics.js         · taxonomía temática + normalización de texto (puro)
 │   ├── sections/             · una sección de scrollytelling por archivo
 │   │   ├── act-browser.js      · "Navegador de actas"
 │   │   ├── voice-explorer.js   · "Las voces" — directorio editorial
-│   │   ├── word-evolution.js   · "El lenguaje cambia"
-│   │   ├── timeline.js         · "Índice de orientación por año"
-│   │   └── axes-map.js         · "Mapa de intervenciones" (D3)
+│   │   ├── timeline.js         · "Orientación por año" (D3, serie del corpus)
+│   │   └── chapter-rail.js     · índice fijo de capítulos
 │   ├── lib/three/            · Three.js r160 + addons (GLTF+Draco, BufferGeometryUtils, RoomEnvironment)
 │   ├── vendor/               · GSAP, ScrollTrigger, SplitText, CustomEase, D3, Lenis, Draco
 │   └── legacy/               · código no importado hoy (p. ej. dissolve.js), se conserva para retomar
 └── js/README.md              · mapa y convenciones del código
+├── tests/                    · tests unitarios con node:test (`npm test`)
+│   ├── period.test.mjs          período, corpus CSV, copy sin cifras viejas, epílogo
+│   ├── topics.test.mjs          matcher por palabra (meta≠metal, peso≠pesado)
+│   └── quote-axis.test.mjs      eje hawkish/dovish, magnitud, trazabilidad id/source
+├── LICENSE                  ISC (ver § Licencia)
 ├── tools/
 │   ├── smoke-test.mjs     204 · `npm run check`
 │   └── build_door.py         generador paramétrico de la puerta BCCh (Blender, Cycles/EEVEE)
@@ -174,7 +184,7 @@ Cinco capas. La regla es que cada una solo puede depender de las de arriba.
 │                           comentario BCCH_V3 de main.js.
 ├── tools/door-diag.html      visor de diagnóstico de la puerta BCCh: silueta con luz
 │                           plana, apertura por URL, corte en planta (ver cabecera)
-├── og-image.jpg             imagen para las tarjetas de redes (meta og:image)
+├── og-image.jpg             imagen para las tarjetas de redes (se usará al publicar)
 ├── servidor.bat             doble clic para `python -m http.server` en Windows
 └── docs/
     ├── NARRATIVA.md          el arco narrativo: qué cuenta hoy y qué debería contar
@@ -194,21 +204,23 @@ Es el archivo que hay que saber recorrer. Va en este orden:
 
 | Líneas | Región |
 |---|---|
-| 1–138 | imports, constantes del DOM, escena, cámara, luces, estado de módulo |
-| 139–250 | **tier de calidad 3D**: `deviceMemory`, GPU débil, techo de DPR, `window.__D3_PERF` |
-| 251–490 | precalentado de la escena (`warmUpScene`, texturas, introspección) |
-| 491–570 | figuras de La Sala + rig de luces de la puerta |
-| 571–813 | moneda, composición del hero |
-| 814–1836 | la puerta (Acto 2): respaldo procedural, GLB `Puerta_bcch_v3`, `BCCH_V3` + `buildOpenableBcchDoor()` |
-| 1837–1992 | enjambre de partículas (memoria trazable) |
-| 1993–2665 | órbitas de La Sala + `openQuote()` + navegación por teclado |
-| 2666–2837 | coreografía de cámara (`cameraChoreographyStops`) |
-| 2838–2902 | **DPR adaptable** (métrica de frame real) + **modo póster** (`enterPosterMode`) |
-| **2903–3731** | **`animate()`** — el bucle de render |
-| 3732–3926 | panel de cita, layout/resize, objetivos de partículas |
-| 3927–4141 | hook de señales, scrubber, hooks `?debug`, Lenis |
-| 4142–4854 | todos los `ScrollTrigger`, sección por sección |
-| 4855–5000 | "técnicas premium": color de fondo, parallax, velocidad de scroll |
+| 1–137 | imports (incl. `PERIOD_*` de `js/core/period.js`), constantes del DOM, escena, cámara, luces, estado de módulo |
+| 138–267 | **tier de calidad 3D**: `deviceMemory`, GPU débil, techo de DPR, `window.__D3_PERF` |
+| 268–429 | tier de calidad (cont.) + modo póster: qué GPU paga el 3D completo |
+| 430–621 | precalentado de la escena (`warmUpScene`, texturas, introspección) |
+| 622–698 | figuras de La Sala + rig de luces de la puerta (`doorLightGroup`) |
+| 699–989 | rig de luces de la puerta (spotlights dedicados) |
+| 990–1690 | la puerta (Acto 2): respaldo procedural, GLB `Puerta_bcch_v3`, `BCCH_V3` |
+| 1690–2032 | `buildOpenableBcchDoor()`: vano, jambas, bisagras, medallas |
+| 2033–2263 | enjambre de partículas (memoria trazable) |
+| 2264–2979 | órbitas de La Sala + `openQuote()` + navegación por teclado |
+| 2980–3072 | coreografía de cámara (`cameraChoreography`, `cameraChoreographyStops`) |
+| 3157–3222 | **modo póster** (`enterPosterMode`) |
+| **3223–3269** | **`animate()`** — orquestador de 19 líneas con el orden documentado |
+| 3271–4318 | las 17 fases del bucle: `updateClock` … `updateFigures`, `renderScene` |
+| 4319–4528 | panel de cita, layout/resize, objetivos de partículas, `get3DPosFromData` |
+| 4529–4696 | `initTextToParticlePOC`, `initParticleStoryScroll`, `updateScrubber` |
+| 4697–5714 | todos los `ScrollTrigger`, sección por sección, y el refresh final |
 
 Los números envejecen a cada commit. Para regenerar el mapa:
 
@@ -244,7 +256,7 @@ Dónde estaba el proyecto y dónde está ahora:
 |---|---|---|
 | `main.js` acapara el código | 4.742 líneas = **88 %** del JS propio | 4.285 = **55 %** (de 7.803 líneas propias, sin three.js ni vendor) |
 | Estado global suelto | **52 `let` de módulo** | **51**, y el estado compartido agrupado en objetos de `js/core/interaction-state.js` |
-| Una función hace demasiado | `animate()` = 485 líneas | `animate()` = **~640 líneas** — sin tocar, es el Paso 3 |
+| Una función hace demasiado | `animate()` = 485 líneas | `animate()` = **19 líneas** (orquestador); 17 funciones `update*`/`renderScene` con el orden documentado |
 | Secciones que no pertenecen ahí | 5 secciones dentro de `main.js` = **1.392 líneas** | **0** |
 | El archivo base del CSS es el que más pisa | `00-tokens-base.css`: **42 `!important`** de los 68 | igual, sin tocar |
 
@@ -253,9 +265,18 @@ Dónde estaba el proyecto y dónde está ahora:
 > `js/scene/build-door.js`), su rig de luces y el precalentado de shaders. Las
 > secciones siguen fuera: el crecimiento es de la escena, no del scrollytelling.
 
-Lo que queda es `animate()`, y es lo más delicado del archivo: ~640 líneas que
-actualizan seis sistemas por frame en un orden que importa y que nadie ha
-escrito. **El plan de salida** está en "Lo que aún está pendiente de ordenar".
+`animate()` ya no es una función de ~640 líneas: es un orquestador de 19
+líneas que fija el orden y delega en 17 funciones (`updateClock`,
+`updateDoorProgress`, `updateInputMixes`, `updateCoin`, `updateDoor`,
+`updateSwarm`, `updateFocus`, `updateParticleColors`,
+`updateParticlePositions`, `updateLights`, `updateCamera`, `updateRoomLight`,
+`updateFov`, `updateVeilAndFog`, `updateParticleOpacity`, `updateFigures`,
+`renderScene`). Ese orden —cada fase lee lo que dejó la anterior— está escrito
+en la cabecera de `animate()` y era invisible antes. La extracción fue
+literal: el AST de las 92 sentencias del bucle es idéntico antes y después
+(mismo orden y contenido; solo cambian los `return` que alimentan al
+orquestador). **El plan de salida** está en "Lo que aún está pendiente de
+ordenar".
 
 ## Cómo se trabaja en este repo
 
@@ -264,7 +285,7 @@ Esto está escrito porque el proyecto llegó a tener **9.077 líneas en un solo
 y sin ninguna comprobación automática. Funcionaba, pero cada cambio era una
 apuesta. Las reglas de abajo existen para que no vuelva a pasar.
 
-El JS estaba igual de concentrado y ya no lo está: las cinco secciones de
+El JS estaba igual de concentrado y ya no lo está: las cuatro secciones de
 scrollytelling viven en `js/sections/`, y `main.js` bajó de 4.742 a 3.395
 líneas (hoy ha vuelto a 4.285 con la puerta BCCh y su rig de luces, pero solo
 código de escena, no de secciones). Lo medido está en "Deuda estructural"; lo
@@ -374,9 +395,9 @@ El plan de salida de la deuda medida más arriba, **en este orden**, porque cada
 paso hace más seguro el siguiente:
 
 **Paso 1 — sacar las secciones que no tocan la escena 3D. ✅ HECHO.**
-`initWordEvolution()` y `buildTimeline()` no referenciaban ni una sola
-variable del 3D: eran DOM + D3 + `quotes`. Están en
-`js/sections/word-evolution.js` y `js/sections/timeline.js`, reciben `quotes`
+`initVoiceExplorer()` y `buildTimeline()` no referenciaban ni una sola
+variable del 3D: eran DOM + D3 + `quotes`. Viven en
+`js/sections/voice-explorer.js` y `js/sections/timeline.js`, reciben `quotes`
 por parámetro y no hacen nada por el mero hecho de importarse. `getViewportSize()`
 e `isCompactWidth()` salieron con ellas a `js/core/viewport.js`.
 **main.js: 4.742 → 4.241 líneas.**
@@ -390,13 +411,13 @@ e `isCompactWidth()` salieron con ellas a `js/core/viewport.js`.
 
 **Pasos 2 y 4 — las tres secciones que tocaban el 3D, y el estado global. ✅ HECHO.**
 Se hicieron juntos porque son el mismo problema. `initActBrowser()`,
-`initVoiceExplorer()` e `initD3Axes()` no dependían de la escena: dependían de
+`initVoiceExplorer()` y `buildTimeline()` no dependían de la escena: dependían de
 saber *qué cita está señalada*. Eso es una selección, no un renderer.
 
 Primero salió `js/core/interaction-state.js`, que agrupa los ocho `let` sueltos que
 cruzaban la frontera —`hoverIndex`, `pinnedIndex`, `voiceFocusParticipant`,
 `d3Scales`, `focusReturnCard`…— en cuatro objetos con nombre (`selection`,
-`voiceFocus`, `axesState`, `particleFocus`) más los verbos que se hacían con
+`voiceFocus`, `particleFocus`) más los verbos que se hacían con
 ellos: `pinQuote()`, `peekQuote()`, `clearSelection()`, `isPinned()`. Leer
 `pinQuote(i)` dice qué pasa; `pinnedIndex = i` no decía nada.
 
@@ -420,10 +441,21 @@ cita en el eje hawkish/dovish— la usaban el mapa SVG y la nube de partículas
 por separado. Ahora vive una sola vez en `js/core/utils.js`. Antes podían
 desincronizarse y nadie se habría enterado.
 
-**Paso 3 — partir `animate()`. ⬅ SIGUIENTE.**
-~640 líneas que actualizan seis sistemas distintos por frame. Cada uno tiene su
-propio estado y se puede extraer a `update<Sistema>(t, dt)`. Este es el que más
-cuidado pide: el orden de las actualizaciones importa y no está documentado.
+**Paso 3 — partir `animate()`. ✅ HECHO.**
+Era una función de ~640 líneas que actualizaba seis sistemas por frame en un
+orden que importaba y que nadie había escrito. Ahora es un orquestador de 19
+líneas con el orden documentado en su cabecera, que llama a 17 funciones
+`update<Fase>()` (más `renderScene()`). El refactor no cambia ni un píxel: el
+AST de las 92 sentencias del bucle es idéntico antes y después.
+
+> **Cómo se validó.** El diff de píxeles por sí solo no bastaba: las
+> capturas del hero y de La Sala tienen animación continua y el propio ruido
+> de dos pasadas del mismo build llega al 8 %. La prueba que sí decide es la
+> equivalencia estructural (92 sentencias, mismo orden, mismo contenido) más
+> `npm run check` y `npm test` en verde. Las cifras de `npm run shots` quedan
+> como red adicional para las once secciones deterministas.
+
+Ya no queda deuda del plan.
 
 **Cómo se valida un paso de estos.** Antes no había forma de verificar un
 refactor de este tamaño; ahora hay tres redes:
@@ -443,8 +475,14 @@ Con una excepción que hay que saber leer: **el hero y La Sala tienen animación
 continua** (la moneda gira, las partículas orbitan). Ahí el diff numérico sale
 alto —10 % en el hero— sin que haya cambiado nada, porque las dos capturas
 pillan la moneda en distinta fase de giro. En esas dos secciones el diff no
-decide: hay que mirar las dos imágenes. Las once restantes sí son deterministas
-y en el Paso 2 quedaron todas por debajo del 0,4 %.
+decide: hay que mirar las dos imágenes.
+
+Mejor todavía: **mide primero tu propio ruido**. Dos pasadas del MISMO build ya
+difieren entre 0,08 % y 1,8 % en las secciones sin hero (las partículas
+oscilan igual entre dos fotos) y hasta 8 % en el hero, así que un umbral fijo
+del 0,5 % puede dar falsos positivos. Para el Paso 3 la red que sí decidió fue
+`npm run check` + `npm test` y la **equivalencia estructural** de las 92
+sentencias del bucle (mismo orden y contenido antes y después).
 
 **Lo que NO conviene tocar todavía:** los `style="..."` inline que quedan en
 `index.html` son de la maqueta original y varios los pisa GSAP en caliente;
@@ -557,7 +595,7 @@ Lo que se hizo (todo en `js/main.js` y `js/core/viewport.js`):
 
 El informe que ordenó este trabajo, medido en producción y en escritorio
 (Lighthouse 13.4.1): **56 de performance** — FCP 1,8 s · LCP 1,9 s ·
-TBT 440 ms · CLS 0,042 · Speed Index 6,1 s, con 21 hojas de estilo bloqueando
+TBT 440 ms · CLS 0,042 · Speed Index 5,6 s, con una sola hoja de estilo bloqueando
 el render (58,6 KiB · 850 ms de ahorro estimado) y una cadena crítica de
 3.656 ms en la que **las fuentes de la portada entraban a 3,1–3,6 s**.
 
@@ -586,13 +624,13 @@ lector pueda tocar nada (TBT).
    dos, con una dispersión enorme entre corridas). El `await` está acotado a
    100 ms, así que el peor caso es ese: la pinta anticipada se gana o no, pero
    nunca se paga más.
-3. **Las cinco secciones de datos se construyen después de la primera pinta**
-   (`js/core/deferred-boot.js`): mapa de intervenciones, evolución del
-   lenguaje, navegador de actas, voces y línea de tiempo. Son ~1.500 nodos que
+3. **Las cuatro secciones de datos se construyen después de la primera pinta**
+   (`js/core/deferred-boot.js`): navegador de actas, voces, línea de tiempo e
+   índice de capítulos. Son ~1.500 nodos que
    nadie ve en la portada. La cola es FIFO —el orden en que se crean los
    ScrollTrigger es parte del contrato—, corre una tarea por hueco y la cortina
    de carga **no se levanta hasta que están listas**.
-4. **D3 a pedido.** `d3.min.js` (91 KiB) solo lo usan tres de esas secciones;
+4. **D3 a pedido.** `d3.min.js` (91 KiB) solo lo usa la línea de tiempo;
    iba como `<script defer>` y competía con el CSS y las fuentes sin pintar
    nada en la portada. Ahora lo pide la primera sección que lo necesita.
 5. **Un solo `ScrollTrigger.refresh()`.** Fuentes listas, `load` y el último GLB
@@ -606,7 +644,7 @@ lector pueda tocar nada (TBT).
    (`three.module.min.js`, 654 KB) más 4 addons sin minificar. `scripts/build-js.mjs`
    (esbuild, dependencia de desarrollo) los bundlea en **un solo `js/app.js`**:
    main.js + su grafo estático + three.js tree-shakeado desde el fuente modular
-   (`three@0.160.0`) + addons + las cinco secciones, todo minificado. Se
+   (`three@0.160.0`) + addons + las cuatro secciones, todo minificado. Se
    eliminan el `<script type=importmap>` y ~14 peticiones de módulos que se
    encolaban sobre HTTP/1.1; queda fuera el código de three que no se usa
    (WebGPU, loaders de audio/SVG/TDS, OrbitControls…). **`js/app.js`: 707 KiB →
@@ -637,7 +675,7 @@ hero, que es la moneda girando; `npm run hero:check` sigue dando 12/12.
 **Ojo con el número del sandbox**: el Chromium de aquí pinta con SwiftShader y
 no emite capturas, así que `npm run lh` da las métricas y las auditorías pero
 **no el puntaje**. El 56 de partida y el de llegada se confirman en un navegador
-real (o con `npm run lh -- --origin=https://joako0o.github.io/D3-test-`).
+real (o con `npm run lh -- --origin=<origen>`).
 
 ### Dos cosas que aparecieron al medir
 
@@ -985,22 +1023,45 @@ sonda lo medía, así que leía los valores del relato en curso y no los suyos.)
 
 ## Secciones del scrollytelling
 
-1. **Hero** — Título con moneda 3D flotante
-2. **Puerta** — Transición hacia el interior del Banco Central
-3. **Hook** — "¿Qué dice el acta?"
-4. **Ejes + Contadores** — Sentimiento hawkish/dovish y estadísticas
-5. **Metodología** — Pipeline de procesamiento de texto a datos
-6. **Timeline** — Orientación de política monetaria en el tiempo
-7. **Citas** — Frases destacadas de los participantes
-8. **Cierre** — Conclusión del proyecto
+El orden sigue el arco de `docs/NARRATIVA.md` (actos I–V):
+
+1. **Acto I — Hero**: título con la moneda 3D flotante.
+2. **Acto II — La Reunión** (`stageObjective`): qué es una RPM, de ahí sale un acta.
+3. **Acto III — La Sala** (`stageRoom`): el acta contiene más de lo que creemos.
+4. **Acto IV — El Método** (`stagePipeline`): la idea y las dos señales (hawkish / dovish) en el encabezado y tres pasos verticales (fuente, criterio y ejemplos, clasificación guiada). En flujo normal, sin pin.
+5. **Acto V — Resultados** (`stageResults`): portada con las cifras del corpus (11 años, 132 reuniones, 9.725 intervenciones, 55 actores) y el alcance de lo que se mide; **orientación por año** (`stageTimeline`, una sola serie: tono anual del corpus completo); **las voces** (`stageVoices`, con el retrato del consejero en el corpus y el perfil temático) y **navegador de actas** (`stageActs`).
+6. **Cierre** (`stageClosing`): cifras, dos citas reales del corpus, fuente y vuelta al comienzo.
+7. **Índice de capítulos** (`#chapterRail`): siete destinos fijos que aparecen al salir de la portada.
+
+El orden del DOM no es estético: `cameraChoreographyStops` (`js/main.js`), la
+lista de secciones del HUD, los triggers de color/luz y la cola FIFO de
+`deferred-boot.js` lo leen. El capítulo `#chapterRail` apunta a esas mismas
+secciones: si se renombra una, actualizar el ancla y su `data-chapter`.
 
 ## Datos
 
-Los datos son preliminares (maquetación). El dataset real proviene de transcripciones de reuniones de política monetaria del Banco Central de Chile.
+El corpus son las actas de las reuniones de política monetaria (RPM) del Banco
+Central de Chile entre **2005 y 2015**: **132 reuniones**, **9.725
+intervenciones**, **55 actores**. Son registros institucionales, no
+transcripciones estenográficas: las actas resumen lo que se dijo, y la pieza no
+reconstruye ni transcribe el resto. Los resultados se calculan sobre ese
+corpus completo; `js/data/quotes.js` es una **capa visual de fragmentos
+citados** (33 hawkish, 33 dovish, 33 neutral) con `id`, `meeting_id` y
+`source` (enlace a la RPM original). Ese número no se anuncia como el tamaño
+de la muestra: es lo que se cita para ilustrar cada señal.
+
+- Corpus bruto: `data/fase-2/corpus_bcch_2005_2015.csv` (con celdas entrecomilladas con saltos de línea: son 16.237 líneas físicas para 9.725 filas reales). Copia vendorizada del repositorio de análisis (commit `9848cc7`); ver `data/fase-2/README.md`. La pieza no publica enlaces al repositorio de origen.
+- Citas de la pieza: `js/data/quotes.js`, **generado** por `python3 scripts/build-particle-quotes.py` (no se edita a mano).
+- Capa de corpus completo: `js/data/corpus.js` (`window.CORPUS`: 11 años, 132 reuniones y 55 perfiles con radar y temas), **generado** por `python3 scripts/build-web-corpus.py` desde los CSV de `data/fase-2/`. Es la fuente de la portada de Resultados, de la serie anual de la línea de tiempo, del retrato del consejero en «Las voces» y de la muestra de referencia de El método.
+- El período vive en un solo sitio: `js/core/period.js` (`PERIOD_START`, `PERIOD_END`, `PERIOD_YEARS`, `PERIOD_LABEL`).
+- Advertencias que el copy repite (vienen de `window.CORPUS.advertencias`): el `score` del modelo **no está calibrado**; H/D/N describen evidencia textual, no identidad política; el radar mide énfasis relativo, no habilidad; asociación no implica causalidad.
 
 ## Licencia
 
-ISC
+ISC — ver el archivo [`LICENSE`](LICENSE).
+
+Los datos del corpus pertenecen al Banco Central de Chile y se citan con
+enlace a la reunión original; el código y la pieza son de este repositorio.
 
 ## Nivel premium (en progreso)
 

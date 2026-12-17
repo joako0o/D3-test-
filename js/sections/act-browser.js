@@ -9,7 +9,9 @@
  * dárselas. Nada de leer variables de otro archivo por la puerta de atrás.
  */
 import { pinQuote } from '../core/interaction-state.js';
-import { normalizeTopicText } from '../data/topics.js';
+import { normalizeTopicText, topicHasTerm } from '../data/topics.js';
+import { PERIOD_START, PERIOD_END } from '../core/period.js';
+import { wrapQuote } from '../core/utils.js';
 
 export function initActBrowser({ quotes, openQuote }) {
   const list = document.getElementById('actsList');
@@ -29,6 +31,7 @@ export function initActBrowser({ quotes, openQuote }) {
   const evidenceQuote = document.getElementById('actEvidenceQuote');
   const evidenceCitation = document.getElementById('actEvidenceCitation');
   const openEvidence = document.getElementById('actOpenEvidence');
+  const sourceLink = document.getElementById('actSourceLink');
   const browser = document.getElementById('actsBrowser');
   const intro = document.querySelector('.acts-intro');
   if (!list || !meta || !yearFilter || !dateEl || !dateSubEl || !eraEl || !signalNameEl || !signalCountEl || !signalExplanationEl || !participantsEl || !termNetwork || !termList || !evidenceList || !evidenceMeta || !evidenceQuote || !evidenceCitation || !openEvidence || !browser || !intro || !quotes.length) return;
@@ -68,11 +71,12 @@ export function initActBrowser({ quotes, openQuote }) {
   ].map((term) => ({ ...term, normalized: normalizeTopicText(term.key) }));
 
   const eras = [
-    { id: 'E1', name: 'Despegue', from: 2000, to: 2003 },
-    { id: 'E2', name: 'Fiebre', from: 2004, to: 2007 },
-    { id: 'E3', name: 'Crisis', from: 2008, to: 2009 },
-    { id: 'E4', name: 'Normalización', from: 2010, to: 2014 },
-    { id: 'E5', name: 'Giro', from: 2015, to: 2015 },
+    /* Eras del corpus real (2005–2015). Antes había «Despegue 2000–2003» y
+       «Fiebre 2004–2007», dos tramos donde el corpus no tiene una sola fila. */
+    { id: 'E1', name: 'Fiebre', from: PERIOD_START, to: 2007 },
+    { id: 'E2', name: 'Crisis', from: 2008, to: 2009 },
+    { id: 'E3', name: 'Normalización', from: 2010, to: 2014 },
+    { id: 'E4', name: 'Giro', from: 2015, to: 2015 },
   ];
   const svgNS = 'http://www.w3.org/2000/svg';
   const makeSvg = (tag, attrs = {}) => {
@@ -102,7 +106,9 @@ export function initActBrowser({ quotes, openQuote }) {
   };
   const formatListDate = (date, year) => compactViewport() ? formatReaderDate(date, year) : formatDate(date, year);
   const getEra = (year) => eras.find((era) => year >= era.from && year <= era.to) || { id: '—', name: 'fuera de período' };
-  const getTerms = (row) => termDictionary.filter((term) => row.normalizedText.includes(term.normalized));
+  /* Por palabra, no por subcadena: `meta` no debe caer dentro de `metal`
+     ni `peso` dentro de `pesado`. Mismo matcher que el resto de la pieza. */
+  const getTerms = (row) => termDictionary.filter((term) => topicHasTerm(row.normalizedText, term.normalized));
   const getTone = (q) => ['hawkish', 'dovish', 'neutral'].includes(q.label) ? q.label : 'neutral';
   const toneText = { hawkish: 'Hawkish', dovish: 'Dovish', neutral: 'Neutral', mixed: 'Mixta' };
   const toneDetail = { hawkish: 'restrictiva', dovish: 'expansiva', neutral: 'sin orientación dominante' };
@@ -111,10 +117,9 @@ export function initActBrowser({ quotes, openQuote }) {
   let excludedRows = 0;
   quotes.forEach((q, index) => {
     const year = sourceYear(q);
-    /* El navegador respeta el período declarado de la pieza. El registro
-       1985 del fixture queda contabilizado como fuera de período, no
-       mezclado silenciosamente con las actas 2000–2015. */
-    if (!Number.isFinite(year) || year < 2000 || year > 2015) {
+    /* El navegador respeta el período real del corpus (2005–2015). Un
+       registro fuera de él se contabiliza aparte, no se mezcla en silencio. */
+    if (!Number.isFinite(year) || year < PERIOD_START || year > PERIOD_END) {
       excludedRows += 1;
       return;
     }
@@ -155,7 +160,7 @@ export function initActBrowser({ quotes, openQuote }) {
   }).sort((a, b) => a.date.localeCompare(b.date));
 
   if (!acts.length) return;
-  meta.textContent = `Muestra visible: ${acts.length} actas · ${acts.reduce((total, act) => total + act.count, 0)} fragmentos${excludedRows ? ` · ${excludedRows} fuera del período` : ''}`;
+  meta.textContent = `Actas con fragmento citado: ${acts.length} · ${acts.reduce((total, act) => total + act.count, 0)} fragmentos${excludedRows ? ` · ${excludedRows} fuera del período` : ''}`;
   [...new Set(acts.map((act) => act.year))].sort((a, b) => a - b).forEach((year) => {
     const option = document.createElement('option');
     option.value = String(year);
@@ -221,9 +226,20 @@ export function initActBrowser({ quotes, openQuote }) {
     [...termList.querySelectorAll('.act-term-chip')].forEach((button) => {
       button.setAttribute('aria-pressed', String(button.dataset.termKey === activeTermKey));
     });
-    evidenceQuote.textContent = `“${row.q.text || 'Sin texto disponible'}”`;
+    evidenceQuote.textContent = wrapQuote(row.q.text || 'Sin texto disponible');
     evidenceCitation.textContent = `— ${row.q.participant || 'Participante anónimo'}, ${row.q.formatted_date || formatDate(act.date, act.year)}`;
     openEvidence.dataset.quoteIndex = String(row.index);
+    /* Enlace a la fuente: el navegador de actas cierra volviendo al acta
+       publicada por el Banco Central, no solo a la cita en pantalla. */
+    if (sourceLink) {
+      if (row.q.source) {
+        sourceLink.hidden = false;
+        sourceLink.href = row.q.source;
+      } else {
+        sourceLink.hidden = true;
+        sourceLink.removeAttribute('href');
+      }
+    }
   };
 
   const renderAct = (act) => {
@@ -271,7 +287,7 @@ export function initActBrowser({ quotes, openQuote }) {
     } else {
       const emptyTerm = document.createElement('span');
       emptyTerm.className = 'acts-index-meta';
-      emptyTerm.textContent = 'sin términos directos en la muestra';
+      emptyTerm.textContent = 'sin términos directos en el fragmento';
       termList.appendChild(emptyTerm);
     }
 
@@ -376,6 +392,17 @@ export function initActBrowser({ quotes, openQuote }) {
   renderList('all');
   const defaultAct = acts.find((act) => act.date === '2010-05-13') || acts.slice().sort((a, b) => b.count - a.count || a.date.localeCompare(b.date))[0] || acts[0];
   selectAct(defaultAct);
+  /* El índice arranca mostrando el acta por defecto; sin esto la lista podía
+     abrir desplazada y el acta resaltada quedaba fuera de vista. */
+  {
+    const selected = listItems.find(({ act: listAct }) => listAct.id === defaultAct.id);
+    if (selected) {
+      const listBox = list.getBoundingClientRect();
+      const btnBox = selected.button.getBoundingClientRect();
+      if (btnBox.top < listBox.top) list.scrollTop += btnBox.top - listBox.top;
+      else if (btnBox.bottom > listBox.bottom) list.scrollTop += btnBox.bottom - listBox.bottom;
+    }
+  }
 
   gsap.timeline({
     scrollTrigger: {

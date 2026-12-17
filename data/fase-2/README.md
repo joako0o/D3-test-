@@ -1,13 +1,13 @@
-# Datos fuente FASE_2
+# Datos fuente
 
-Datos reales incorporados desde [`joako0o/FASE_2`](https://github.com/joako0o/FASE_2),
-para reemplazar progresivamente la maqueta de `js/data/quotes.js` en el
-scrollytelling.
+Datos reales incorporados al laboratorio (copia vendorizada del repositorio
+de análisis), para sustituir la maqueta inicial de `js/data/quotes.js`. La
+pieza aún no tiene URL pública: los enlaces al repositorio de origen no se
+publican en el sitio.
 
 ## Procedencia
 
-- Repositorio: `https://github.com/joako0o/FASE_2`
-- Commit incorporado: `92986f008f8337a407b9d527c473a26747c0654a`
+- Commit incorporado: `9848cc75412b5ab06ab75f0c0b23fa7e4e3c5bea` (PR #7, 2026-12-16)
 - Periodo: 2005–2015
 - Corpus: 9.725 intervenciones
 - Modelo: W+C+600
@@ -64,6 +64,19 @@ python3 scripts/select-crisis-particles.py
 
 ## Regla de uso
 
-Esta carpeta contiene la copia fuente y los agregados originales. No editar
-manualmente estos CSV. Las transformaciones para navegador deben generarse en
-una carpeta separada (`data/web/`) y documentar qué columnas y filas conservan.
+Esta carpeta contiene la copia fuente y los agregados originales del commit
+`9848cc7`. No editar manualmente estos CSV: se re-vendorizan desde el
+repositorio de análisis.
+
+Las transformaciones para navegador NO van a `data/web/` (esa carpeta no
+existe). Van a `js/data/corpus.js` (`window.CORPUS`), que se genera con:
+
+```bash
+python3 scripts/build-web-corpus.py
+```
+
+y se sirve minificado como `js/data/corpus.min.js` (lo produce
+`npm run build:js`). El generador documenta en su cabecera qué columnas y filas
+conserva de cada CSV. `datos_web/` del upstream (21 JSON, 23,8 MB) NO se
+versiona aquí: es una vista derivada y pesada; el sitio lee el resumen
+equivalente de `corpus.js`.

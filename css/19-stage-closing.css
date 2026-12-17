@@ -249,3 +249,103 @@
 }
 
 #load span { font-size: var(--fs-small); letter-spacing: 3px; text-transform: uppercase; opacity: 0.8; }
+
+
+/* ── Dos fragmentos de cierre ─────────────────────────────────────────
+   Heredadas del antiguo capítulo «Epílogo». Se comportan como piezas de
+   evidencia: corte vertical y reflejo difuso del color del tono. */
+.closing-quotes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 28px;
+  width: min(900px, 100%);
+  margin: 0 auto 40px;
+  pointer-events: auto;
+}
+.quote-card {
+  position: relative;
+  /* Arriba alineadas: una cita larga y una corta no deben dejar el pie de la
+     tarjeta corta colgando a media altura de la otra. */
+  align-self: start;
+  overflow: hidden;
+  isolation: isolate;
+  padding: 26px 28px;
+  border-radius: 14px;
+  text-align: left;
+  background: rgba(255, 255, 255, 0.025);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid var(--color-surface-border);
+  transition: border-color 0.35s cubic-bezier(0.16, 1, 0.3, 1), transform 0.35s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.quote-card::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 2px;
+  z-index: -1;
+  background: linear-gradient(180deg, transparent, var(--artifact-color) 25%, var(--artifact-color) 75%, transparent);
+  opacity: 0.72;
+}
+.quote-card::after {
+  content: "";
+  position: absolute;
+  left: 10%;
+  right: 10%;
+  bottom: -34%;
+  height: 54%;
+  z-index: -1;
+  transform: scaleY(-1);
+  transform-origin: center top;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, var(--artifact-color) 0%, transparent 70%);
+  filter: blur(18px);
+  opacity: 0.045;
+  pointer-events: none;
+}
+.quote-card.hawkish { --artifact-color: var(--color-gold); border-color: rgba(255, 215, 106, 0.15); }
+.quote-card.dovish { --artifact-color: var(--color-dovish); border-color: rgba(138, 180, 248, 0.15); }
+.quote-card.neutral { --artifact-color: #cfd6e4; }
+.quote-card.hawkish:hover,
+.quote-card.hawkish:focus-visible { border-color: rgba(255, 215, 106, 0.42); transform: translateY(-3px); }
+.quote-card.dovish:hover,
+.quote-card.dovish:focus-visible { border-color: rgba(138, 180, 248, 0.42); transform: translateY(-3px); }
+.quote-tag {
+  position: relative;
+  z-index: 1;
+  margin-bottom: 12px;
+  font-size: var(--fs-micro);
+  font-weight: 600;
+  letter-spacing: 3px;
+  text-transform: uppercase;
+}
+.quote-card.hawkish .quote-tag { color: var(--color-gold); }
+.quote-card.dovish .quote-tag { color: var(--color-dovish); }
+.quote-text {
+  position: relative;
+  z-index: 1;
+  margin-bottom: 14px;
+  color: var(--color-text-primary);
+  font-family: var(--font-display);
+  font-size: clamp(15px, 1.35vw, 19px);
+  font-style: italic;
+  line-height: 1.7;
+  letter-spacing: 0.01em;
+}
+.quote-author {
+  position: relative;
+  z-index: 1;
+  color: var(--color-text-secondary);
+  font-size: var(--fs-small);
+  font-weight: 500;
+}
+.quote-kind { color: var(--color-text-faint); }
+
+@media (max-width: 768px) {
+  .closing-quotes { grid-template-columns: 1fr; gap: 16px; }
+  .quote-card { padding: 20px 20px; }
+  .quote-card::after { display: none; }
+}

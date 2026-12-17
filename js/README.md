@@ -10,10 +10,10 @@ esta tabla.**
 | `main.js` | Punto de entrada: escena, cámara, coreografía, bucle `animate()` e inicialización de los módulos de sección. |
 | `core/` | Lógica pura y de control sin Three.js visual: `config.js` (números), `viewport.js` (tamaño del lienzo), `interaction-state.js` (estado compartido), `utils.js` (helpers puros). |
 | `scene/` | Objetos 3D propios: `figures.js` (figuras/dioramas de La Sala) y `build-door.js` (puerta BCCh procedural). |
-| `data/` | Datos: `quotes.js` (script clásico, publica `window.QUOTES`) y `topics.js` (taxonomía temática, módulo ES). |
+| `data/` | Datos: `quotes.js` (script clásico, publica `window.QUOTES`; 99 citas curadas), `corpus.js` (script clásico, `window.CORPUS`; resumen del corpus completo generado por `scripts/build-web-corpus.py`) y `topics.js` (taxonomía temática, módulo ES). |
 | `lib/three/` | Three.js y sus addons (glTF, Draco, RoomEnvironment). **No se edita.** |
 | `vendor/` | GSAP, ScrollTrigger, SplitText, CustomEase, Lenis y d3. **No se edita.** |
-| `sections/` | Un módulo por gráfico/sección (evolución del lenguaje, voces, actas, ejes, timeline). |
+| `sections/` | Un módulo por gráfico/sección (voces, actas, timeline, índice de capítulos). |
 | `legacy/` | Código que por ahora no se importa desde `main.js` (p. ej. `dissolve.js`). Se conserva para retomar, no entra al bundle. |
 
 ## Convenciones
@@ -22,7 +22,7 @@ esta tabla.**
   módulo, actualiza las rutas de quien lo importa.
 - **Los `js/*.js` son la única verdad que se edita; `js/app.js` es DERIVADO.**
   `npm run build:js` (esbuild) bundlea `main.js` + su grafo estático
-  (core/, scene/) + three.js tree-shakeado + los addons + las cinco secciones
+  (core/, scene/) + three.js tree-shakeado + los addons + las cuatro secciones
   en **un solo `js/app.js`** minificado, y minifica `quotes.js` en
   `js/data/quotes.min.js`. No edites `app.js` ni `quotes.min.js` a mano: se
   pisan. En el bundle no hay `importmap` ni `modulepreload` de three/addons:

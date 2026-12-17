@@ -1,7 +1,8 @@
 {
   "name": "central-bank-scrollytelling",
   "version": "1.0.0",
-  "description": "Exploración interactiva de 16 años de reuniones de política monetaria en Chile (2000-2015). Scrollytelling con Three.js, GSAP ScrollTrigger y D3.js.",
+  "type": "module",
+  "description": "Exploración interactiva de once años de reuniones de política monetaria en Chile (2005-2015). Scrollytelling con Three.js, GSAP ScrollTrigger y D3.js.",
   "scripts": {
     "build:css": "node scripts/build-css.mjs",
     "build:js": "node scripts/build-js.mjs",
@@ -10,6 +11,7 @@
     "start": "python3 scripts/serve.py 8000",
     "dev": "python3 scripts/serve.py 8000",
     "check": "node scripts/build-css.mjs --check && node scripts/build-js.mjs --check && node tools/smoke-test.mjs",
+    "test": "node --test tests/*.test.mjs",
     "shots": "node scripts/screenshots/capture.mjs",
     "hero:check": "node scripts/screenshots/hero-check.mjs",
     "perf": "node scripts/perf/measure.mjs",

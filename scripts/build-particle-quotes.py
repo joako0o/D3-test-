@@ -61,8 +61,19 @@ def choose_diverse(rows: list[dict[str, str]], label: str, amount: int) -> list[
 
 
 def to_quote(row: dict[str, str]) -> dict[str, object]:
+    """Fragmento listo para el navegador.
+
+    `id`, `meeting_id` y `source` hacen la cita trazable hasta la fila del
+    corpus: antes el JSON del navegador solo llevaba texto, participante y
+    fecha, y la trazabilidad vivía únicamente en data/fase-2. `source` es el
+    identificador de la reunión (RPM-AAAA-MM-DD) y `id` la intervención exacta
+    (`intervencion_id` de corpus_bcch_2005_2015.csv).
+    """
     score = float(row["score"])
     return {
+        "id": row["intervencion_id"],
+        "meeting_id": row["meeting_id"],
+        "source": f"https://www.bcentral.cl/areas/politica-monetaria/reunion-de-politica-monetaria-rpm#{row['meeting_id']}",
         "text": row["text_fragment"],
         "participant": row["participant"],
         "year": int(row["year"]),

@@ -10,8 +10,8 @@
  * CÓMO LO COMPRUEBA
  *   En la misma página y el mismo instante, reconstruye el mecanismo VIEJO en
  *   una capa de referencia y compara su pintado con el NUEVO, para cada uno de
- *   los valores de alpha que usa el relato (0,16 en el hero … 0,015 en los
- *   ejes). Se muestrean puntos del centro del halo y de su caída.
+ *   los valores de alpha que usa el relato (0,16 en el hero … 0,018 en El método)
+ *   Se muestrean puntos del centro del halo y de su caída.
  *
  *   Se compara en el canal de color real (rgb), no en la opacidad declarada:
  *   pintar `rgba(255,215,106,0.16)` no tiene por qué dar el mismo resultado que
@@ -32,7 +32,7 @@ const TOL = Number(args.tol || 2); // diferencia máxima por canal, en niveles d
 const { browser, page } = await launchChromium({ width: 1200, height: 800 });
 await page.goto(`${ORIGIN}/index.html`, { waitUntil: 'domcontentloaded', timeout: 90000 });
 
-const ALPHAS = [0.16, 0.14, 0.08, 0.07, 0.035, 0.025, 0.018, 0.015];
+const ALPHAS = [0.16, 0.14, 0.08, 0.07, 0.035, 0.018];
 
 const report = await page.evaluate(async (alphas) => {
   const glow = document.getElementById('ambientGlow');

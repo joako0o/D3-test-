@@ -17,7 +17,7 @@ lector "toque" la evidencia en vez de solo leerla.
 | `figures/inflacion.glb` | Vela / termómetro | Presión inflacionaria | Alta |
 | `figures/brote.glb` | Brote / árbol | Crecimiento, holgura | Media |
 | `figures/acta.glb` | Manuscrito / volumen | El acta trazable | Media |
-| `figures/corpus.glb` | Biblioteca | 182 reuniones del corpus | Baja |
+| `figures/corpus.glb` | Biblioteca | 132 reuniones del corpus | Baja |
 | `figures/campana.glb` | Campana | Inicio / cierre de reunión | Baja |
 
 ## Convención de tamaño y material (para que se vea "una familia")

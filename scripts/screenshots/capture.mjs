@@ -45,8 +45,23 @@ console.log(`Abriendo ${ORIGIN} a ${W}x${H}…`);
 await openSite(page, ORIGIN);
 
 async function shot(name, y) {
-  await page.evaluate((yy) => window.scrollTo(0, yy), y);
+  /* Lenis es el dueño del scroll mientras corre: un `window.scrollTo` directo
+     deja su `animatedScroll` en la posición vieja y, en la siguiente pasada
+     del ticker, lo revierte o deja de emitir `scroll` (ScrollTrigger deja de
+     actualizarse y las secciones se fotografían a media opacidad). Se usa su
+     propia API cuando existe y se fuerza una actualización tras asentar. */
+  await page.evaluate((yy) => {
+    if (window.lenis && typeof window.lenis.scrollTo === 'function') {
+      window.lenis.scrollTo(yy, { immediate: true, force: true });
+    }
+    window.scrollTo(0, yy);
+    if (typeof ScrollTrigger !== 'undefined') ScrollTrigger.update();
+  }, y);
   await new Promise((r) => setTimeout(r, SETTLE));
+  await page.evaluate(() => {
+    if (typeof ScrollTrigger !== 'undefined') ScrollTrigger.update();
+  });
+  await new Promise((r) => setTimeout(r, 120));
   const file = path.join(OUT, `${name}-${W}x${H}.png`);
   await page.screenshot({ path: file });
   console.log('  ✓', path.relative(ROOT, file));
