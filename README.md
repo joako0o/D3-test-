@@ -78,7 +78,7 @@ y fuentes son lo que hay en el repo: se publica tal cual.
 
 - Las reglas de teléfono viven en `css/20-breakpoints.css` (`≤768`, `≤600`,
   `≤430`, y `≤430 × alto ≤620`). Contrato que hay que conservar:
-  - Los contenedores fijados con `overflow-y:auto` (`.word-evolution-pin-wrapper`,
+  - Los contenedores fijados con `overflow-y:auto` (`.timeline-pin-wrapper`,
     `.voices-pin-wrapper`, `.acts-pin-wrapper`) llevan `overscroll-behavior:
     auto` en móvil. Con `contain` el dedo desplaza el interior hasta el tope
     y la página deja de avanzar (trampa de scroll); en escritorio la rueda
@@ -91,7 +91,7 @@ y fuentes son lo que hay en el repo: se publica tal cual.
   - Táctil en el lienzo: el toque se decide en `pointerup` (un deslizamiento
     que arranca sobre la nube no abre el panel) y el radio de acierto es
     `CONFIG.interaction.touchRadiusMul` veces el del ratón. Los puntos del
-    mapa de intervenciones llevan un círculo de toque invisible de 28 px.
+    enjambre llevan un círculo de toque invisible de 28 px.
 - Para comprobarlo sin teléfono: Chrome → F12 → icono de dispositivo
   (Ctrl+Shift+M), elegir *iPhone 12/13* o *Pixel 7* y recorrer la pieza con
   el ratón como si fuera un dedo. Los puntajes reales de PageSpeed Insights
@@ -144,9 +144,8 @@ Cinco capas. La regla es que cada una solo puede depender de las de arriba.
 │   ├── sections/             · una sección de scrollytelling por archivo
 │   │   ├── act-browser.js      · "Navegador de actas"
 │   │   ├── voice-explorer.js   · "Las voces" — directorio editorial
-│   │   ├── word-evolution.js   · "El lenguaje cambia"
-│   │   ├── timeline.js         · "Índice de orientación por año"
-│   │   └── axes-map.js         · "Mapa de intervenciones" (D3)
+│   │   ├── timeline.js         · "Orientación por año" (D3, serie del corpus)
+│   │   └── chapter-rail.js     · índice fijo de capítulos
 │   ├── lib/three/            · Three.js r160 + addons (GLTF+Draco, BufferGeometryUtils, RoomEnvironment)
 │   ├── vendor/               · GSAP, ScrollTrigger, SplitText, CustomEase, D3, Lenis, Draco
 │   └── legacy/               · código no importado hoy (p. ej. dissolve.js), se conserva para retomar
@@ -286,7 +285,7 @@ Esto está escrito porque el proyecto llegó a tener **9.077 líneas en un solo
 y sin ninguna comprobación automática. Funcionaba, pero cada cambio era una
 apuesta. Las reglas de abajo existen para que no vuelva a pasar.
 
-El JS estaba igual de concentrado y ya no lo está: las cinco secciones de
+El JS estaba igual de concentrado y ya no lo está: las cuatro secciones de
 scrollytelling viven en `js/sections/`, y `main.js` bajó de 4.742 a 3.395
 líneas (hoy ha vuelto a 4.285 con la puerta BCCh y su rig de luces, pero solo
 código de escena, no de secciones). Lo medido está en "Deuda estructural"; lo
@@ -396,9 +395,9 @@ El plan de salida de la deuda medida más arriba, **en este orden**, porque cada
 paso hace más seguro el siguiente:
 
 **Paso 1 — sacar las secciones que no tocan la escena 3D. ✅ HECHO.**
-`initWordEvolution()` y `buildTimeline()` no referenciaban ni una sola
-variable del 3D: eran DOM + D3 + `quotes`. Están en
-`js/sections/word-evolution.js` y `js/sections/timeline.js`, reciben `quotes`
+`initVoiceExplorer()` y `buildTimeline()` no referenciaban ni una sola
+variable del 3D: eran DOM + D3 + `quotes`. Viven en
+`js/sections/voice-explorer.js` y `js/sections/timeline.js`, reciben `quotes`
 por parámetro y no hacen nada por el mero hecho de importarse. `getViewportSize()`
 e `isCompactWidth()` salieron con ellas a `js/core/viewport.js`.
 **main.js: 4.742 → 4.241 líneas.**
@@ -412,13 +411,13 @@ e `isCompactWidth()` salieron con ellas a `js/core/viewport.js`.
 
 **Pasos 2 y 4 — las tres secciones que tocaban el 3D, y el estado global. ✅ HECHO.**
 Se hicieron juntos porque son el mismo problema. `initActBrowser()`,
-`initVoiceExplorer()` e `initD3Axes()` no dependían de la escena: dependían de
+`initVoiceExplorer()` y `buildTimeline()` no dependían de la escena: dependían de
 saber *qué cita está señalada*. Eso es una selección, no un renderer.
 
 Primero salió `js/core/interaction-state.js`, que agrupa los ocho `let` sueltos que
 cruzaban la frontera —`hoverIndex`, `pinnedIndex`, `voiceFocusParticipant`,
 `d3Scales`, `focusReturnCard`…— en cuatro objetos con nombre (`selection`,
-`voiceFocus`, `axesState`, `particleFocus`) más los verbos que se hacían con
+`voiceFocus`, `particleFocus`) más los verbos que se hacían con
 ellos: `pinQuote()`, `peekQuote()`, `clearSelection()`, `isPinned()`. Leer
 `pinQuote(i)` dice qué pasa; `pinnedIndex = i` no decía nada.
 
@@ -596,7 +595,7 @@ Lo que se hizo (todo en `js/main.js` y `js/core/viewport.js`):
 
 El informe que ordenó este trabajo, medido en producción y en escritorio
 (Lighthouse 13.4.1): **56 de performance** — FCP 1,8 s · LCP 1,9 s ·
-TBT 440 ms · CLS 0,042 · Speed Index 6,1 s, con 21 hojas de estilo bloqueando
+TBT 440 ms · CLS 0,042 · Speed Index 5,6 s, con una sola hoja de estilo bloqueando
 el render (58,6 KiB · 850 ms de ahorro estimado) y una cadena crítica de
 3.656 ms en la que **las fuentes de la portada entraban a 3,1–3,6 s**.
 
@@ -625,13 +624,13 @@ lector pueda tocar nada (TBT).
    dos, con una dispersión enorme entre corridas). El `await` está acotado a
    100 ms, así que el peor caso es ese: la pinta anticipada se gana o no, pero
    nunca se paga más.
-3. **Las cinco secciones de datos se construyen después de la primera pinta**
-   (`js/core/deferred-boot.js`): mapa de intervenciones, evolución del
-   lenguaje, navegador de actas, voces y línea de tiempo. Son ~1.500 nodos que
+3. **Las cuatro secciones de datos se construyen después de la primera pinta**
+   (`js/core/deferred-boot.js`): navegador de actas, voces, línea de tiempo e
+   índice de capítulos. Son ~1.500 nodos que
    nadie ve en la portada. La cola es FIFO —el orden en que se crean los
    ScrollTrigger es parte del contrato—, corre una tarea por hueco y la cortina
    de carga **no se levanta hasta que están listas**.
-4. **D3 a pedido.** `d3.min.js` (91 KiB) solo lo usan tres de esas secciones;
+4. **D3 a pedido.** `d3.min.js` (91 KiB) solo lo usa la línea de tiempo;
    iba como `<script defer>` y competía con el CSS y las fuentes sin pintar
    nada en la portada. Ahora lo pide la primera sección que lo necesita.
 5. **Un solo `ScrollTrigger.refresh()`.** Fuentes listas, `load` y el último GLB
@@ -645,7 +644,7 @@ lector pueda tocar nada (TBT).
    (`three.module.min.js`, 654 KB) más 4 addons sin minificar. `scripts/build-js.mjs`
    (esbuild, dependencia de desarrollo) los bundlea en **un solo `js/app.js`**:
    main.js + su grafo estático + three.js tree-shakeado desde el fuente modular
-   (`three@0.160.0`) + addons + las cinco secciones, todo minificado. Se
+   (`three@0.160.0`) + addons + las cuatro secciones, todo minificado. Se
    eliminan el `<script type=importmap>` y ~14 peticiones de módulos que se
    encolaban sobre HTTP/1.1; queda fuera el código de three que no se usa
    (WebGPU, loaders de audio/SVG/TDS, OrbitControls…). **`js/app.js`: 707 KiB →
@@ -1029,15 +1028,15 @@ El orden sigue el arco de `docs/NARRATIVA.md` (actos I–V):
 1. **Acto I — Hero**: título con la moneda 3D flotante.
 2. **Acto II — La Reunión** (`stageObjective`): qué es una RPM, de ahí sale un acta.
 3. **Acto III — La Sala** (`stageRoom`): el acta contiene más de lo que creemos.
-4. **Acto IV — El Método**: hook («El método»), pipeline del método (cuatro pasos) y alcance de los datos (contadores: dos escalas de lectura).
-5. **Acto V — Resultados**: portada de Resultados, orientación por año (conmutable entre corpus completo y muestra curada), mapa de intervenciones (con el tono anual del corpus como referencia), evolución del lenguaje, las voces (con el retrato del consejero en el corpus y el perfil temático) y navegador de actas.
-6. **Epílogo — Volver a la evidencia** (`stageQuotes`): dos citas reales del corpus.
-7. **Cierre** (`stageClosing`): cifras del corpus, fuente y vuelta al comienzo.
+4. **Acto IV — El Método** (`stagePipeline`): la idea y las dos señales (hawkish / dovish) en el encabezado y tres pasos verticales (fuente, criterio y ejemplos, clasificación guiada). En flujo normal, sin pin.
+5. **Acto V — Resultados** (`stageResults`): portada con las cifras del corpus (11 años, 132 reuniones, 9.725 intervenciones, 55 actores) y el alcance de lo que se mide; **orientación por año** (`stageTimeline`, una sola serie: tono anual del corpus completo); **las voces** (`stageVoices`, con el retrato del consejero en el corpus y el perfil temático) y **navegador de actas** (`stageActs`).
+6. **Cierre** (`stageClosing`): cifras, dos citas reales del corpus, fuente y vuelta al comienzo.
+7. **Índice de capítulos** (`#chapterRail`): siete destinos fijos que aparecen al salir de la portada.
 
 El orden del DOM no es estético: `cameraChoreographyStops` (`js/main.js`), la
 lista de secciones del HUD, los triggers de color/luz y la cola FIFO de
-`deferred-boot.js` lo leen. Si se mueve una sección, mover también su entrada
-en esos cinco sitios y correr `npm run shots`.
+`deferred-boot.js` lo leen. El capítulo `#chapterRail` apunta a esas mismas
+secciones: si se renombra una, actualizar el ancla y su `data-chapter`.
 
 ## Datos
 
@@ -1053,7 +1052,7 @@ de la muestra: es lo que se cita para ilustrar cada señal.
 
 - Corpus bruto: `data/fase-2/corpus_bcch_2005_2015.csv` (con celdas entrecomilladas con saltos de línea: son 16.237 líneas físicas para 9.725 filas reales). Copia vendorizada del repositorio de análisis (commit `9848cc7`); ver `data/fase-2/README.md`. La pieza no publica enlaces al repositorio de origen.
 - Citas de la pieza: `js/data/quotes.js`, **generado** por `python3 scripts/build-particle-quotes.py` (no se edita a mano).
-- Capa de corpus completo: `js/data/corpus.js` (`window.CORPUS`: 11 años, 132 reuniones y 55 perfiles con radar y temas), **generado** por `python3 scripts/build-web-corpus.py` desde los CSV de `data/fase-2/`. Es la fuente de la portada de Resultados, del conmutador «Corpus completo / Muestra curada» de la línea de tiempo, del retrato del consejero en «Las voces» y del tono anual dibujado sobre el mapa.
+- Capa de corpus completo: `js/data/corpus.js` (`window.CORPUS`: 11 años, 132 reuniones y 55 perfiles con radar y temas), **generado** por `python3 scripts/build-web-corpus.py` desde los CSV de `data/fase-2/`. Es la fuente de la portada de Resultados, de la serie anual de la línea de tiempo, del retrato del consejero en «Las voces» y de la muestra de referencia de El método.
 - El período vive en un solo sitio: `js/core/period.js` (`PERIOD_START`, `PERIOD_END`, `PERIOD_YEARS`, `PERIOD_LABEL`).
 - Advertencias que el copy repite (vienen de `window.CORPUS.advertencias`): el `score` del modelo **no está calibrado**; H/D/N describen evidencia textual, no identidad política; el radar mide énfasis relativo, no habilidad; asociación no implica causalidad.
 

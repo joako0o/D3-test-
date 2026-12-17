@@ -76,7 +76,7 @@ body {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
-  .scroll-hint { display: none; }
+.scroll-hint { display: none; }
 }
 
 /* ── Luz ambiental: DOS capas, y la razón es de rendimiento ──
@@ -151,10 +151,23 @@ body::after {
 #canvas:active { cursor: grabbing; }
 #canvas.hidden-stage { opacity: 0; pointer-events: none; }
 
-.stage-hook, .stage-voices, .stage-acts, .stage-counters, .stage-pipeline, .stage-timeline, .stage-quotes, .stage-closing {
+.stage-voices,
+.stage-acts,
+.stage-pipeline,
+.stage-timeline,
+.stage-closing {
   pointer-events: none;
 }
-.closing-cta, .quote-card, #timelineContainer, .voice-explorer, .voice-card, .voice-detail button, .acts-browser, .act-list-item, .act-term-chip, .act-evidence-row, .act-open-evidence {
+.closing-cta,
+#timelineContainer,
+.voice-explorer,
+.voice-card,
+.voice-detail button,
+.acts-browser,
+.act-list-item,
+.act-term-chip,
+.act-evidence-row,
+.act-open-evidence {
   pointer-events: auto;
 }
 
@@ -329,23 +342,23 @@ body::after {
 #roomSub { margin-top: 0.65rem !important; font-size: var(--fs-small) !important; }
 #roomHint { margin-top: 1rem !important; }
 @media (max-height: 780px) {
-  #roomTitle { margin-bottom: 0.6rem !important; }
-  #roomSub { margin-top: 0.5rem !important; }
-  #roomHint { margin-top: 0.75rem !important; }
+#roomTitle { margin-bottom: 0.6rem !important; }
+#roomSub { margin-top: 0.5rem !important; }
+#roomHint { margin-top: 0.75rem !important; }
 }
 /* Móvil: el retablo ocupa menos alto útil, así que el copy se compacta y
    la base de sombra sube un poco para que el texto no compita con la
    piedra. */
 @media (max-width: 600px) {
-  #stageRoomContainer::before {
+#stageRoomContainer::before {
     /* Idem escritorio: la banda de sombra vuelve a alpha 0 en el borde
        inferior para no recortar el brillo ambiental fijo al salir. */
     background:
       linear-gradient(to bottom, rgba(4,7,15,0.00) 0%, rgba(4,7,15,0.00) 30%, rgba(4,7,15,0.46) 50%, rgba(4,7,15,0.82) 66%, rgba(4,7,15,0.90) 78%, rgba(4,7,15,0.90) 90%, rgba(4,7,15,0.45) 96%, rgba(4,7,15,0.00) 100%);
   }
-  #roomTitle { margin-bottom: 0.55rem !important; letter-spacing: 3px !important; }
-  #roomSub { margin-top: 0.5rem !important; }
-  #roomHint { margin-top: 0.85rem !important; }
+#roomTitle { margin-bottom: 0.55rem !important; letter-spacing: 3px !important; }
+#roomSub { margin-top: 0.5rem !important; }
+#roomHint { margin-top: 0.85rem !important; }
 }
 
 .scroll-hint {

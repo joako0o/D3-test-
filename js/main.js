@@ -20,10 +20,10 @@ import { CONFIG, HERO_DOOR_LOCKUP, HERO } from './core/config.js?v=21';
 import { getViewportSize, getViewportSnapshot, isCompactWidth } from './core/viewport.js?v=2';
 import {
   selection, activeQuoteIndex, isPinned, peekQuote, clearPeek, pinQuote, clearSelection,
-  voiceFocus, axesState, focusReturn, particleFocus,
+  voiceFocus, focusReturn, particleFocus,
 } from './core/interaction-state.js';
-/* Las cinco secciones de datos (mapa de intervenciones, evolución del
-   lenguaje, navegador de actas, voces y línea de tiempo) NO se importan aquí.
+/* Las cuatro secciones de datos (navegador de actas, voces, línea de tiempo
+   y la muestra de El método) NO se importan aquí.
    Se cargan con `import()` dinámico y se construyen DESPUÉS de la primera
    pinta, desde js/core/deferred-boot.js: son ~1.500 nodos entre SVG de D3,
    tarjetas y ScrollTriggers que nadie ve en la portada y que antes se
@@ -32,19 +32,17 @@ import {
    los ScrollTrigger —que es parte del contrato del relato— siga leyéndose
    igual que antes. */
 import {
-  deferBoot, onDeferredBootDone, deferredBootState, flushDeferredBoot, deferredBootDone,
+  deferBoot, onDeferredBootDone, flushDeferredBoot, deferredBootDone,
 } from './core/deferred-boot.js';
 import {
   particleRandom, getQuoteAxisSentiment, frameDamp, frameDampT,
   wrapQuote, isComunicado, corpusSummary,
 } from './core/utils.js';
-import { PERIOD_START, PERIOD_END, PERIOD_YEARS, PERIOD_LABEL, PERIOD_SPAN } from './core/period.js';
+import { PERIOD_START, PERIOD_END, PERIOD_YEARS, PERIOD_SPAN } from './core/period.js';
 
 /* D3 a pedido.
    `js/vendor/d3.min.js` son 91 KiB (273 KB sin comprimir) que la portada no
-   usa: lo consumen tres de las cinco secciones de datos (mapa de
-   intervenciones, evolución del lenguaje y línea de tiempo), y ninguna está a
-   la vista al cargar. Iba como <script defer> en index.html, o sea que se
+   usa: lo consume la línea de tiempo, y no está a la vista al cargar. Iba como <script defer> en index.html, o sea que se
    bajaba y se evaluaba entero ANTES de la primera pinta, compitiendo por la
    conexión con el CSS y con las fuentes del <h1>.
    Ahora lo pide la primera sección que lo necesita, ya con la portada pintada.
@@ -255,7 +253,7 @@ const stageObserver = new IntersectionObserver((entries) => {
   });
 }, { threshold: 0.45 });
 stageObserver.observe(heroEl);
-document.querySelectorAll('.stage-hook, .stage-voices, .stage-acts, .stage-counters, .stage-pipeline, .stage-timeline, .stage-quotes, .stage-closing, .stage-results, #stageObjective, #stageHook, #stageAxes, #stageRoomContainer, #stageResults')
+document.querySelectorAll('.stage-voices, .stage-acts, .stage-pipeline, .stage-timeline, .stage-closing, .stage-results, #stageObjective, #stageRoomContainer')
   .forEach(el => stageObserver.observe(el));
 
 const scene = new THREE.Scene();
@@ -1993,7 +1991,7 @@ function onPointerUp() { isDragging = false; }
    bloquear el contenido ni el scroll. En touch sólo se usa pointerdown para
    fijar el panel; el hover queda reservado al mouse. */
 const isInteractiveTarget = (e) => !!(e.target && e.target.closest &&
-  e.target.closest('a, button, .quote-card, .signal-card, [data-quote], #quotePanel, #timelineContainer, .closing-cta, .jargon-term, .axes-data-mark, .voice-explorer, .voice-card, .voice-detail, .voice-profile-panel, .acts-browser, .act-list-item, .act-term-chip, .act-evidence-row, .act-open-evidence'));
+  e.target.closest('a, button, .signal-card, #quotePanel, #timelineContainer, .closing-cta, .jargon-term, .voice-explorer, .voice-card, .voice-detail, .voice-profile-panel, .acts-browser, .act-list-item, .act-term-chip, .act-evidence-row, .act-open-evidence'));
 window.addEventListener('pointermove', (e) => {
   if (e.pointerType === 'touch' || isInteractiveTarget(e)) return;
   lastPointerX = e.clientX;
@@ -2051,7 +2049,6 @@ const pScatterPos = new Float32Array(PCOUNT * 3);
 /* Targets narrativos: una misma partícula puede pasar de memoria a plano,
    voz, acta o timeline sin crear otra geometría. Todos se rellenan después
    de construir las escalas D3. */
-const pAxisPos = new Float32Array(PCOUNT * 3);
 const pVoiceFocusPos = new Float32Array(PCOUNT * 3);
 const pActFocusPos = new Float32Array(PCOUNT * 3);
 const pTimelinePos = new Float32Array(PCOUNT * 3);
@@ -2149,7 +2146,7 @@ for (let i = 0; i < PCOUNT; i++) {
 
 /* ── Capa de corpus (js/data/corpus.js → window.CORPUS) ────────────────
    Las cifras del corpus completo (9.725 intervenciones, 132 reuniones, 55
-   actores, 11 años, 90,8 % neutrales) se escriben desde el dato oficial y no
+   actores, 11 años, 91,2 % neutrales) se escriben desde el dato oficial y no
    desde el marcado: si el corpus cambia, la portada de Resultados, el cierre y
    la nota del mapa cambian con él. Sin CORPUS queda el respaldo del HTML. */
 const corpusMeta = corpusSummary();
@@ -2167,23 +2164,6 @@ if (corpusMeta) {
     const value = statValues[el.dataset.corpusStat];
     if (value) el.textContent = value;
   });
-}
-
-const counterItems = document.querySelectorAll('[data-counter]');
-if (counterItems.length >= 4) {
-  /* Los cuatro contadores son los del CORPUS COMPLETO y salen del dato, no del
-     marcado: antes el primero decía «16 años / 2000–2015», el segundo «182
-     reuniones», y los dos últimos contaban los 99 fragmentos citados / 37
-     participantes de la muestra visual. Eso hacía creer que la pieza sólo
-     trabaja con 99 casos, cuando los resultados se calculan sobre las 9.725
-     intervenciones. Los fragmentos citados son la capa visual, no esto. */
-  const corpusCounts = corpusSummary();
-  counterItems[0].querySelector('.counter-number').dataset.target = PERIOD_YEARS.length.toString();
-  counterItems[0].querySelector('.counter-label small').textContent = PERIOD_LABEL;
-  counterItems[1].querySelector('.counter-number').dataset.target = String(corpusCounts?.reuniones ?? 132);
-  counterItems[1].querySelector('.counter-label').innerHTML = 'reuniones en el corpus';
-  counterItems[2].querySelector('.counter-number').dataset.target = String(corpusCounts?.filas ?? 9725);
-  counterItems[3].querySelector('.counter-number').dataset.target = String(corpusCounts?.actores ?? 55);
 }
 
 function createParticleTexture() {
@@ -2717,13 +2697,6 @@ function positionQuotePanel(anchor) {
   panelEl.dataset.placement = chosen.name;
 }
 
-function syncAxesMarkFocus(index) {
-  document.querySelectorAll('.axes-data-mark.is-focus').forEach((mark) => mark.classList.remove('is-focus'));
-  if (index < 0) return;
-  const mark = document.querySelector(`#d3-canvas .axes-data-mark[data-quote-index="${index}"]`);
-  if (mark) mark.classList.add('is-focus');
-}
-
 /* ═══════════════════════════════════════════════════════════
    AUDIO / MÚSICA: DESACTIVADO POR DECISIÓN DEL AUTOR (por ahora).
    Se quitó el motor de tonos y el botón de sonido. Si más adelante se
@@ -2735,7 +2708,6 @@ function openQuote(i, anchor) {
   const q = quotes[i];
   if (!q) return;
   particleFocus.index = i;
-  syncAxesMarkFocus(i);
   document.getElementById('qpWho').textContent = q.participant || 'Participante anónimo';
   const tag = document.getElementById('qpTag');
   tag.textContent = (q.label || 'neutral').charAt(0).toUpperCase() + (q.label || 'neutral').slice(1);
@@ -2865,9 +2837,9 @@ let doorTarget = HERO_DOOR_LOCKUP ? 1 : 0;
 /* Máquina de estados visual: ScrollTrigger escribe los objetivos y el loop
    único de GSAP interpola. Así la nube puede volver atrás sin saltos y una
    sola geometría representa memoria, plano, voz, acta y timeline. */
-const particleStoryKeys = ['axes', 'voices', 'acts', 'timeline', 'quotes'];
-const particleStoryTarget = { axes: 0, voices: 0, acts: 0, timeline: 0, quotes: 0 };
-const particleStoryMix = { axes: 0, voices: 0, acts: 0, timeline: 0, quotes: 0 };
+const particleStoryKeys = ['voices', 'acts', 'timeline'];
+const particleStoryTarget = { voices: 0, acts: 0, timeline: 0 };
+const particleStoryMix = { voices: 0, acts: 0, timeline: 0 };
 let selectedActDate = null;
 let actFocusMix = 0;
 let particleTargetsReady = false;
@@ -3021,8 +2993,8 @@ const _doorLook = new THREE.Vector3();
    deriva suave por cada capítulo. El DOM sigue por encima, así el
    movimiento se siente como "el mundo acompaña", no como un
    desplazamiento brusco.
-   Los desplazamientos son deliberadamente pequeños en #stageAxes
-   para no desalinear la proyección de las partículas con el SVG.
+   Los desplazamientos son deliberadamente pequeños para que el mundo
+   acompañe sin competir con el dato.
 ═══════════════════════════════════════════════════════════ */
 /* Los stops ya no usan proporciones arbitrarias del progreso total: se
    anclan a los CENTROS reales de cada sección en el DOM. Así la cámara
@@ -3037,16 +3009,11 @@ const cameraChoreographyStops = [
      se calculan por la posición real de cada sección, pero el bucle que fuerza
      monotonía recorre este array, así que si el orden no coincide con el del
      documento la cámara retrocede en el punto equivocado. */
-  { id: 'stageHook',          pos: [0.00, 0.60, 5.80], look: [0.00, 0.70, 0.00] },
   { id: 'stagePipeline',      pos: [1.50, 0.80, 4.90], look: [0.00, 0.66, 0.00] },
-  { id: 'stageCounters',      pos: [0.00, 0.68, 5.50], look: [0.00, 0.70, 0.00] },
   { id: 'stageResults',       pos: [0.00, 0.66, 5.55], look: [0.00, 0.70, 0.00] },
   { id: 'stageTimeline',      pos: [-1.50, 0.80, 4.90], look: [0.00, 0.66, 0.00] },
-  { id: 'stageAxes',          pos: [0.00, 0.60, 5.80], look: [0.00, 0.70, 0.00] },   // base, para alinear el SVG
-  { id: 'stageWordEvolution', pos: [1.30, 0.74, 5.10], look: [0.00, 0.68, 0.00] },
   { id: 'stageVoices',        pos: [1.10, 0.74, 5.20], look: [0.00, 0.68, 0.00] },
   { id: 'stageActs',          pos: [-1.10, 0.74, 5.20], look: [0.00, 0.68, 0.00] },
-  { id: 'stageQuotes',        pos: [0.00, 0.72, 5.40], look: [0.00, 0.70, 0.00] },
   { id: 'stageClosing',       pos: [0.00, 0.60, 5.80], look: [0.00, 0.70, 0.00] },   // base
 ];
 
@@ -3298,8 +3265,8 @@ function animate() {
   updateCoin(time);
   const doorVisOpacity = updateDoor(frameDt);
   const { roomSwarmT, roomSwarmLead, roomWarm } = updateSwarm({ roomPresence, time });
-  const { focusName, activeQuoteIndex, voiceStageMix, actStageMix, quoteStageMix } = updateFocus(frameDt);
-  updateParticleColors({ roomWarm, voiceStageMix, actStageMix, quoteStageMix, focusName, activeQuoteIndex });
+  const { focusName, activeQuoteIndex, voiceStageMix, actStageMix } = updateFocus(frameDt);
+  updateParticleColors({ roomWarm, voiceStageMix, actStageMix, focusName, activeQuoteIndex });
   updateParticlePositions({ roomSwarmT, frameDt, time, voiceStageMix, actStageMix, focusName });
   updateLights(doorVisOpacity);
   updateCamera({ roomSwarmLead, roomSwarmT, crossEff, roomExitT });
@@ -3817,7 +3784,6 @@ pMat.size = PARTICLE_SIZE * roomSwarmScale;
 const baseSwirl = time * 0.12 + scatterProgress * 0.8;
 const roomSway = roomSwarmT * Math.sin(time * 0.35) * 0.06;
 const storyLock = Math.max(
-  particleStoryMix.axes,
   particleStoryMix.timeline,
   particleStoryMix.voices * voiceFocusMix,
   particleStoryMix.acts * actFocusMix
@@ -3846,12 +3812,11 @@ if (!voiceFocus.participant && voiceFocusMix < 0.005) voiceFocus.rendered = null
 const activeQuoteIndex = particleFocus.index >= 0 ? particleFocus.index : -1;
 const voiceStageMix = particleStoryMix.voices * voiceFocusMix;
 const actStageMix = particleStoryMix.acts * actFocusMix;
-const quoteStageMix = particleStoryMix.quotes;
-  return { focusName, activeQuoteIndex, voiceStageMix, actStageMix, quoteStageMix };
+  return { focusName, activeQuoteIndex, voiceStageMix, actStageMix };
 }
 
 
-function updateParticleColors({ roomWarm, voiceStageMix, actStageMix, quoteStageMix, focusName, activeQuoteIndex }) {
+function updateParticleColors({ roomWarm, voiceStageMix, actStageMix, focusName, activeQuoteIndex }) {
 /* Solo se reescribe el color si algo cambió: con roomWarm, foco y quote
    estables el coste de la nube baja casi a cero (las posiciones sí se
    actualizan siempre porque hay deriva/ondulación). */
@@ -3859,14 +3824,12 @@ const colorDirty =
   Math.abs(roomWarm - particleColorCache.roomWarm) > 1e-4 ||
   Math.abs(voiceFocusMix - particleColorCache.voiceFocusMix) > 1e-3 ||
   Math.abs(actFocusMix - particleColorCache.actFocusMix) > 1e-3 ||
-  Math.abs(quoteStageMix - particleColorCache.quoteStageMix) > 1e-3 ||
   focusName !== particleColorCache.focusName ||
   activeQuoteIndex !== particleColorCache.activeQuoteIndex ||
   selectedActDate !== particleColorCache.selectedActDate;
 particleColorCache.roomWarm = roomWarm;
 particleColorCache.voiceFocusMix = voiceFocusMix;
 particleColorCache.actFocusMix = actFocusMix;
-particleColorCache.quoteStageMix = quoteStageMix;
 particleColorCache.focusName = focusName;
 particleColorCache.activeQuoteIndex = activeQuoteIndex;
 particleColorCache.selectedActDate = selectedActDate;
@@ -3900,9 +3863,10 @@ if (colorDirty || nearFadeDirty) {
     const actVisibility = selectedActDate
       ? THREE.MathUtils.lerp(1, isActFocus ? 1 : 0.16, actStageMix)
       : 1;
-    const quoteVisibilityMix = activeQuoteIndex >= 0 ? Math.max(0.55, quoteStageMix * 0.82) : 0;
+    /* La cita abierta (panel flotante) se ilumina sobre el resto: 0,55 es
+       el peso heredado del antiguo capítulo de citas, que ya no existe. */
     const quoteVisibility = activeQuoteIndex >= 0
-      ? THREE.MathUtils.lerp(1, isQuoteFocus ? 1.15 : 0.28, quoteVisibilityMix)
+      ? THREE.MathUtils.lerp(1, isQuoteFocus ? 1.15 : 0.28, 0.55)
       : 1;
     const visibility = voiceVisibility * actVisibility * quoteVisibility;
     const warm = roomWarm * 0.22;
@@ -3933,12 +3897,11 @@ function updateParticlePositions({ roomSwarmT, frameDt, time, voiceStageMix, act
    alinean sin jitter; voz y acta solo convergen con la selección activa. */
 const positions = pGeo.attributes.position.array;
 const swarmScatter = THREE.MathUtils.lerp(scatterProgress, 0.06, roomSwarmT);
-const axesMix = particleTargetsReady ? particleStoryMix.axes : 0;
 const timelineMix = particleTargetsReady ? particleStoryMix.timeline : 0;
 /* t del frame para el enjambre: un solo Math.pow por frame en vez de
    297 (99 × 3). Con reduceMotion salta directo al objetivo. */
 const particleT = frameDampT(reduceMotion ? 1 : 0.16, frameDt);
-const ambientLock = Math.max(axesMix, timelineMix, voiceStageMix, actStageMix);
+const ambientLock = Math.max(timelineMix, voiceStageMix, actStageMix);
 /* Embudo del umbral: solo vive en la ventana de cruce (entra y sale con
    suavidad, así la nube no se estruja en el hero ni dentro de la sala).
    El hueco de la puerta está en el MUNDO, pero las posiciones de la nube
@@ -3965,11 +3928,6 @@ for (let i = 0; i < PCOUNT; i++) {
   let targetZ = baseZ;
   const q = quotes[i];
 
-  if (axesMix > 0) {
-    targetX = THREE.MathUtils.lerp(targetX, pAxisPos[idx], axesMix);
-    targetY = THREE.MathUtils.lerp(targetY, pAxisPos[idx + 1], axesMix);
-    targetZ = THREE.MathUtils.lerp(targetZ, pAxisPos[idx + 2], axesMix);
-  }
   if (timelineMix > 0) {
     targetX = THREE.MathUtils.lerp(targetX, pTimelinePos[idx], timelineMix);
     targetY = THREE.MathUtils.lerp(targetY, pTimelinePos[idx + 1], timelineMix);
@@ -4194,11 +4152,9 @@ function updateParticleOpacity({ roomSwarmT, veilShape }) {
 /* En el plano los puntos dejan de competir con el polvo ambiental: la
    atm&oacute;sfera queda como profundidad, no como ruido sobre el dato. */
 const stageDensity = Math.max(
-  axesFocusT,
   particleStoryMix.voices * 0.72,
   particleStoryMix.acts * 0.64,
-  particleStoryMix.timeline * 0.78,
-  particleStoryMix.quotes * 0.70
+  particleStoryMix.timeline * 0.78
 );
 /* El dato contextual se atenúa, pero nunca se apaga: la Sala es UN solo
    mundo visual, así que la nube permanece como atmósfera de fondo en
@@ -4368,7 +4324,6 @@ function closeQuotePanel() {
   }, 360);
   clearSelection();
   particleFocus.index = -1;
-  syncAxesMarkFocus(-1);
   if (focusReturn.card) { focusReturn.card.focus({ preventScroll: true }); focusReturn.card = null; }
 }
 document.getElementById('quotePanelClose').addEventListener('click', closeQuotePanel);
@@ -4412,60 +4367,17 @@ if (window.visualViewport) {
 }
 
 /* ────────────────────────────────
-   Acto 4: D3.js + WebGL Bridge
+   Destinos narrativos de la nube (voces · actas · línea de tiempo)
 ──────────────────────────────── */
-/* 0→1 mientras #stageAxes es protagonista: el enjambre ambiental cede
-   protagonismo (opacidad) para que la capa factual SVG y sus destinos
-   proyectados manden. */
-let axesFocusT = 0;
-
-/* La altura de cada punto usa la puntuación de orientación disponible en la
-   muestra. Así el plano comunica algo más que color: la distancia al eje
-   central conserva la diferencia entre señales fuertes y suaves, siempre de
-   forma determinística para que la composición no cambie al recargar. */
-
-
-/* Cámara de "layout" para proyectar el scatter de intervenciones SIEMPRE
-   con el encuadre base (hero), no con la cámara animada del momento. Si se
-   redimensiona durante La Sala, el dolly deja la cámara en otro lugar y el
-   scatter quedaría proyectado con coordenadas incorrectas para los ejes. */
-const _layoutCamera = new THREE.PerspectiveCamera();
-function getLayoutCamera() {
-  const { width, height } = getViewportSnapshot();
-  _layoutCamera.aspect = width / height;
-  _layoutCamera.fov = CONFIG.camera.fov;
-  _layoutCamera.near = camera.near;
-  _layoutCamera.far = camera.far;
-  _layoutCamera.position.set(CONFIG.camera.x, CONFIG.camera.y, CONFIG.camera.z);
-  _layoutCamera.up.set(0, 1, 0);
-  _layoutCamera.lookAt(0, camBaseY, 0);
-  _layoutCamera.updateProjectionMatrix();
-  _layoutCamera.updateMatrixWorld(true);
-  return _layoutCamera;
-}
-
-function get3DPosFromData(date, sentiment) {
-  const { xScale, yScale } = axesState.scales;
-  if (!xScale || !yScale) return new THREE.Vector3(0, 0, 0);
-
-  const px = xScale(date);
-  const py = yScale(sentiment);
-  const vp = getViewportSnapshot();
-  const xNDC = (px / vp.width) * 2 - 1;
-  const pyNDC = -(py / vp.height) * 2 + 1;
-
-  const layoutCam = getLayoutCamera();
-  const vector = new THREE.Vector3(xNDC, pyNDC, 0.5).unproject(layoutCam);
-  const dir = vector.sub(layoutCam.position).normalize();
-  const distance = -layoutCam.position.z / dir.z;
-  return layoutCam.position.clone().add(dir.multiplyScalar(distance));
-}
-
-/* Construye los destinos narrativos a partir de la misma fila que alimenta
-   el SVG. No se inventa una segunda muestra: fecha, voz, acta y tono son
-   los metadatos que deciden dónde puede ir cada punto. */
+/* La nube de partículas es la MISMA geometría en toda la pieza: cambia de
+   forma según el capítulo. Aquí se calculan los destinos de las tres
+   secciones que quedan con relato de partículas. Antes había dos destinos
+   más —`axes` (mapa de intervenciones) y `quotes` (epílogo)— que dependían
+   de las escalas D3 del mapa; ambas secciones se retiraron y con ellas el
+   puente `axesState`, así que el cálculo ya no necesita esperar a ningún
+   SVG: es puro dato de quotes.js y corre síncrono en el arranque. */
 function buildParticleStoryTargets() {
-  if (!quotes.length || !axesState.scales.xScale || !axesState.scales.yScale) return;
+  if (!quotes.length) return;
 
   const participantGroups = new Map();
   const actGroups = new Map();
@@ -4493,15 +4405,7 @@ function buildParticleStoryTargets() {
 
   quotes.forEach((q, index) => {
     const idx = index * 3;
-    const date = /^\d{4}-\d{2}-\d{2}$/.test(String(q?.date || ''))
-      ? new Date(`${q.date}T00:00:00Z`)
-      : new Date(`${Number(q?.year) || PERIOD_START}-01-01T00:00:00Z`);
     const sentiment = getQuoteAxisSentiment(q);
-    const axis = get3DPosFromData(date, sentiment);
-    pAxisPos[idx] = axis.x;
-    pAxisPos[idx + 1] = axis.y;
-    pAxisPos[idx + 2] = 0.06 + (particleRandom(index, 12) - 0.5) * 0.06;
-
     const toneLift = q?.label === 'hawkish' ? 0.22 : q?.label === 'dovish' ? -0.22 : 0;
     const participantCount = Math.max(pParticipantCount[index], 1);
     const participantRank = pParticipantRank[index];
@@ -4525,43 +4429,15 @@ function buildParticleStoryTargets() {
   particleTargetsReady = true;
 }
 
-/* "Mapa de intervenciones" vive en js/sections/axes-map.js.
-   El módulo se cachea en `axesModule`: el resize de abajo lo vuelve a
-   necesitar y no tiene sentido bajarlo dos veces.
-   OJO con `buildParticleStoryTargets()`, que sigue siendo SÍNCRONO: rellena
-   los búferes de destino de las partículas y el hero los consulta desde el
-   primer frame. Lo que se difiere es el SVG y sus ScrollTrigger, no los datos
-   de la escena. */
-let axesModule = null;
-const loadAxes = () => (axesModule ||= import('./sections/axes-map.js?v=3'));
-deferBoot(async () => {
-  const [{ initD3Axes }] = await Promise.all([loadAxes(), loadD3()]);
-  initD3Axes({ quotes, openQuote });
-});
 buildParticleStoryTargets();
 /* Debounce: en mobile el resize dispara varias veces (barra de URL) y
-   reconstruir el SVG entero en cada evento era innecesario */
+   recalcular los destinos en cada evento era innecesario. */
 let d3ResizeT;
 function onViewportResizeDebounced() {
   clearTimeout(d3ResizeT);
-  d3ResizeT = setTimeout(async () => {
+  d3ResizeT = setTimeout(() => {
     buildParticleStoryTargets();
-    /* Si las secciones de datos todavía no se construyeron no hay nada que
-       reconstruir: lo hará la cola diferida, ya con el tamaño nuevo. */
-    if (!deferredBootState().finished) {
-      rebuildCameraChoreography();
-      return;
-    }
-    try {
-      const [{ initD3Axes }, { initWordEvolution }] =
-        await Promise.all([loadAxes(), loadWordEvolution(), loadD3()]);
-      initD3Axes({ quotes, openQuote });
-      initWordEvolution(quotes);
-      if (particleFocus.index >= 0) syncAxesMarkFocus(particleFocus.index);
-      rebuildCameraChoreography();
-    } catch (e) {
-      console.warn('Reconstrucción de las secciones de datos incompleta:', e);
-    }
+    rebuildCameraChoreography();
   }, 150);
 }
 window.addEventListener('resize', onViewportResizeDebounced);
@@ -4570,63 +4446,37 @@ if (window.visualViewport) {
 }
 
 /* ────────────────────────────────
-   Hook — señales hawkish/dovish
-   Rediseño editorial: el texto ya no se "escanea" con una barra de luz
-   ni explota en partículas. La sección ahora cuenta la idea como un
-   encabezado serif + dos tarjetas de señal (una hawkish, una dovish).
-   La nube de memoria ya está construida antes del hook y reaparece en
-   #stageAxes mediante los destinos proyectados del mismo dataset.
+   Acto IV — El método: encabezado
 ──────────────────────────────── */
-function initTextToParticlePOC() {
-  /* El hook solo coreografía su contenido editorial. La nube de memoria
-     ya existe arriba y es la única geometría de partículas de la escena;
-     el plano #stageAxes reutiliza sus destinos, no crea un scatter paralelo. */
-  const hookContent = document.getElementById('hookContent');
-  if (!hookContent) return;
-  const rows = gsap.utils.toArray(hookContent.querySelectorAll('.signal-card'));
-  const dividerSpan = hookContent.querySelector('.hook-divider > span');
-  const footnote = hookContent.querySelector('.hook-footnote');
+/* El encabezado (kicker, título, bajada, las dos señales y la nota al pie) se
+   revela con un solo ScrollTrigger sobre sí mismo. Antes esto vivía en dos
+   piezas distintas —una para el hook y otra para el carrusel— y ahora la
+   sección es una sola en flujo normal: el reveal va atado a la altura real
+   del encabezado, no al progreso total de la sección. Los tres pasos se
+   revelan cada uno por su cuenta en initPipeline(). */
+function initMethodSection() {
+  const header = document.querySelector('#stagePipeline .pipe-header');
+  if (!header) return;
+  const title = header.querySelector('h2');
+  const lead = header.querySelector('.pipe-lead');
+  const rows = gsap.utils.toArray(header.querySelectorAll('.signal-card'));
+  const footnote = header.querySelector('.hook-footnote');
 
   gsap.timeline({
     scrollTrigger: {
-      trigger: '#stageHook',
-      /* Entrar cuando el contenido ya puede verse en pantalla. Arrancar antes
-         hacía avanzar la línea de tiempo fuera del viewport y dejaba un tramo
-         vacío poco premium entre La Sala y El Método. */
-      start: 'top 45%',
-      end: 'bottom bottom',
-      scrub: 1
-    }
+      trigger: header,
+      start: 'top 78%',
+      end: 'top 30%',
+      scrub: 0.6,
+    },
   })
-    /* Con la salida de La Sala alargada a 50vh (top 80% → 30% de este
-       stage), el título entraba con la estatua todavía disolviéndose en la
-       niebla: dos protagonistas a la vez. Se retrasa el arranque de la
-       secuencia (0 → 0,08 ≈ 12vh) para que el título aparezca cuando la
-       sala ya se apagó (exitT ≈ 0,95) y el ritmo interno se conserva. */
-    .fromTo('#stageHook h2[data-hook]',
-      { opacity: 0, y: 16, filter: 'blur(8px)' },
-      { opacity: 1, y: 0, filter: 'blur(0px)', duration: 0.10, ease: 'none' }, 0.08)
-    .fromTo('.hook-lead',
-      { opacity: 0, y: 18, filter: 'blur(8px)' },
-      { opacity: 1, y: 0, filter: 'blur(0px)', duration: 0.14, ease: 'none' }, 0.14)
-    .fromTo('.hook-caption',
-      { opacity: 0, y: 12 },
-      { opacity: 1, y: 0, duration: 0.12, ease: 'none' }, 0.26)
-    .fromTo(dividerSpan,
-      { scaleX: 0 },
-      { scaleX: 1, duration: 0.14, ease: 'none' }, 0.38)
-    .fromTo(rows,
-      { opacity: 0, y: 28 },
-      { opacity: 1, y: 0, duration: 0.16, ease: 'none', stagger: 0.08 }, 0.46)
-    .fromTo(footnote,
-      { opacity: 0, y: 14 },
-      { opacity: 1, y: 0, duration: 0.14, ease: 'none' }, 0.70)
-    .to(['#stageHook h2[data-hook]', hookContent],
-      { opacity: 0, y: -18, duration: 0.12, ease: 'none' }, 0.86);
+    .fromTo(title, { opacity: 0, y: 18 }, { opacity: 1, y: 0, duration: 0.30, ease: 'none' }, 0)
+    .fromTo(lead, { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.26, ease: 'none' }, 0.10)
+    .fromTo(rows, { opacity: 0, y: 22 }, { opacity: 1, y: 0, duration: 0.30, ease: 'none', stagger: 0.10 }, 0.22)
+    .fromTo(footnote, { opacity: 0, y: 12 }, { opacity: 1, y: 0, duration: 0.24, ease: 'none' }, 0.50);
 }
 
-
-initTextToParticlePOC();
+initMethodSection();
 
 /* Los estados posteriores a los ejes reutilizan la misma nube como una
    capa de profundidad. El texto y los gráficos HTML/SVG siguen encima; la
@@ -4653,8 +4503,6 @@ function initParticleStoryScroll() {
   stageFor('#stageVoices', 'voices');
   stageFor('#stageActs', 'acts');
   stageFor('#stageTimeline', 'timeline');
-  stageFor('#stageQuotes', 'quotes');
-  stageFor('#stageResults', 'quotes');
 }
 
 // Global scroll scrubber
@@ -4667,17 +4515,12 @@ const sections = [
   { label: 'hero', start: 0 },
   { label: 'door', start: 0.04 },
   ...(DOOR_MODE === 'doorway' ? [{ label: 'sala', start: 0.13 }] : []),
-  { label: 'hook', start: 0.25 },
-  { label: 'pipeline', start: 0.32 },
-  { label: 'counters', start: 0.42 },
-  { label: 'results', start: 0.48 },
-  { label: 'timeline', start: 0.54 },
-  { label: 'axes', start: 0.62 },
-  { label: 'wordEvolution', start: 0.70 },
-  { label: 'voices', start: 0.77 },
-  { label: 'acts', start: 0.85 },
-  { label: 'quotes', start: 0.92 },
-  { label: 'closing', start: 0.98 }
+  { label: 'pipeline', start: 0.28 },
+  { label: 'results', start: 0.42 },
+  { label: 'timeline', start: 0.48 },
+  { label: 'voices', start: 0.58 },
+  { label: 'acts', start: 0.70 },
+  { label: 'closing', start: 0.88 }
 ];
 
 const progressBar = document.getElementById('progressBar');
@@ -4743,26 +4586,23 @@ updateScrubber();
 /* ────────────────────────────────
    Lenis + GSAP ScrollTrigger
 ──────────────────────────────── */
-/* initParticleStoryScroll() sigue siendo SÍNCRONO: son cuatro ScrollTrigger
+/* initParticleStoryScroll() sigue siendo SÍNCRONO: son tres ScrollTrigger
    sobre el relato de partículas, cuestan nada y la escena los consulta desde
    el primer frame. */
 initParticleStoryScroll();
-/* El gráfico de evolución necesita que ScrollTrigger y las curvas estén
-   registradas; se encola aquí —mismo sitio del archivo que antes, para que el
-   orden de la cola respete el contrato— y se construye tras la primera pinta.
-   `loadWordEvolution()` cachea el módulo: el resize de más arriba lo reutiliza. */
-let wordEvolutionModule = null;
-const loadWordEvolution = () => (wordEvolutionModule ||= import('./sections/word-evolution.js'));
-deferBoot(async () => {
-  const [{ initWordEvolution }] = await Promise.all([loadWordEvolution(), loadD3()]);
-  initWordEvolution(quotes);
-});
 /* "De la señal a la fuente" vive en js/sections/act-browser.js. Es la sección
-   más pesada de las cinco: monta el índice de actas (una tarjeta por reunión)
+   más pesada de las cuatro: monta el índice de actas (una tarjeta por reunión)
    más el lector y sus SVG. Va diferida igual que las demás. */
 deferBoot(async () => {
   const { initActBrowser } = await import('./sections/act-browser.js');
   initActBrowser({ quotes, openQuote });
+});
+/* El índice de capítulos (columna fija) no depende de datos: se enciende en
+   cuanto Lenis y los anchors están listos, pero diferido para no competir con
+   la portada. */
+deferBoot(async () => {
+  const { initChapterRail } = await import('./sections/chapter-rail.js');
+  initChapterRail({ lenis });
 });
 
 /* Gancho de diagnóstico solo con ?debug: deja leer el estado de la escena
@@ -4959,7 +4799,7 @@ if (DOOR_MODE === 'doorway') {
                        imagen aterrice antes de leer).
        +115 … +220vh   beats de texto (línea de tiempo de más abajo).
        +220 … +320vh   el sticky se suelta; la estatua sigue sola e
-                       interactiva hasta la salida (trigger de #stageHook). */
+                       interactiva hasta la salida (trigger de #stagePipeline). */
   ScrollTrigger.create({
     trigger: '#stageRoom',
     start: 'top 85%',
@@ -4969,14 +4809,14 @@ if (DOOR_MODE === 'doorway') {
   });
 
   /* SALIDA DE LA SALA: transición directa hacia El Método, sin volver por
-     la puerta. Se dispara con #stageHook, no con #stageRoom: así la estatua
+     la puerta. Se dispara con #stagePipeline, no con #stageRoom: así la estatua
      permanece hasta que el siguiente acto ya está entrando. Dura 50vh (antes
      22vh: la cámara retrocedía 6,6 unidades en 198 px y la estatua se
      apagaba de golpe). El título de El Método entra en 'top 45%', o sea en
      el último tercio de esta salida, igual que antes. La estatua no se
      apaga: se hunde en la niebla (ver exitFog en animate). */
   ScrollTrigger.create({
-    trigger: '#stageHook',
+    trigger: '#stagePipeline',
     start: 'top 80%',
     end: 'top 30%',
     scrub: true,
@@ -4988,7 +4828,7 @@ if (DOOR_MODE === 'doorway') {
      (El Método, ejes, etc.). Al volver atrás, doorTarget=1 y crossT
      gobierna de nuevo la disolución. */
   ScrollTrigger.create({
-    trigger: '#stageHook',
+    trigger: '#stagePipeline',
     start: 'top 85%',
     end: 'top 20%',
     scrub: true,
@@ -5144,170 +4984,54 @@ objTimeline
   );
 
 /* ────────────────────────────────
-   Stage 3 — Hook
+   Acto IV — El método: tres pasos verticales
 ──────────────────────────────── */
-const hookLines = document.querySelectorAll('#stageHook h2[data-hook]');
-hookLines.forEach((el, i) => {
-  const split = new SplitText(el, { type: 'chars,words', charsClass: 'char-reveal', wordsClass: 'word-reveal' });
-  gsap.fromTo(split.chars,
-    { opacity: 0, y: 20, rotationX: -40 },
-    {
-      opacity: 1, y: 0, rotationX: 0,
-      duration: 0.6,
-      stagger: 0.02,
-      ease: 'cinematicOut',
-      scrollTrigger: {
-        trigger: el,
-        start: 'top 70%',
-        end: 'top 40%',
-        toggleActions: 'play none none reverse',
-      }
-    }
-  );
-});
-
-/* ────────────────────────────────
-   Stage 3 — Counters
-──────────────────────────────── */
-const counterEls = document.querySelectorAll('[data-counter]');
-counterEls.forEach((el) => {
-  const numEl = el.querySelector('.counter-number');
-  const rawTarget = numEl.dataset.target;
-  const isTodo = rawTarget.startsWith('[TODO');
-
-  gsap.fromTo(el,
-    { opacity: 0, y: 24 },
-    {
-      opacity: 1, y: 0,
-      duration: 0.6,
-      ease: 'cinematicOut',
-      scrollTrigger: {
-        trigger: el,
-        start: 'top 85%',
-        toggleActions: 'play none none reverse',
-        onEnter: () => {
-          if (isTodo) return;
-          const target = parseInt(rawTarget, 10);
-          /* Miles con separador es-CL: 9.725 se lee como cifra, 9725 parece un
-             código. Se aplica al no haber decimales en estos contadores. */
-          const format = target >= 1000 ? (v) => Math.round(v).toLocaleString('es-CL') : (v) => String(Math.round(v));
-          const obj = { val: 0 };
-          gsap.to(obj, {
-            val: target,
-            duration: 1.5,
-            ease: 'cinematicSilk',
-            onUpdate: () => { numEl.textContent = format(obj.val); },
-          });
-        },
-      }
-    }
-  );
-});
-
-/* ────────────────────────────────
-   Stage 4 — Pipeline: línea de transformación horizontal
-─────────────────────────────── */
+/* Antes este bloque movía un carrusel horizontal con `pin` y cuatro
+   ventanas de animación (bounds). Ahora la sección es una lista
+   vertical en flujo normal: cada paso se activa cuando entra en pantalla
+   (ScrollTrigger sin pin, scrub 1) y avanza sus propios contadores. Las
+   piezas que dependen del progreso —líneas del acta, muestra de referencia,
+   sello del veredicto y barra del score— se mapean a un progreso 0→1 local
+   de SU paso, así el comportamiento es el mismo que tenía cada panel y los
+   ids del DOM (`wordCount`, `seedCount`, `confVal`…) no cambian. */
 (function initPipeline() {
-  const track = document.getElementById('pipeTrack');
-  const viewport = track?.closest('.pipe-viewport');
-  if (!track || !viewport) return;
+  const section = document.getElementById('stagePipeline');
+  if (!section) return;
 
-  /* — Muestra de referencia (panel 02) — */
-  const seedGrid = document.getElementById('seedGrid');
-  const seedDots = [];
-  const labelledRows = quotes.filter((q) => ['hawkish', 'dovish', 'neutral'].includes(q.label));
-  labelledRows.forEach((q, index) => {
-    const d = document.createElement('i');
-    d.className = `seed-dot ${q.label}`;
-    d.dataset.th = (0.04 + (index / Math.max(labelledRows.length, 1)) * 0.76).toFixed(3);
-    d.title = `${q.label} · ${q.participant || 'Participante anónimo'} · ${q.date || q.year || 'fecha no especificada'}`;
-    seedGrid.appendChild(d);
-    seedDots.push(d);
-  });
-  const seedTotal = labelledRows.length;
-
-  /* — Muestra analítica por año (panel 04) — */
-  const corpusGrid = document.getElementById('corpusGrid');
-  const corpusHead = document.getElementById('corpusHead');
-  const corpusYear = document.getElementById('corpusYear');
-  const corpusPct  = document.getElementById('corpusPct');
-  const corpusCoverageNote = document.getElementById('corpusCoverageNote');
-  const analysisYears = PERIOD_YEARS.slice();
-  const sourceYear = (q) => {
-    const match = String(q.date || '').match(/^(\d{4})/);
-    return match ? Number(match[1]) : Number(q.year);
-  };
-  const analysisRows = quotes.filter((q) => analysisYears.includes(sourceYear(q)));
-  const rowsByYear = new Map(analysisYears.map((year) => [year, []]));
-  analysisRows.forEach((q) => rowsByYear.get(sourceYear(q)).push(q));
-  const missingYears = analysisYears.filter((year) => rowsByYear.get(year).length === 0);
-  const outsidePeriod = quotes.length - analysisRows.length;
-  let corpusCols = [], litCols = -1;
-
-  const formatYearRanges = (years) => {
-    const ranges = [];
-    years.forEach((year) => {
-      const last = ranges[ranges.length - 1];
-      if (last && year === last[1] + 1) last[1] = year;
-      else ranges.push([year, year]);
-    });
-    return ranges.map(([from, to]) => from === to ? String(from) : `${from}–${to}`).join(', ');
-  };
-
-  function buildCorpus() {
-    corpusGrid.innerHTML = '';
-    corpusGrid.style.setProperty('--cols', analysisYears.length);
-    corpusCols = [];
-    analysisYears.forEach((year) => {
-      const col = document.createElement('span');
-      col.className = 'corpus-col';
-      col.dataset.year = String(year);
-      rowsByYear.get(year).forEach((q) => {
-        const dot = document.createElement('i');
-        const tone = ['hawkish', 'dovish', 'neutral'].includes(q.label) ? q.label : 'neutral';
-        dot.className = `corpus-dot ${tone === 'hawkish' ? 'h' : tone === 'dovish' ? 'd' : 'n'}`;
-        col.appendChild(dot);
-      });
-      if (!rowsByYear.get(year).length) {
-        const empty = document.createElement('i');
-        empty.className = 'corpus-empty';
-        empty.setAttribute('aria-hidden', 'true');
-        col.appendChild(empty);
-      }
-      corpusGrid.appendChild(col);
-      corpusCols.push(col);
-    });
-    litCols = -1;
-    if (corpusCoverageNote) {
-      const parts = [];
-      if (missingYears.length) parts.push(`sin muestra: ${formatYearRanges(missingYears)}`);
-      if (outsidePeriod) parts.push(`${outsidePeriod} fuera de ${PERIOD_LABEL}`);
-      corpusCoverageNote.textContent = parts.length ? ` · ${parts.join(' · ')}` : '';
-    }
-  }
-  buildCorpus();
-
-  /* — Referencias — */
-  const wordCount = document.getElementById('wordCount');
-  const docLines  = document.querySelectorAll('#stagePipeline .doc-line > span');
-  const fragEl    = document.querySelector('#stagePipeline .frag');
-  const verdict   = document.getElementById('verdictStamp');
-  const confBar   = document.getElementById('confBar');
-  const confVal   = document.getElementById('confVal');
-  const seedCount = document.getElementById('seedCount');
-  const railNodes = document.querySelectorAll('#pipeRail .rail-node');
-  const railSegs  = document.querySelectorAll('#pipeRail .rail-seg i');
-
-  const clamp01  = gsap.utils.clamp(0, 1);
-  // Segmentos de transición más suaves y con más holgura para apreciar cada panel
-  // Cada panel tiene su propia "ventana de animación" más amplia
+  const clamp01 = gsap.utils.clamp(0, 1);
   const seg = (p, a, b) => {
     const span = b - a;
     if (span <= 1e-6) return p >= b ? 1 : 0;
     return clamp01((p - a) / span);
   };
   const easeOut3 = (t) => 1 - Math.pow(1 - t, 3);
-  const fmt      = (n) => Math.round(n).toLocaleString('es-CL');
+  const fmt = (n) => Math.round(n).toLocaleString('es-CL');
+
+  /* — Muestra de referencia (paso 02) — */
+  const seedGrid = document.getElementById('seedGrid');
+  const seedDots = [];
+  const labelledRows = quotes.filter((q) => ['hawkish', 'dovish', 'neutral'].includes(q.label));
+  if (seedGrid) {
+    labelledRows.forEach((q, index) => {
+      const d = document.createElement('i');
+      d.className = `seed-dot ${q.label}`;
+      d.dataset.th = (0.04 + (index / Math.max(labelledRows.length, 1)) * 0.76).toFixed(3);
+      d.title = `${q.label} · ${q.participant || 'Participante anónimo'} · ${q.date || q.year || 'fecha no especificada'}`;
+      seedGrid.appendChild(d);
+      seedDots.push(d);
+    });
+  }
+  const seedTotal = labelledRows.length;
+
+  /* — Referencias — */
+  const wordCount = document.getElementById('wordCount');
+  const docLines = document.querySelectorAll('#stagePipeline .doc-line > span');
+  const fragEl = document.querySelector('#stagePipeline .frag');
+  const verdict = document.getElementById('verdictStamp');
+  const confBar = document.getElementById('confBar');
+  const confVal = document.getElementById('confVal');
+  const seedCount = document.getElementById('seedCount');
+
   const sampleWordCount = quotes.reduce((total, q) => total + String(q.text || '').trim().split(/\s+/).filter(Boolean).length, 0);
   const pipelineExample = quotes.find((q) => q.label === 'hawkish') || quotes[0];
   const pipelineTone = ['hawkish', 'dovish', 'neutral'].includes(pipelineExample?.label) ? pipelineExample.label : 'neutral';
@@ -5317,140 +5041,64 @@ counterEls.forEach((el) => {
   if (fragEl) fragEl.textContent = `«${pipelineExcerpt.length > 150 ? `${pipelineExcerpt.slice(0, 150)}…` : pipelineExcerpt}»`;
   if (verdict) verdict.textContent = pipelineToneText[pipelineTone];
 
-  const panels = track.querySelectorAll('.pipe-panel');
-  const getPanelBounds = () => {
-    const totalW = track.scrollWidth - viewport.clientWidth;
-    const cw = viewport.clientWidth;
-    /* La animación de cada panel se ancla a su CENTRO, no a sus bordes.
-       Empieza cuando el centro entra por la derecha (línea al 78% del
-       ancho) y TERMINA cuando el centro llega al centro real del viewport
-       (50%). Antes el final se calculaba con el borde derecho cruzando una
-       línea al 28%, así que cada panel seguía animándose después de haber
-       pasado el centro y terminaba desplazado a la izquierda. */
-    const focusStart = cw * 0.78;
-    const focusEnd = cw * 0.5;
-    /* GUARDA CONTRA 0/0. Si la pista todavía no maquetó (sección fuera de
-       flujo, fuentes sin cargar, viewport de ancho 0) entonces `panelCenter`,
-       `focusStart` y `totalW` valen todos 0 y la división de abajo da
-       0/0 = NaN. Ese NaN viaja por seg() → easeOut3() → fmt() y los tres
-       contadores del pipeline pintan literalmente «NaN» — es lo que se ve en
-       producción: «NaN palabras en los textos truncados», «NaN fragmentos
-       etiquetados» y «confianza del ejemplo NaN», los tres a la vez porque
-       los tres cuelgan de `bounds`.
-       Sin desbordamiento no hay recorrido horizontal que mapear, así que se
-       reparten los paneles a partes iguales: la secuencia se conserva y ningún
-       valor sale no finito. */
-    if (!(totalW > 0) || !(cw > 0) || !panels.length) {
-      const n = panels.length || 1;
-      const step = 1 / n;
-      return Array.from(panels).map((_, i) => ({ start: i * step, end: Math.min(1, (i + 1) * step) }));
-    }
-    return Array.from(panels).map(panel => {
-      const panelCenter = panel.offsetLeft + panel.offsetWidth / 2;
-      const start = (panelCenter - focusStart) / totalW;
-      const end = (panelCenter - focusEnd) / totalW;
-      return { start: clamp01(start), end: clamp01(end) };
-    });
-  };
+  const step1 = section.querySelector('[data-pipe-step="1"]');
+  const step2 = section.querySelector('[data-pipe-step="2"]');
+  const step3 = section.querySelector('[data-pipe-step="3"]');
 
-  /* Bounds cacheados: getPanelBounds() lee offsetLeft/scrollWidth (forced
-     reflow). Se recalcula solo en refresh del ScrollTrigger, no por tick. */
-  let bounds = getPanelBounds();
-  const debugEl = document.getElementById('debugPanel');
-  const debugSection = document.getElementById('debugSection');
-  const debugProgress = document.getElementById('debugProgress');
-  const debugPanelInfo = document.getElementById('debugPanelInfo');
-  const debugBar = document.getElementById('debugBar');
-
-  function updatePipe(p) {
-
-    /* Panel 01 — acta revelada línea a línea + contador de palabras */
-    // Tiempos más graduales para apreciar mejor la información
-    const l1 = seg(p, bounds[0].start, bounds[0].end);
+  function updateStep1(p) {
     docLines.forEach((line, i) => {
-      // Más tiempo para cada línea: de 0.06 a 0.08 de separación
-      const t = easeOut3(seg(l1, 0.04 + i * 0.08, 0.30 + i * 0.08));
+      const t = easeOut3(seg(p, 0.04 + i * 0.08, 0.30 + i * 0.08));
       line.style.transform = `translateY(${(1 - t) * 110}%)`;
     });
-    // Contador más pausado
-    wordCount.textContent = fmt(sampleWordCount * easeOut3(seg(l1, 0.20, 0.90)));
-
-    /* Panel 02 — muestra de referencia encendida + contador */
-    const l2 = seg(p, bounds[1].start, bounds[1].end);
-    seedDots.forEach((d) => d.classList.toggle('lit', l2 > +d.dataset.th));
-    seedCount.textContent = fmt(seedTotal * easeOut3(seg(l2, 0.12, 0.92)));
-
-    /* Panel 03 — fragmento + sello del veredicto + score (no calibrado) */
-    // La etiqueta y el score provienen de un registro visible de quotes.js.
-    const l3 = seg(p, bounds[2].start, bounds[2].end);
-    fragEl.style.opacity = easeOut3(seg(l3, 0.08, 0.40));
-    const stamp = easeOut3(seg(l3, 0.50, 0.75));
-    verdict.style.opacity = stamp;
-    verdict.style.transform = `scale(${1.9 - 0.9 * stamp}) rotate(${-9 + 6 * stamp}deg)`;
-    const conf = easeOut3(seg(l3, 0.55, 0.95));
-    confBar.style.width = (conf * pipelineScore * 100) + '%';
-    confVal.textContent = (conf * pipelineScore).toFixed(2);
-
-    /* Panel 04 — recorrido de la muestra analítica por año */
-    const l4 = seg(p, bounds[3].start, bounds[3].end);
-    const sweep = seg(l4, 0.10, 0.95);
-    const front = Math.floor(sweep * (analysisYears.length + 1));
-    if (front !== litCols) {
-      corpusCols.forEach((col, c) => col.classList.toggle('lit', c < front));
-      litCols = front;
+    if (wordCount) wordCount.textContent = fmt(sampleWordCount * easeOut3(seg(p, 0.20, 0.90)));
+  }
+  function updateStep2(p) {
+    seedDots.forEach((d) => d.classList.toggle('lit', p > +d.dataset.th));
+    if (seedCount) seedCount.textContent = fmt(seedTotal * easeOut3(seg(p, 0.12, 0.92)));
+  }
+  function updateStep3(p) {
+    if (fragEl) fragEl.style.opacity = easeOut3(seg(p, 0.08, 0.40));
+    const stamp = easeOut3(seg(p, 0.50, 0.75));
+    if (verdict) {
+      verdict.style.opacity = stamp;
+      verdict.style.transform = `scale(${1.9 - 0.9 * stamp}) rotate(${-9 + 6 * stamp}deg)`;
     }
-    corpusHead.style.left = (sweep * 100) + '%';
-    corpusHead.style.opacity = (l4 > 0.02 && sweep < 0.999) ? 1 : 0;
-    const yearIndex = Math.min(analysisYears.length - 1, Math.round(sweep * (analysisYears.length - 1)));
-    corpusYear.textContent = analysisYears[yearIndex];
-    const processedRows = analysisYears.slice(0, front).reduce((total, year) => total + rowsByYear.get(year).length, 0);
-    corpusPct.textContent = Math.min(100, Math.round((processedRows / Math.max(analysisRows.length, 1)) * 100)) + '%';
-
-    /* Rail de progreso */
-    let activeIdx = 0;
-    for (let i = bounds.length - 1; i >= 0; i--) {
-      if (p >= bounds[i].start) { activeIdx = i; break; }
-    }
-    railNodes.forEach((n, i) => n.classList.toggle('active', i <= activeIdx));
-    railSegs.forEach((s, i) => {
-      if (i < activeIdx) s.style.transform = 'scaleX(1)';
-      else if (i === activeIdx) s.style.transform = `scaleX(${seg(p, bounds[i].start, bounds[i].end)})`;
-      else s.style.transform = 'scaleX(0)';
-    });
-
-    /* Debug panel — solo con ?debug (antes aparecía aquí y jamás se ocultaba) */
-    if (DEBUG_MODE && debugEl) {
-      debugEl.classList.add('visible');
-      debugSection.textContent = 'Pipeline';
-      debugProgress.textContent = Math.round(p * 100) + '%';
-      const panelNames = ['01 · Fuente', '02 · Criterio / ejemplos', '03 · Clasificación guiada', '04 · Revisión / trazabilidad'];
-      debugPanelInfo.textContent = panelNames[activeIdx] || '—';
-      debugBar.style.transform = 'scaleX(' + p + ')';
-    }
+    const conf = easeOut3(seg(p, 0.55, 0.95));
+    if (confBar) confBar.style.width = (conf * pipelineScore * 100) + '%';
+    if (confVal) confVal.textContent = (conf * pipelineScore).toFixed(2);
   }
 
-  /* GSAP Official Pattern: Pin parent, animate child */
-  gsap.to(track, {
-    x: () => -(track.scrollWidth - viewport.clientWidth),
-    ease: 'none',
-    scrollTrigger: {
-      trigger: '.pipeline-pin-wrapper',
-      start: 'top top',
-      end: () => '+=' + (track.scrollWidth - viewport.clientWidth),
-      pin: true,
+  const attachStep = (el, update) => {
+    if (!el) return;
+    /* El paso entra (opacidad + 26 px) cuando asoma por el 85 % del alto; a
+       partir de ahí el mismo trigger avanza sus contadores. `onLeave` deja
+       todo en su estado final para que no se quede a medio pintar al salir. */
+    gsap.fromTo(el, { opacity: 0, y: 26 }, {
+      opacity: 1, y: 0, ease: 'none',
+      scrollTrigger: {
+        trigger: el,
+        start: 'top 85%',
+        end: 'top 45%',
+        scrub: 0.6,
+      },
+    });
+    ScrollTrigger.create({
+      trigger: el,
+      start: 'top 82%',
+      end: 'bottom 45%',
       scrub: 1,
-      invalidateOnRefresh: true,
-      anticipatePin: 1,
-      onRefresh: () => { bounds = getPanelBounds(); },
-      onUpdate: (self) => updatePipe(self.progress),
-    },
-  });
+      onUpdate: (self) => update(self.progress),
+      onLeaveBack: () => update(0),
+      onLeave: () => update(1),
+    });
+  };
+  attachStep(step1, updateStep1);
+  attachStep(step2, updateStep2);
+  attachStep(step3, updateStep3);
 
-  updatePipe(0);
-
-  window.addEventListener('resize', () => {
-    ScrollTrigger.refresh();
-  });
+  updateStep1(0);
+  updateStep2(0);
+  updateStep3(0);
 })();
 
 
@@ -5468,57 +5116,17 @@ counterEls.forEach((el) => {
    llama una vez a refreshLayout() (al final de este archivo), que recalcula
    todos los trigger contra el documento ya definitivo. */
 deferBoot(async () => {
-  const [{ initTimeline }] = await Promise.all([import('./sections/timeline.js?v=3'), loadD3()]);
-  initTimeline(quotes);
+  const [{ initTimeline }] = await Promise.all([import('./sections/timeline.js?v=4'), loadD3()]);
+  initTimeline();
 });
 
 /* ────────────────────────────────
-   Acto 4: Sincronización de visibilidad para #d3-canvas
-   (un solo timeline: fade-in → hold → fade-out. Antes eran dos tweens
-   scrubbed en serie y el segundo partía desde opacity 0 → animaba 0→0,
-   así que los ejes desaparecían de golpe sin fade.)
+   Fragmentos de cierre — hydration desde el corpus
 ──────────────────────────────── */
-/* La ventana arranca en `top top` y no en `top 60%`: ahora la timeline va
-   JUSTO ENCIMA del mapa y su pin (`+=120%`) sigue ocupando la parte alta del
-   viewport cuando el mapa ya asomaba. Con `top 60%` el SVG fijo (inset 0) se
-   dibujaba a pantalla completa sobre el gráfico de la timeline durante toda
-   la transición. Con `top top`, el mapa solo aparece cuando la timeline ya
-   salió de pantalla. */
-gsap.timeline({
-  scrollTrigger: { trigger: '#stageAxes', start: 'top top', end: 'bottom top', scrub: true }
-})
-  .fromTo('#d3-canvas', { opacity: 0 }, { opacity: 1, duration: 0.15, ease: 'none' }, 0)
-  .to('#d3-canvas', { opacity: 0, duration: 0.15, ease: 'none', immediateRender: false }, 0.85);
-
-/* El plano factual SVG conserva la legibilidad; la nube reutiliza sus
-   posiciones proyectadas para que el pasaje sea visible sin duplicar
-   geometría ni crear una capa borrosa paralela. */
-ScrollTrigger.create({
-  trigger: '#stageAxes',
-  start: 'top top',
-  end: 'bottom top',
-  scrub: true,
-  onUpdate: (self) => {
-    const p = self.progress;
-    const fadeIn = gsap.utils.clamp(0, 1, p / 0.15);
-    const fadeOut = gsap.utils.clamp(0, 1, (1 - p) / 0.15);
-    axesFocusT = Math.min(fadeIn, fadeOut);
-    setParticleStoryTarget('axes', axesFocusT);
-  },
-  onLeave: () => { axesFocusT = 0; setParticleStoryTarget('axes', 0); },
-  onLeaveBack: () => { axesFocusT = 0; setParticleStoryTarget('axes', 0); },
-});
-
-/* ────────────────────────────────
-   Stage 6 — Quotes
-──────────────────────────────── */
+/* Las dos tarjetas de #stageClosing son citas REALES del corpus, localizadas
+   por `id` (intervencion_id). La hidratación toma texto, etiqueta y autoría
+   de quotes.js; el marcado del HTML queda como respaldo sin JS. */
 const quoteEls = document.querySelectorAll('[data-quote]');
-
-/* Las tarjetas del epílogo son citas REALES del corpus, localizadas por `id`
-   (intervencion_id). Antes eran texto escrito a mano y una de las dos no
-   existía en corpus_bcch_2005_2015.csv. Hydration: si la cita está en
-   quotes.js, el texto, la etiqueta y la autoría se toman de ella; el marcado
-   del HTML queda como respaldo para que la tarjeta se lea sin JS. */
 quoteEls.forEach((el) => {
   const id = el.dataset.quoteId;
   const q = id ? quotes.find((item) => item.id === id) : null;
@@ -5526,20 +5134,13 @@ quoteEls.forEach((el) => {
   const textEl = el.querySelector('.quote-text');
   const authorEl = el.querySelector('.quote-author');
   const tagEl = el.querySelector('.quote-tag');
-  /* El fragmento de 2009 es el comunicado oficial del Consejo y ya viene
-     entrecomillado en el corpus: envolverlo otra vez con “…” dejaba dos
-     aperturas seguidas. `wrapQuote` usa guillemets cuando ya hay comillas
-     internas; para el comunicado además se cita sin comillas externas y se
-     rotula como tal. */
+  /* El comunicado oficial de 2009 ya viene entrecomillado en el corpus. */
   const comunicado = isComunicado(q);
   if (textEl) textEl.textContent = comunicado ? q.text : wrapQuote(q.text);
   if (authorEl) {
     authorEl.textContent = `\u2014 ${q.participant}, ${q.formatted_date || q.date}${comunicado ? ' (comunicado oficial)' : ''}`;
   }
   if (tagEl) tagEl.textContent = (q.label || 'neutral').charAt(0).toUpperCase() + (q.label || 'neutral').slice(1);
-  /* La tarjeta es un role="button": no se le anida un <a> (interactivo
-     dentro de interactivo). El enlace a la fuente vive en el panel de cita
-     (#qpSource), que es lo que abre la tarjeta al pulsarla. */
   el.setAttribute('aria-label', `Abrir cita ${q.label} de ${q.participant}, ${q.formatted_date || q.date}`);
 });
 
@@ -5550,22 +5151,16 @@ quoteEls.forEach((el) => {
       opacity: 1, y: 0,
       duration: 0.8,
       ease: 'cinematicOut',
-      scrollTrigger: { trigger: el, start: 'top 80%', toggleActions: 'play none none reverse' }
+      scrollTrigger: { trigger: el, start: 'top 88%', toggleActions: 'play none none reverse' }
     }
   );
-
-  /* Click/teclado → abre el panel con la cita correspondiente del dataset.
-     Antes los handlers de click no existían: el panel solo era alcanzable
-     clickeando partículas del canvas (que además tapaba las tarjetas). */
   el.addEventListener('click', () => {
     const id = el.dataset.quoteId;
     const name = el.dataset.quoteParticipant;
     const year = parseInt(el.dataset.quoteYear, 10);
-    /* `id` primero (exacto, trazable al corpus); participante+año como
-       respaldo si alguna tarjeta no lo trae. */
-    let idx = id ? quotes.findIndex(q => q.id === id) : -1;
-    if (idx < 0 && name) idx = quotes.findIndex(q => q.participant === name && q.year === year);
-    if (idx < 0 && name) idx = quotes.findIndex(q => q.participant === name);
+    let idx = id ? quotes.findIndex((q) => q.id === id) : -1;
+    if (idx < 0 && name) idx = quotes.findIndex((q) => q.participant === name && q.year === year);
+    if (idx < 0 && name) idx = quotes.findIndex((q) => q.participant === name);
     if (idx >= 0) {
       focusReturn.card = el;
       pinQuote(idx);
@@ -5573,8 +5168,6 @@ quoteEls.forEach((el) => {
       openQuote(idx, { x: r.left + r.width / 2, y: r.top + r.height / 2 });
     }
   });
-
-  // Keyboard accessibility
   el.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
@@ -5619,14 +5212,10 @@ document.querySelectorAll('[data-closing]').forEach((el) => {
 const bgSections = [
   { trigger: '#stageObjective', color: '#0c1020' },
   { trigger: '#stageRoom', color: '#0b0f1c' },
-  { trigger: '#stageHook', color: '#0a0e1a' },
   { trigger: '#stagePipeline', color: '#0c1020' },
-  { trigger: '#stageCounters', color: '#0a0e1a' },
   { trigger: '#stageResults', color: '#0b0f1c' },
   { trigger: '#stageTimeline', color: '#0a0e1a' },
-  { trigger: '#stageAxes', color: '#0d1225' },
   { trigger: '#stageVoices', color: '#0b101c' },
-  { trigger: '#stageQuotes', color: '#0d1225' },
   { trigger: '#stageClosing', color: '#0a0e1a' },
 ];
 
@@ -5667,14 +5256,10 @@ const ambientStates = [
   { trigger: '#hero',          alpha: 0.16 },
   { trigger: '#stageObjective', alpha: 0.14 },
   { trigger: '#stageRoom',     alpha: 0.07 },
-  { trigger: '#stageHook',     alpha: 0.025 },
   { trigger: '#stagePipeline', alpha: 0.018 },
-  { trigger: '#stageCounters', alpha: 0.025 },
   { trigger: '#stageResults',  alpha: 0.035 },
   { trigger: '#stageTimeline', alpha: 0.035 },
-  { trigger: '#stageAxes',     alpha: 0.015 },
   { trigger: '#stageVoices',   alpha: 0.035 },
-  { trigger: '#stageQuotes',   alpha: 0.018 },
   { trigger: '#stageClosing',  alpha: 0.08 },
 ];
 
@@ -5735,29 +5320,6 @@ ambientStates.forEach(({ trigger, alpha }) => {
    mismos [data-counter] que ya tienen fade+rise + contador numérico.
    Dos entradas sobre un mismo elemento = parpadeo/tiempo doble. */
 
-/* 6. QUOTE CARD HOVER GLOW — Efecto de brillo al hover */
-document.querySelectorAll('.quote-card').forEach((card) => {
-  card.addEventListener('mouseenter', () => {
-    gsap.to(card, { 
-      scale: 1.02, 
-      duration: 0.3, 
-      ease: 'power2.out',
-      boxShadow: card.classList.contains('hawkish') 
-        ? '0 0 60px rgba(255,215,106,0.15)' 
-        : '0 0 60px rgba(138,180,248,0.15)'
-    });
-  });
-  card.addEventListener('mouseleave', () => {
-    gsap.to(card, { 
-      scale: 1, 
-      duration: 0.3, 
-      ease: 'power2.out',
-      boxShadow: card.classList.contains('hawkish')
-        ? '0 0 40px rgba(255,215,106,0.05)'
-        : '0 0 40px rgba(138,180,248,0.05)'
-    });
-  });
-});
 
 /* 7. TIMELINE PATH DRAWING — ELIMINADO: código muerto. timelinePath es
    undefined al evaluarse (el timeline se construye lazy) y el dibujo real
@@ -5775,17 +5337,17 @@ document.querySelectorAll('.quote-card').forEach((card) => {
    pin-spacer del `.timeline-pin-wrapper` (que suma su altura al documento)
    DESPUÉS de que los triggers que vienen detrás ya midieron su posición. Esa
    segunda pasada, ya con los spacers puestos, es la que deja los start/end
-   correctos (comprobado: stageAxes arrancaba 1.080 px antes de su top real y
+   correctos (comprobado: un capítulo arrancaba 1.080 px antes de su top real y
    su SVG se desvanecía a media sección). */
 let secondRefreshTimer = 0;
 const refreshST = () => {
   /* `sort()` ANTES de refrescar: ScrollTrigger ordena sus triggers por
      `start` para calcularse en una pasada, pero el array conserva el orden de
      creación. Con las secciones reordenadas en el DOM (docs/NARRATIVA.md), el
-     pin de la timeline se creó DESPUÉS de los triggers del mapa que ahora
-     están más abajo, así que al refrescar el mapa se medía antes de que el
-     pin-spacer sumara su altura: sus start/end quedaban 1.080 px cortos y el
-     SVG se desvanecía a media sección. Con sort() la pasada mide en orden. */
+     pin de la timeline se crea DESPUÉS de los triggers de las secciones que
+     ahora quedan más abajo, así que al refrescar se medían antes de que el
+     pin-spacer sumara su altura: sus start/end quedaban 1.080 px cortos y la
+     curva se desvanecía a media sección. Con sort() la pasada mide en orden. */
   ScrollTrigger.sort();
   ScrollTrigger.refresh();
   clearTimeout(secondRefreshTimer);
@@ -5826,7 +5388,7 @@ manager.onLoad = (() => {
     scheduleRefreshLayout();
   };
 })();
-/* Lo último que hace el arranque diferido: con las cinco secciones ya en el
+/* Lo último que hace el arranque diferido: con las cuatro secciones ya en el
    DOM —y con el pin de la línea de tiempo sumando su altura— las posiciones
    de todos los triggers se recalculan UNA vez, contra el documento final. */
 onDeferredBootDone(scheduleRefreshLayout);
