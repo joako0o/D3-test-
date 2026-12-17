@@ -5,11 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>In the room where monetary policy happens: Learning from a Decade of Central Bank Deliberation in Chile</title>
 
-  <meta name="description" content="Exploración interactiva de 16 años de reuniones de política monetaria en Chile. Un scrollytelling interactivo con datos, gráficos y citas del Banco Central." />
+  <meta name="description" content="Exploración interactiva de once años de reuniones de política monetaria en Chile (2005–2015). Un scrollytelling 3D con datos, gráficos y citas del Banco Central." />
   <meta name="theme-color" content="#0a0e1a" />
   <link rel="canonical" href="https://joako0o.github.io/D3-test-/" />
   <meta property="og:title" content="In the room where monetary policy happens: Learning from a Decade of Central Bank Deliberation in Chile" />
-  <meta property="og:description" content="Exploración interactiva de 16 años de reuniones de política monetaria en Chile." />
+  <meta property="og:description" content="Exploración interactiva de once años de reuniones de política monetaria en Chile (2005–2015)." />
   <meta property="og:type" content="website" />
   <meta property="og:locale" content="es_CL" />
   <meta property="og:url" content="https://joako0o.github.io/D3-test-/" />
@@ -35,7 +35,7 @@
     "alternateName": "Una década de deliberación del Banco Central de Chile · 2005–2015",
     "url": "https://joako0o.github.io/D3-test-/",
     "inLanguage": "es-CL",
-    "description": "Exploración interactiva (scrollytelling 3D) de las actas de las Reuniones de Política Monetaria del Banco Central de Chile entre 2000 y 2015: quién habló, cuándo y con qué orientación (hawkish, dovish, neutral) según un modelo de lenguaje.",
+    "description": "Exploración interactiva (scrollytelling 3D) de las actas de las Reuniones de Política Monetaria del Banco Central de Chile entre 2005 y 2015: quién habló, cuándo y con qué orientación (hawkish, dovish, neutral) según un modelo de lenguaje.",
     "image": "https://joako0o.github.io/D3-test-/og-image.jpg",
     "about": [
       { "@type": "Thing", "name": "Política monetaria" },
@@ -45,7 +45,7 @@
     "mainEntity": {
       "@type": "Dataset",
       "name": "Fragmentos de las actas de Reuniones de Política Monetaria del Banco Central de Chile, 2005–2015",
-      "description": "Muestra visual de 99 fragmentos atribuidos a 17 participantes, con fecha, orientación (hawkish/dovish/neutral) y puntaje del clasificador. El corpus de referencia reúne 182 reuniones.",
+      "description": "Muestra visual de 99 fragmentos atribuidos a 37 participantes, trazables a un corpus de 9.725 intervenciones en 132 reuniones de 2005 a 2015, con fecha, orientación (hawkish/dovish/neutral) y score continuo del clasificador.",
       "temporalCoverage": "2005/2015",
       "spatialCoverage": { "@type": "Place", "name": "Chile" },
       "inLanguage": "es",
@@ -434,7 +434,7 @@
             <svg id="wordEvolutionSvg" viewBox="0 0 1000 450" role="img" aria-label="Evolución temporal de palabras asociadas a señales hawkish y dovish"></svg>
           </div>
           <div class="word-evolution-readout" aria-live="polite">
-            <span class="word-evolution-year" id="wordEvolutionYear">2000</span>
+            <span class="word-evolution-year" id="wordEvolutionYear">2005</span>
             <span class="word-evolution-readout-text" id="wordEvolutionReadout">Despl&aacute;zate para seguir las palabras que ganan presencia.</span>
           </div>
         </div>
@@ -582,13 +582,13 @@
       <div class="counters-grid">
         <div class="counter-item" data-counter>
           <div class="counter-kicker">Ventana del corpus</div>
-          <div class="counter-number" data-target="16" data-suffix="">0</div>
-          <div class="counter-label">a&ntilde;os declarados<br><small>2000&ndash;2015</small></div>
+          <div class="counter-number" data-target="11" data-suffix="">0</div>
+          <div class="counter-label">a&ntilde;os del corpus<br><small>2005&ndash;2015</small></div>
         </div>
         <div class="counter-item" data-counter>
           <div class="counter-kicker">Corpus total declarado</div>
-          <div class="counter-number" data-target="182" data-suffix="">0</div>
-          <div class="counter-label">reuniones de referencia</div>
+          <div class="counter-number" data-target="132" data-suffix="">0</div>
+          <div class="counter-label">reuniones en el corpus</div>
         </div>
         <div class="counter-item" data-counter>
           <div class="counter-kicker">Muestra visual</div>
@@ -597,11 +597,11 @@
         </div>
         <div class="counter-item" data-counter>
           <div class="counter-kicker">Muestra visual</div>
-          <div class="counter-number" data-target="17" data-suffix="">0</div>
+          <div class="counter-number" data-target="37" data-suffix="">0</div>
           <div class="counter-label">participantes representados</div>
         </div>
       </div>
-      <p class="counters-note">El corpus de referencia y la muestra interactiva no son la misma escala: esta pieza permite seguir 99 fragmentos de 17 participantes; no presenta las 182 reuniones completas.</p>
+      <p class="counters-note">El corpus y la muestra interactiva no son la misma escala: esta pieza permite seguir 99 fragmentos de 37 participantes, elegidos entre 9.725 intervenciones de 132 reuniones (2005–2015); no presenta las actas completas.</p>
     </div>
   </section>
 
@@ -684,9 +684,9 @@
               <div class="corpus-wrap">
                 <div class="corpus-field">
                   <div class="corpus-grid" id="corpusGrid" aria-hidden="true"></div>
-                  <div class="corpus-head" id="corpusHead"><span class="corpus-year" id="corpusYear">2000</span></div>
+                  <div class="corpus-head" id="corpusHead"><span class="corpus-year" id="corpusYear">2005</span></div>
                 </div>
-                <div class="corpus-axis"><span>2000</span><span>2015</span></div>
+                <div class="corpus-axis"><span>2005</span><span>2015</span></div>
                 <div class="corpus-status"><strong id="corpusPct">0%</strong> de la muestra anal&iacute;tica recorrida <span class="corpus-status-note" id="corpusCoverageNote"></span></div>
               </div>
             </div>
@@ -717,15 +717,18 @@
       <h2 class="quotes-title" id="quotesTitle">La lectura termina donde empez&oacute;: en la voz.</h2>
       <p class="quotes-lead">Dos fragmentos para cerrar el recorrido. T&oacute;calos para volver a abrir la cita atribuida en la muestra.</p>
       <div class="quotes-grid">
-        <div class="quote-card hawkish" data-quote data-quote-participant="Vittorio Corbo" data-quote-year="2007" tabindex="0" role="button" aria-label="Abrir cita hawkish de Vittorio Corbo, 13 de Septiembre de 2007.">
+        <!-- Las dos tarjetas salen de js/data/quotes.js por `id` (ver
+             hydrateEpilogueCards en js/main.js): antes eran texto escrito a
+             mano, una de ellas ni existía en el corpus. -->
+        <div class="quote-card hawkish" data-quote data-quote-id="RPM-2007-06-14:1306:1" tabindex="0" role="button" aria-label="Abrir cita hawkish de Jorge Desormeaux Jiménez, 14 de junio de 2007.">
           <div class="quote-tag">Hawkish</div>
-          <div class="quote-text">&ldquo;El registro de inflaci&oacute;n subyacente se mantiene elevado.&rdquo;</div>
-          <div class="quote-author">&mdash; Vittorio Corbo, 13 de Septiembre, 2007</div>
+          <div class="quote-text">&ldquo;Las mayores presiones inflacionarias futuras &hellip; conducir&aacute;n a una modificaci&oacute;n de la trayectoria &oacute;ptima de la tasa de pol&iacute;tica monetaria.&rdquo;</div>
+          <div class="quote-author">&mdash; Jorge Desormeaux Jim&eacute;nez, 14 de junio, 2007</div>
         </div>
-        <div class="quote-card dovish" data-quote data-quote-participant="Jos&eacute; De Gregorio" data-quote-year="2009" tabindex="0" role="button" aria-label="Abrir cita dovish de Jos&eacute; De Gregorio, 7 de Mayo de 2009.">
+        <div class="quote-card dovish" data-quote data-quote-id="RPM-2009-03-12:2438:2" tabindex="0" role="button" aria-label="Abrir cita dovish del Consejo del Banco Central de Chile, 12 de marzo de 2009.">
           <div class="quote-tag">Dovish</div>
-          <div class="quote-text">&ldquo;Las proyecciones de crecimiento han dejado de observar correcciones a la baja.&rdquo;</div>
-          <div class="quote-author">&mdash; Jos&eacute; De Gregorio, 7 de Mayo, 2009</div>
+          <div class="quote-text">&ldquo;El Consejo del Banco Central de Chile acord&oacute; reducir la tasa de inter&eacute;s de pol&iacute;tica monetaria en 250 puntos base, hasta 2,25% anual.&rdquo;</div>
+          <div class="quote-author">&mdash; Consejo del Banco Central de Chile, 12 de marzo, 2009</div>
         </div>
       </div>
     </div>
@@ -736,7 +739,7 @@
     <p class="closing-text" data-closing>
       Convertir la palabra en dato abre una fuente nueva de informaci&oacute;n:
       lo que se dijo a puerta cerrada, cruzado con los indicadores macroecon&oacute;micos
-      de cada momento, para leer diecis&eacute;is a&ntilde;os de pol&iacute;tica
+      de cada momento, para leer once a&ntilde;os de pol&iacute;tica
       monetaria en una econom&iacute;a emergente.
     </p>
     <a href="#hero" class="closing-cta" data-closing>Volver al comienzo &uarr;</a>

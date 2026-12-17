@@ -10,6 +10,7 @@
  */
 import { voiceFocus, pinQuote } from '../core/interaction-state.js';
 import { TOPIC_DEFINITIONS, normalizeTopicText, topicHasTerm } from '../data/topics.js';
+import { PERIOD_START, PERIOD_END } from '../core/period.js';
 
 
 export function initVoiceExplorer({ quotes, openQuote, closeQuotePanel }) {
@@ -41,11 +42,11 @@ export function initVoiceExplorer({ quotes, openQuote, closeQuotePanel }) {
   const grouped = new Map();
   let excludedVoiceRows = 0;
   quotes.forEach((q, index) => {
-    /* Mismo criterio que el navegador de actas: el registro 1985 del
-       fixture no se mezcla con el período declarado 2000–2015. Se
+    /* Mismo criterio que el navegador de actas: un registro fuera del
+       período real del corpus (2005–2015) no se mezcla en la muestra. Se
        contabiliza aparte y se informa en el meta del directorio. */
     const year = getSourceYear(q);
-    if (!Number.isFinite(year) || year < 2000 || year > 2015) {
+    if (!Number.isFinite(year) || year < PERIOD_START || year > PERIOD_END) {
       excludedVoiceRows += 1;
       return;
     }
