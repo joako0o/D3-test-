@@ -66,12 +66,6 @@ export function clearSelection() {
    `quoteIndex` es la cita concreta que el panel de detalle tiene abierta. */
 export const voiceFocus = { participant: null, rendered: null, quoteIndex: -1 };
 
-/* ── Escalas del mapa de intervenciones ──────────────────────────────────
-   Las calcula la sección de D3 y las reutiliza la nube de partículas para
-   colocarse sobre las mismas coordenadas: así el paso del plano factual a la
-   nube es el mismo dato, no dos geometrías parecidas. */
-export const axesState = { scales: {} };
-
 /* ── A dónde vuelve el foco al cerrar el panel de cita ───────────────────
    Requisito de accesibilidad: cerrar con ✕ o Escape tiene que devolver el
    foco al elemento que abrió el panel, no al principio del documento. */

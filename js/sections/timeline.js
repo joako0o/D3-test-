@@ -1,19 +1,17 @@
 /* timeline.js — "Orientación por año": el plano general del Acto V.
  *
- * Dos series que antes se confundían en una sola:
- *   · «Corpus completo» — tono anual del corpus de 9.725 intervenciones
- *     (window.CORPUS.anios, de data/fase-2). VIVE ENTRE ±0,25: 9 de cada 10
- *     intervenciones son neutrales, así que el promedio se queda cerca de cero.
- *   · «Fragmentos citados» — el índice exploratorio (hawkish − dovish) / total
- *     de los fragmentos de quotes.js que la pieza cita, que se mueve entre ±0,9.
- *     Es una capa visual (ilustrar cada señal), no la muestra analítica: los
- *     resultados se calculan sobre el corpus completo.
+ * Una sola serie: el tono anual del CORPUS COMPLETO (9.725 intervenciones;
+ * window.CORPUS.anios, de data/fase-2). Se mide como (hawkish − dovish) sobre
+ * el total de intervenciones de cada año, incluidas las neutrales (9 de cada
+ * 10), así que la curva vive entre ±0,25 y no en ±1. La escala Y se ajusta al
+ * rango real de los datos y la nota lo declara: el score del modelo no está
+ * calibrado.
  *
- * Antes el eje era fijo ±1 para todo: la serie real parecía una línea plana
- * pegada al cero. Ahora cada modo usa una escala ajustada a SUS datos
- * (`d3.scaleLinear().domain(...).nice()`), y el eje se rotula con la métrica
- * que se está dibujando. El cambio de modo no mezcla escalas: nunca se leen
- * dos series sobre el mismo eje sin decirlo.
+ * Hasta ahora había un conmutador con una segunda serie («Fragmentos
+ * citados», el índice de los extractos de quotes.js). Se retiró: esos 99
+ * fragmentos son un recurso visual, no la muestra analítica, y ofrecerlos
+ * junto a la serie oficial sugería dos lecturas comparables del mismo eje.
+ * El muestreo visual se explica en El método, donde sí corresponde.
  *
  * Sección autocontenida: DOM + D3 + GSAP. No toca la escena 3D.
  */
@@ -23,28 +21,16 @@ import { getViewportSize } from '../core/viewport.js?v=2';
 import { PERIOD_START, PERIOD_END, PERIOD_DATE_START, PERIOD_DATE_END } from '../core/period.js';
 import { corpusYears, corpusSummary } from '../core/utils.js';
 
-let quotes = [];
-
-const MODE_COPY = {
-  corpus: {
-    aria: 'Tono anual del corpus completo: (hawkish − dovish) sobre el total de intervenciones de cada año',
-    note: (summary) =>
-      `Serie oficial del corpus: <strong>(hawkish − dovish) / total de intervenciones del año</strong> sobre las ` +
-      `${summary ? summary.filas.toLocaleString('es-CL') : '9.725'} intervenciones (incluye las neutrales, que son ` +
-      `${summary && summary.filas ? ((summary.neutral / summary.filas) * 100).toFixed(1).replace('.', ',') : '90,8'} %). ` +
-      `El <em>score</em> del modelo no está calibrado: la escala se ajusta a los datos (±0,3), no a ±1.`,
-  },
-  muestra: {
-    aria: 'Índice por año de los fragmentos citados en la pieza',
-    note: () =>
-      `Índice de los <strong>fragmentos citados</strong>: (hawkish − dovish) / fragmentos con etiqueta de cada año. ` +
-      `Son extractos elegidos para ilustrar cada señal, no la muestra analítica: se dibuja sobre su propia escala (±1).`,
-  },
+const SERIES_COPY = {
+  aria: 'Tono anual del corpus completo: (hawkish − dovish) sobre el total de intervenciones de cada año',
+  note: (summary) =>
+    `Serie oficial del corpus: <strong>(hawkish − dovish) / total de intervenciones del año</strong> sobre las ` +
+    `${summary ? summary.filas.toLocaleString('es-CL') : '9.725'} intervenciones (incluye las neutrales, que son ` +
+    `${summary && summary.filas ? ((summary.neutral / summary.filas) * 100).toFixed(1).replace('.', ',') : '91,2'} %). ` +
+    `El <em>score</em> del modelo no está calibrado: la escala se ajusta a los datos (±0,3), no a ±1.`,
 };
 
-export function initTimeline(quotesData = []) {
-  quotes = quotesData;
-
+export function initTimeline() {
   const timelineTitle = document.querySelector('[data-timeline-title]');
   gsap.fromTo(timelineTitle,
     { opacity: 0, y: 20 },
@@ -72,51 +58,10 @@ export function initTimeline(quotesData = []) {
       total: row.n,
       reuniones: row.reuniones,
     }));
-  const hasCorpus = corpusSeries.length === years.length;
-
-  /* ── Serie B: muestra curada (quotes.js) ────────────────────────────── */
-  const byYear = new Map(years.map((year) => [year, { hawkish: 0, dovish: 0, neutral: 0, total: 0 }]));
-  const sourceYear = (q) => {
-    const match = String(q.date || '').match(/^(\d{4})/);
-    return match ? Number(match[1]) : Number(q.year);
-  };
-  quotes.forEach((q) => {
-    const year = sourceYear(q);
-    const bucket = byYear.get(year);
-    if (!bucket) return;
-    const tone = ['hawkish', 'dovish', 'neutral'].includes(q.label) ? q.label : 'neutral';
-    bucket[tone] += 1;
-    bucket.total += 1;
-  });
-  const sampleSeries = years
-    .filter((year) => byYear.get(year).total > 0)
-    .map((year) => {
-      const bucket = byYear.get(year);
-      return {
-        year,
-        date: new Date(year, 6, 1),
-        value: (bucket.hawkish - bucket.dovish) / bucket.total,
-        h: bucket.hawkish,
-        d: bucket.dovish,
-        n_: bucket.neutral,
-        total: bucket.total,
-      };
-    });
-
-  let mode = hasCorpus ? 'corpus' : 'muestra';
   let timelineBuilt = false;
   let timelinePath = null;
   let timelineTotalLen = 0;
   let render = () => {};
-
-  const modeButtons = document.querySelectorAll('[data-timeline-mode]');
-  const syncModeButtons = () => {
-    modeButtons.forEach((button) => {
-      const active = button.dataset.timelineMode === mode;
-      button.classList.toggle('is-active', active);
-      button.setAttribute('aria-pressed', String(active));
-    });
-  };
 
   function buildTimeline() {
     const container = document.getElementById('timelineContainer');
@@ -136,9 +81,9 @@ export function initTimeline(quotesData = []) {
     const innerW = width - margin.left - margin.right;
     const innerH = height - margin.top - margin.bottom;
 
-    const series = mode === 'corpus' ? corpusSeries : sampleSeries;
+    const series = corpusSeries;
     const byYearSeries = new Map(series.map((row) => [row.year, row]));
-    const copy = MODE_COPY[mode];
+    const copy = SERIES_COPY;
 
     if (noteEl) noteEl.innerHTML = copy.note(corpusSummary());
 
@@ -163,9 +108,9 @@ export function initTimeline(quotesData = []) {
     const extent = d3.max(series, (row) => Math.abs(row.value)) || 0.1;
     const y = d3.scaleLinear()
       .domain([-extent, extent])
-      .nice(mode === 'corpus' ? 5 : 4)
+      .nice(5)
       .range([innerH, 0]);
-    const decimals = mode === 'corpus' ? 2 : 1;
+    const decimals = 2;
 
     g.append('g')
       .attr('transform', `translate(0,${innerH})`)
@@ -191,7 +136,7 @@ export function initTimeline(quotesData = []) {
       .style('stroke', 'rgba(255,255,255,0.15)')
       .style('stroke-dasharray', '4,4');
 
-    const gradientId = `lineGrad-${mode}`;
+    const gradientId = 'lineGrad';
     const gradient = svg.append('defs').append('linearGradient')
       .attr('id', gradientId).attr('x1', '0%').attr('x2', '100%');
     gradient.append('stop').attr('offset', '0%').attr('stop-color', '#8ab4f8');
@@ -234,9 +179,8 @@ export function initTimeline(quotesData = []) {
       .style('stroke', '#0a0e1a')
       .style('stroke-width', 2)
       .style('opacity', 0.95);
-    points.append('title').text((d) => (mode === 'corpus'
-      ? `${d.year}: tono ${d.value >= 0 ? '+' : ''}${d.value.toFixed(3)} · ${d.total.toLocaleString('es-CL')} intervenciones (H ${d.h} / D ${d.d} / N ${d.n_}) · ${d.reuniones} reuniones`
-      : `${d.year}: índice ${d.value >= 0 ? '+' : ''}${d.value.toFixed(2)} · ${d.total} fragmentos (H ${d.h} / D ${d.d} / N ${d.n_})`));
+    points.append('title').text((d) =>
+      `${d.year}: tono ${d.value >= 0 ? '+' : ''}${d.value.toFixed(3)} · ${d.total.toLocaleString('es-CL')} intervenciones (H ${d.h} / D ${d.d} / N ${d.n_}) · ${d.reuniones} reuniones`);
 
     /* Etiquetas de valor en cada punto: con la escala ajustada son legibles
        y evitan que el lector tenga que adivinar si +0,06 es mucho o poco.
@@ -262,11 +206,11 @@ export function initTimeline(quotesData = []) {
     g.append('text')
       .attr('class', 'timeline-direction timeline-direction--high')
       .attr('x', innerW).attr('y', 12).attr('text-anchor', 'end')
-      .text(mode === 'corpus' ? 'restrictivo +' : 'hawkish +');
+      .text('restrictivo +');
     g.append('text')
       .attr('class', 'timeline-direction timeline-direction--low')
       .attr('x', innerW).attr('y', innerH - 6).attr('text-anchor', 'end')
-      .text(mode === 'corpus' ? 'expansivo −' : 'dovish −');
+      .text('expansivo −');
 
     /* Eventos macro importantes */
     const events = [
@@ -293,19 +237,6 @@ export function initTimeline(quotesData = []) {
       timelinePath.attr('stroke-dashoffset', timelineTotalLen * (1 - progress));
     };
   }
-
-  modeButtons.forEach((button) => {
-    button.addEventListener('click', () => {
-      const next = button.dataset.timelineMode;
-      if (next === mode || !['corpus', 'muestra'].includes(next)) return;
-      if (next === 'corpus' && !hasCorpus) return;
-      mode = next;
-      syncModeButtons();
-      buildTimeline();
-      render(1);
-    });
-  });
-  syncModeButtons();
 
   ScrollTrigger.create({
     trigger: '#stageTimeline',

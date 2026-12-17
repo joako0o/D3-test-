@@ -157,3 +157,45 @@ positivo = hawkish, negativo = dovish).
 > `python3 scripts/build-particle-quotes.py` desde
 > `data/fase-2/candidatos-particulas.csv` y `candidatos-crisis.csv`. El badge
 > «PROTOTIPO · DATOS DE PRUEBA» se retiró de la pieza.
+
+---
+
+## 6. Recorte de 2026-12 — estructura vigente
+
+El diagnóstico de arriba se aplicó y, tras revisar el recorrido completo, se
+retiraron las secciones que repetían una idea o la contaban dentro de un pin.
+
+Orden real de `index.html` hoy (8 `<section>` + 1 índice fijo):
+
+| # | Sección | Kicker visible | Qué hace |
+|---|---|---|---|
+| 0 | `hero` | — | la moneda y el título |
+| 1 | `stageObjective` | Acto II · La reunión | qué es una RPM |
+| 2 | `stageRoom` | Acto III · La sala | el acta contiene más de lo que creemos |
+| 3 | `stagePipeline` | Acto IV · El método | idea + dos señales + tres pasos verticales |
+| 4 | `stageResults` | Acto V · Resultados | portada: alcance del corpus y sus cifras |
+| 5 | `stageTimeline` | Acto V · El plano general | tono anual del corpus (una serie) |
+| 6 | `stageVoices` | Acto V · Las voces | directorio y perfil de consejeros |
+| 7 | `stageActs` | Acto V · Navegador de actas | de la señal a la fuente |
+| 8 | `stageClosing` | — | cifras, dos citas y vuelta al comienzo |
+| — | `#chapterRail` | — | índice fijo de los siete capítulos numerados (02–08) |
+
+Retiradas en este recorte, con su motivo:
+
+- `stageHook` — se fusionó con `stagePipeline`: eran dos bloques con pin que
+  decían lo mismo. La frase de método y las dos señales viven ahora en el
+  encabezado de `stagePipeline`.
+- `stageCounters` — la rejilla de cifras se absorbió en `stageResults`, que es
+  donde «alcance del corpus» significa algo porque lo que sigue son resultados.
+- `stageAxes` — mapa de intervenciones. Dependía de un SVG de D3 fijo sobre la
+  escena y de un puente de escalas (`axesState.scales`) que ataba la nube de
+  partículas al gráfico. Retirarlo deja el relato de partículas autocontenido.
+- `stageWordEvolution` — la huella de vocabulario duplicaba lo que ya cuenta
+  `stageTimeline` y el perfil temático de `stageVoices`.
+- `stageQuotes` — el epílogo de dos tarjetas se redujo a las mismas dos
+  tarjetas dentro de `stageClosing` (misma hidratación por `data-quote-id`).
+- Panel 04 del pipeline (trazabilidad) — `stageActs` ya demuestra ese mismo
+  recorrido con datos reales.
+- Conmutador «Corpus completo / Fragmentos citados» de `stageTimeline` — los
+  99 fragmentos son un recurso visual, no una segunda muestra comparable; el
+  muestreo se explica en `stagePipeline` (paso 02).

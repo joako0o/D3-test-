@@ -3,18 +3,18 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>In the room where monetary policy happens: Learning from a Decade of Central Bank Deliberation in Chile</title>
+  <title>En la sala donde ocurre la política monetaria: once años de deliberación del Banco Central de Chile</title>
 
   <meta name="description" content="Exploración interactiva de once años de reuniones de política monetaria en Chile (2005–2015). Un scrollytelling 3D con datos, gráficos y citas del Banco Central." />
   <meta name="theme-color" content="#0a0e1a" />
-  <meta property="og:title" content="In the room where monetary policy happens: Learning from a Decade of Central Bank Deliberation in Chile" />
+  <meta property="og:title" content="En la sala donde ocurre la política monetaria: once años de deliberación del Banco Central de Chile" />
   <meta property="og:description" content="Exploración interactiva de once años de reuniones de política monetaria en Chile (2005–2015)." />
   <meta property="og:type" content="website" />
   <meta property="og:locale" content="es_CL" />
-  <meta property="og:site_name" content="In the room where monetary policy happens" />
+  <meta property="og:site_name" content="En la sala donde ocurre la política monetaria" />
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="In the room where monetary policy happens" />
-  <meta name="twitter:description" content="Una década de deliberación del Banco Central de Chile (2005–2015), leída con un modelo de lenguaje: cada partícula es un fragmento de lo que se dijo a puerta cerrada." />
+  <meta name="twitter:title" content="En la sala donde ocurre la política monetaria" />
+  <meta name="twitter:description" content="Once años de deliberación del Banco Central de Chile (2005–2015), leídos con un modelo de lenguaje: cada partícula es una intervención de lo que se dijo a puerta cerrada." />
   <meta name="robots" content="index, follow, max-image-preview:large" />
   <!-- Datos estructurados (schema.org): le dicen al buscador QUÉ es esta página
        —una visualización de datos sobre un corpus de actas— y de dónde salen
@@ -23,8 +23,8 @@
   {
     "@context": "https://schema.org",
     "@type": "WebPage",
-    "name": "In the room where monetary policy happens: Learning from a Decade of Central Bank Deliberation in Chile",
-    "alternateName": "Una década de deliberación del Banco Central de Chile · 2005–2015",
+    "name": "En la sala donde ocurre la política monetaria: once años de deliberación del Banco Central de Chile",
+    "alternateName": "Actas de las Reuniones de Política Monetaria · 2005–2015",
     "inLanguage": "es-CL",
     "description": "Exploración interactiva (scrollytelling 3D) de las actas de las Reuniones de Política Monetaria del Banco Central de Chile entre 2005 y 2015: quién habló, cuándo y con qué orientación (hawkish, dovish, neutral) según un modelo de lenguaje.",
     "about": [
@@ -76,7 +76,7 @@
        y `npm run check` avisa si quedó viejo. Ver scripts/build-css.mjs y
        css/README.md. Las fuentes siguen siendo self-hosted: sin Google Fonts,
        el render no cambia entre local, CI y producción y funciona offline. -->
-  <link rel="stylesheet" href="css/bundle.css?v=45" />
+  <link rel="stylesheet" href="css/bundle.css?v=54" />
 
   <!-- UNA SOLA ENTRADA DE JS: js/app.js es el bundle de main.js + three.js
        (tree-shaken desde el fuente modular) + addons + core/scene/sections,
@@ -92,7 +92,7 @@
        El <script type=module> real vive al final del <body> (el bundle
        depende de los vendor con `defer`, que se ejecutan en orden de
        documento); aquí solo se ADELANTA la descarga. -->
-  <link rel="modulepreload" href="js/app.js?v=7" />
+  <link rel="modulepreload" href="js/app.js?v=8" />
 
   <!-- Los dos GLB que siempre se usan (moneda y puerta): se empiezan a bajar
        mientras el JS aún se está parseando, no después. La URL (query
@@ -180,6 +180,24 @@
        `transform-origin: 0 50%` para que crezca de izquierda a derecha igual
        que antes. Quien escribe el valor es updateScrubber() en js/main.js. -->
   <div id="progressBar" role="progressbar" aria-label="Progreso de lectura" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" style="position: fixed; top: 0; left: 0; width: 100%; height: 2px; background: linear-gradient(90deg, var(--color-gold), var(--color-dovish)); z-index: 9999; transform: scaleX(0); transform-origin: 0 50%; transition: transform 0.1s ease-out;"></div>
+
+  <!-- Rail de capítulos. Con 14 secciones y ~25 pantallas de scroll, volver
+       a «Resultados» era recorrer doce pantallas: NN/g documenta que el
+       scrolljacking largo desorienta y que sin navegación persistente cuesta
+       escapar. Seis destinos, fijos a la derecha en escritorio y en una tira
+       horizontal inferior en móvil; se oculta en el hero y sin JavaScript
+       (noscript.css). La activación la gobierna js/sections/chapter-rail.js. -->
+  <nav id="chapterRail" class="chapter-rail" aria-label="Capítulos de la lectura" hidden>
+    <ol class="chapter-rail-list">
+      <li><a class="chapter-rail-link" href="#stageObjective" data-chapter="stageObjective"><span class="chapter-rail-num" aria-hidden="true">02</span><span class="chapter-rail-label">La reuni&oacute;n</span></a></li>
+      <li><a class="chapter-rail-link" href="#stageRoom" data-chapter="stageRoom"><span class="chapter-rail-num" aria-hidden="true">03</span><span class="chapter-rail-label">La sala</span></a></li>
+      <li><a class="chapter-rail-link" href="#stagePipeline" data-chapter="stagePipeline"><span class="chapter-rail-num" aria-hidden="true">04</span><span class="chapter-rail-label">El m&eacute;todo</span></a></li>
+      <li><a class="chapter-rail-link" href="#stageResults" data-chapter="stageResults"><span class="chapter-rail-num" aria-hidden="true">05</span><span class="chapter-rail-label">Resultados</span></a></li>
+      <li><a class="chapter-rail-link" href="#stageVoices" data-chapter="stageVoices"><span class="chapter-rail-num" aria-hidden="true">06</span><span class="chapter-rail-label">Las voces</span></a></li>
+      <li><a class="chapter-rail-link" href="#stageActs" data-chapter="stageActs"><span class="chapter-rail-num" aria-hidden="true">07</span><span class="chapter-rail-label">Las actas</span></a></li>
+      <li><a class="chapter-rail-link" href="#stageClosing" data-chapter="stageClosing"><span class="chapter-rail-num" aria-hidden="true">08</span><span class="chapter-rail-label">Cierre</span></a></li>
+    </ol>
+  </nav>
 
   <!-- Section indicator -->
   <div id="sectionIndicator" style="position: fixed; top: 16px; left: 50%; transform: translateX(-50%); z-index: 9999; font-family: var(--font-body); font-size: 10px; letter-spacing: 3px; text-transform: uppercase; color: var(--color-text-muted); opacity: 0; transition: opacity 0.3s; pointer-events: none;">hero</div>
@@ -278,8 +296,8 @@
   </noscript>
   <div class="hero" id="hero">
     <div class="hero-title">
-      <h1>In the room where monetary policy happens:<br>Learning from a Decade of Central Bank Deliberation in Chile</h1>
-      <p>Una d&eacute;cada de deliberaci&oacute;n del Banco Central de Chile &middot; 2005&ndash;2015</p>
+      <h1>En la sala donde ocurre la pol&iacute;tica monetaria:<br>once a&ntilde;os de deliberaci&oacute;n del Banco Central de Chile</h1>
+      <p>Actas de las Reuniones de Pol&iacute;tica Monetaria &middot; 2005&ndash;2015</p>
     </div>
     <div class="scroll-hint" id="scrollHint">
       <span>Scroll</span>
@@ -337,26 +355,20 @@
     </nav>
   </section>
 
-  <!-- ═══════ Stage — Hook (Acto IV: El método) ═══════ -->
-  <section id="stageHook" style="position: relative; width: 100%; height: 200vh; pointer-events: none;">
-    <div class="sticky-container" style="position: sticky; top: 0; left: 0; width: 100%; height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 10;" id="textParticleSection">
-      
-      <!-- TÍTULO -->
-      <span class="act-kicker">Acto 3 &middot; El m&eacute;todo</span>
-      <h2 data-hook style="font-family: var(--font-body); font-size: var(--fs-h3); font-weight: 600; text-transform: uppercase; letter-spacing: 4px; color: var(--color-text-secondary); margin-bottom: 1.4rem;">
-        El M&eacute;todo
-      </h2>
-
-      <!-- TEXTO PRINCIPAL -->
-      <div class="hook-inner" id="hookContent">
-        <p class="hook-lead">
-          El modelo no lee el acta como un documento.<br>
-          La convierte en <span class="hook-signal">se&ntilde;ales.</span>
-        </p>
-
-        <p class="hook-caption">Dos lecturas, un mismo texto</p>
-
-        <div class="hook-divider"><span></span></div>
+  <!-- ═══════ Stage — El método (Acto IV) ═══════ -->
+  <!-- Antes eran DOS bloques que decían lo mismo: el hook «El método»
+       (200vh con pin: título + dos tarjetas de señal) y el pipeline
+       horizontal de cuatro paneles. El carrusel obligaba a leer dentro de
+       un pin, cortaba los paneles vecinos a media palabra en móvil y
+       repetía en el paso 04 lo que ya demuestra el navegador de actas.
+       Ahora es una sola sección en flujo normal: la idea en el encabezado
+       y tres pasos verticales (fuente → criterio → clasificación). -->
+  <section class="stage-pipeline" id="stagePipeline" aria-labelledby="pipeTitle">
+    <div class="pipe-shell">
+      <header class="pipe-header">
+        <div class="pipe-kicker">Acto IV &middot; El m&eacute;todo</div>
+        <h2 id="pipeTitle">El modelo no lee el acta como un documento.<br>La convierte en <em>se&ntilde;ales</em>.</h2>
+        <p class="pipe-lead">Dos lecturas, un mismo texto: el modelo no juzga intenciones; ordena lo que se dijo y devuelve una orientaci&oacute;n.</p>
 
         <div class="signal-list">
           <article class="signal-card signal-card--hawkish">
@@ -385,151 +397,87 @@
         </div>
 
         <p class="hook-footnote">El mismo acta puede contener elementos hawkish y dovish. El an&aacute;lisis determina cu&aacute;l orientaci&oacute;n domina la decisi&oacute;n de pol&iacute;tica monetaria.</p>
-      </div>
-      
-    </div>
-  </section>
-
-  <!-- ═══════ Stage — Pipeline del método (Acto IV) ═══════ -->
-  <section class="stage-pipeline" id="stagePipeline">
-    <div class="pipeline-pin-wrapper">
-      <header class="pipe-header">
-        <div class="pipe-kicker">Acto IV &middot; Metodolog&iacute;a</div>
-        <h2>De la fuente <em>a la trazabilidad</em></h2>
       </header>
 
-      <div class="pipe-viewport">
-        <div class="pipe-track" id="pipeTrack">
+      <ol class="pipe-steps">
+        <!-- 01 · Fuente -->
+        <li class="pipe-step" data-pipe-step="1">
+          <span class="pipe-index" aria-hidden="true">01</span>
+          <div class="pipe-body">
+            <div class="pipe-label">Fuente</div>
+            <h3>Las actas, tal como fueron registradas</h3>
+            <p class="pipe-p">El corpus reúne 9.725 intervenciones en 132 reuniones; cada fragmento de la pieza conserva fecha, participante, texto y acta para volver a la fuente.</p>
+            <div class="doc-card">
+              <div class="doc-head"><span>Acta &middot; Sesi&oacute;n de Pol&iacute;tica Monetaria</span><span>2007</span></div>
+              <span class="doc-line"><span>&hellip;el alza del IPC sorprendi&oacute; al alza y la lectura de</span></span>
+              <span class="doc-line"><span>inflaci&oacute;n subyacente se mantiene elevada. El riesgo de</span></span>
+              <span class="doc-line"><span>inflaci&oacute;n domina el panorama&hellip;</span></span>
+            </div>
+            <div class="word-meter">
+              <strong id="wordCount">0</strong>
+              <span>palabras en los fragmentos de ejemplo</span>
+            </div>
+          </div>
+        </li>
 
-          <!-- 01 · Fuente -->
-          <article class="pipe-panel">
-            <span class="pipe-index">01</span>
-            <div class="pipe-body">
-              <div class="pipe-label">Fuente</div>
-              <h3>Las actas, tal como fueron registradas</h3>
-              <p class="pipe-p">El corpus reúne 9.725 intervenciones en 132 reuniones; cada fragmento de la pieza conserva fecha, participante, texto y acta para volver a la fuente.</p>
-              <div class="doc-card">
-                <div class="doc-head"><span>Acta &middot; Sesi&oacute;n de Pol&iacute;tica Monetaria</span><span>2007</span></div>
-                <span class="doc-line"><span>&hellip;el alza del IPC sorprendi&oacute; al alza y la lectura de</span></span>
-                <span class="doc-line"><span>inflaci&oacute;n subyacente se mantiene elevada. El riesgo de</span></span>
-                <span class="doc-line"><span>inflaci&oacute;n domina el panorama&hellip;</span></span>
-              </div>
-              <div class="word-meter">
-                <strong id="wordCount">0</strong>
-                <span>palabras en los fragmentos de ejemplo</span>
+        <!-- 02 · Criterio y ejemplos -->
+        <li class="pipe-step" data-pipe-step="2">
+          <span class="pipe-index" aria-hidden="true">02</span>
+          <div class="pipe-body">
+            <div class="pipe-label">Criterio / ejemplos</div>
+            <h3>Ejemplos que orientan la lectura</h3>
+            <p class="pipe-p">Cada registro ya lleva una etiqueta observable: hawkish, dovish o neutral. La gu&iacute;a few-shot usa ejemplos para la consulta; no entrena un modelo general.</p>
+            <div class="seed-grid" id="seedGrid" aria-hidden="true"></div>
+            <div class="word-meter" style="margin-top:14px">
+              <strong id="seedCount">0</strong>
+              <span>fragmentos citados que orientan la lectura</span>
+            </div>
+          </div>
+        </li>
+
+        <!-- 03 · Clasificación guiada -->
+        <li class="pipe-step" data-pipe-step="3">
+          <span class="pipe-index" aria-hidden="true">03</span>
+          <div class="pipe-body">
+            <div class="pipe-label">Clasificaci&oacute;n guiada</div>
+            <h3>Cada fragmento recibe una se&ntilde;al exploratoria</h3>
+            <p class="pipe-p">El modelo compara un fragmento nuevo con el criterio de referencia y devuelve una orientaci&oacute;n y un <em>score</em> continuo entre &minus;1 y +1. Ese <em>score</em> no est&aacute; calibrado: no es una probabilidad ni una medida de acierto.</p>
+            <div class="frag">&laquo;el riesgo de inflaci&oacute;n domina el panorama&raquo;</div>
+            <div class="verdict-row">
+              <span class="verdict" id="verdictStamp">Hawkish</span>
+              <div class="confidence">
+                <div class="bar"><i id="confBar"></i></div>
+                <div class="cap">score del ejemplo <span id="confVal">0.00</span></div>
               </div>
             </div>
-          </article>
-
-          <!-- 02 · Criterio y ejemplos -->
-          <article class="pipe-panel">
-            <span class="pipe-index">02</span>
-            <div class="pipe-body">
-              <div class="pipe-label">Criterio / ejemplos</div>
-              <h3>Ejemplos que orientan la lectura</h3>
-              <p class="pipe-p">Cada registro ya lleva una etiqueta observable: hawkish, dovish o neutral. La guía few-shot usa ejemplos para la consulta; no entrena un modelo general.</p>
-              <div class="seed-grid" id="seedGrid" aria-hidden="true"></div>
-              <div class="word-meter" style="margin-top:14px">
-                <strong id="seedCount">0</strong>
-                <span>fragmentos etiquetados en la pieza</span>
-              </div>
+            <div class="pipe-meta">
+              <span class="data-tag hawkish">Hawkish</span>
+              <span class="data-tag dovish">Dovish</span>
+              <span class="data-tag neutral">Neutral</span>
             </div>
-          </article>
-
-          <!-- 03 · Clasificación guiada -->
-          <article class="pipe-panel">
-            <span class="pipe-index">03</span>
-            <div class="pipe-body">
-              <div class="pipe-label">Clasificaci&oacute;n guiada</div>
-              <h3>Cada fragmento recibe una se&ntilde;al exploratoria</h3>
-              <p class="pipe-p">El modelo compara un fragmento nuevo con el criterio de referencia y devuelve una orientaci&oacute;n y un <em>score</em> continuo entre &minus;1 y +1. Ese <em>score</em> no est&aacute; calibrado: no es una probabilidad ni una medida de acierto.</p>
-              <div class="frag">&laquo;el riesgo de inflaci&oacute;n domina el panorama&raquo;</div>
-              <div class="verdict-row">
-                <span class="verdict" id="verdictStamp">Hawkish</span>
-                <div class="confidence">
-                  <div class="bar"><i id="confBar"></i></div>
-                  <div class="cap">score del ejemplo <span id="confVal">0.00</span></div>
-                </div>
-              </div>
-              <div class="pipe-meta">
-                <span class="data-tag hawkish">Hawkish</span>
-                <span class="data-tag dovish">Dovish</span>
-                <span class="data-tag neutral">Neutral</span>
-              </div>
-            </div>
-          </article>
-
-          <!-- 04 · Revisión y trazabilidad -->
-          <article class="pipe-panel pipe-panel--wide">
-            <span class="pipe-index">04</span>
-            <div class="pipe-body">
-              <div class="pipe-label">Revisi&oacute;n / trazabilidad</div>
-              <h3>La salida vuelve a la fuente</h3>
-              <p class="pipe-p">El recorrido ordena las intervenciones por fecha; cada señal conserva el camino hasta el participante, el fragmento y el acta. Los a&ntilde;os sin registros no se rellenan.</p>
-              <div class="corpus-wrap">
-                <div class="corpus-field">
-                  <div class="corpus-grid" id="corpusGrid" aria-hidden="true"></div>
-                  <div class="corpus-head" id="corpusHead"><span class="corpus-year" id="corpusYear">2005</span></div>
-                </div>
-                <div class="corpus-axis"><span>2005</span><span>2015</span></div>
-                <div class="corpus-status"><strong id="corpusPct">0%</strong> de las intervenciones recorridas <span class="corpus-status-note" id="corpusCoverageNote"></span></div>
-              </div>
-            </div>
-          </article>
-
-        </div>
-      </div>
-
-      <div class="pipe-rail" id="pipeRail">
-        <span class="rail-node active">01</span><span class="rail-seg"><i></i></span><span class="rail-node">02</span><span class="rail-seg"><i></i></span><span class="rail-node">03</span><span class="rail-seg"><i></i></span><span class="rail-node">04</span>
-      </div>
-    </div>
-  </section>
-
-  <!-- ═══════ Stage — Alcance de los datos (cierre de metodología) ═══════ -->
-  <section class="stage-counters" id="stageCounters">
-    <div class="counters-wrap">
-      <span class="act-kicker">Acto IV &middot; Metodolog&iacute;a</span>
-      <div class="counters-kicker">El alcance de los datos</div>
-      <div class="counters-grid">
-        <div class="counter-item" data-counter>
-          <div class="counter-kicker">Ventana</div>
-          <div class="counter-number" data-target="11" data-suffix="">0</div>
-          <div class="counter-label">a&ntilde;os del corpus<br><small>2005&ndash;2015</small></div>
-        </div>
-        <div class="counter-item" data-counter>
-          <div class="counter-kicker">Reuniones</div>
-          <div class="counter-number" data-target="132" data-suffix="">0</div>
-          <div class="counter-label">reuniones en el corpus</div>
-        </div>
-        <div class="counter-item" data-counter>
-          <div class="counter-kicker">Intervenciones</div>
-          <div class="counter-number" data-target="9725" data-suffix="">0</div>
-          <div class="counter-label">intervenciones en el corpus</div>
-        </div>
-        <div class="counter-item" data-counter>
-          <div class="counter-kicker">Actores</div>
-          <div class="counter-number" data-target="55" data-suffix="">0</div>
-          <div class="counter-label">actores en el corpus</div>
-        </div>
-      </div>
-      <p class="counters-note">Todo lo que viene se mide sobre el corpus completo: 9.725 intervenciones de 132 reuniones entre 2005 y 2015, habladas por 55 actores. La pieza cita fragmentos de esas actas; no reproduce las actas completas.</p>
+          </div>
+        </li>
+      </ol>
     </div>
   </section>
 
   <!-- ═══════ Stage — Portada de Resultados (Acto V) ═══════ -->
+  <!-- Absorbe el antiguo stageCounters (11 años · 132 reuniones · 9.725
+       intervenciones · 55 actores): las dos secciones seguidas repetían la
+       misma rejilla de cifras. Aquí es donde «alcance del corpus» significa
+       algo, porque lo que sigue ya son resultados. -->
   <section class="stage-results" id="stageResults" aria-labelledby="resultsTitle">
     <div class="stage-results-inner">
       <span class="act-kicker">Acto V &middot; Resultados</span>
       <h2 class="stage-results-title" id="resultsTitle">Lo que mide el corpus completo.</h2>
-      <p class="stage-results-lead">Hasta aqu&iacute; viste c&oacute;mo se construye la se&ntilde;al. Lo que sigue es qu&eacute; encuentra sobre las 132 reuniones del per&iacute;odo: primero el plano general por a&ntilde;o, despu&eacute;s el mapa de intervenciones, el lenguaje, las voces y, al final, la vuelta al acta.</p>
+      <p class="stage-results-lead">Hasta aqu&iacute; viste c&oacute;mo se construye la se&ntilde;al. Lo que sigue se mide sobre las 132 reuniones del per&iacute;odo, no sobre los fragmentos citados: <strong data-corpus-stat="neutralPct">91,2&thinsp;%</strong> de las intervenciones son neutrales. Primero el plano general por a&ntilde;o, despu&eacute;s las voces y, al final, la vuelta al acta.</p>
       <div class="stage-results-stats" id="resultsStats">
-        <div class="stage-results-stat"><strong data-corpus-stat="filas">9.725</strong><span>intervenciones</span></div>
-        <div class="stage-results-stat"><strong data-corpus-stat="reuniones">132</strong><span>reuniones</span></div>
-        <div class="stage-results-stat"><strong data-corpus-stat="actores">55</strong><span>actores</span></div>
-        <div class="stage-results-stat"><strong data-corpus-stat="neutralPct">90,8&thinsp;%</strong><span>intervenciones neutrales</span></div>
+        <div class="stage-results-stat"><strong data-corpus-stat="anios" data-target="11">11</strong><span>a&ntilde;os &middot; 2005&ndash;2015</span></div>
+        <div class="stage-results-stat"><strong data-corpus-stat="reuniones" data-target="132">132</strong><span>reuniones</span></div>
+        <div class="stage-results-stat"><strong data-corpus-stat="filas" data-target="9725">9.725</strong><span>intervenciones</span></div>
+        <div class="stage-results-stat"><strong data-corpus-stat="actores" data-target="55">55</strong><span>actores</span></div>
       </div>
-      <p class="stage-results-note">El corpus se clasific&oacute; con el modelo W+C+600. El <em>score</em> que aparece en cada fragmento no est&aacute; calibrado: es una se&ntilde;al continua entre &minus;1 (dovish) y +1 (hawkish), no una probabilidad.</p>
+      <p class="stage-results-note">El corpus se clasific&oacute; con el modelo W+C+600. El <em>score</em> que aparece en cada fragmento no est&aacute; calibrado: es una se&ntilde;al continua entre &minus;1 (dovish) y +1 (hawkish), no una probabilidad. La pieza cita fragmentos de esas actas; no reproduce las actas completas.</p>
     </div>
   </section>
 
@@ -538,61 +486,8 @@
     <div class="timeline-pin-wrapper">
       <span class="act-kicker">Acto V &middot; El plano general</span>
       <h2 class="timeline-title" data-timeline-title>Orientaci&oacute;n por a&ntilde;o</h2>
-      <div class="timeline-mode" role="group" aria-label="Serie que muestra el gr&aacute;fico">
-        <button type="button" class="timeline-mode-btn is-active" data-timeline-mode="corpus" aria-pressed="true">Corpus completo &middot; 9.725 intervenciones</button>
-        <button type="button" class="timeline-mode-btn" data-timeline-mode="muestra" aria-pressed="false">Fragmentos citados</button>
-      </div>
       <p class="timeline-note" id="timelineNote"></p>
       <div class="timeline-container" id="timelineContainer"></div>
-    </div>
-  </section>
-
-  <!-- ═══════ Stage — Mapa de intervenciones (#stageAxes) ═══════ -->
-  <section id="stageAxes" aria-labelledby="axesReadingHeading" style="position: relative; width: 100%; height: 150vh; pointer-events: none;">
-    <div class="sticky-container" style="position: sticky; top: 0; left: 0; width: 100%; height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; padding-top: 15vh; z-index: 10;">
-      <div class="axes-reading-key" aria-label="C&oacute;mo leer el mapa de intervenciones">
-        <h2 class="axes-reading-kicker" id="axesReadingHeading">Acto V &middot; Mapa de fragmentos</h2>
-        <span class="axes-reading-copy">Cada punto es un fragmento citado</span>
-        <span class="axes-reading-divider" aria-hidden="true"></span>
-        <span class="axes-reading-direction" aria-label="Direcci&oacute;n del tono. Selecciona un punto para volver a su fecha, voz y fragmento.">
-          <span class="axes-reading-tone axes-reading-tone--hawkish"><strong aria-hidden="true">&uarr;</strong> restrictivo</span>
-          <span class="axes-reading-tone axes-reading-tone--dovish"><strong aria-hidden="true">&darr;</strong> expansivo</span>
-          <span class="axes-reading-trace">clic &rarr; fecha &middot; voz &middot; fragmento</span>
-        </span>
-      </div>
-      <p class="axes-reading-footnote" id="axesReadingFootnote">Eje vertical: <em>score</em> del modelo (&minus;1 dovish &hellip; +1 hawkish; no calibrado). Los puntos son fragmentos citados; la l&iacute;nea tenue marca el tono anual del corpus completo (9.725 intervenciones), que se mantiene cerca de 0 porque 9 de cada 10 intervenciones son neutrales.</p>
-    </div>
-    <div id="d3-canvas" style="position: fixed; inset: 0; pointer-events: none; z-index: 5;"></div>
-  </section>
-
-  <!-- ═══════ Stage — Evolución del lenguaje (Acto V) ═══════ -->
-  <section class="stage-word-evolution" id="stageWordEvolution" aria-labelledby="wordEvolutionTitle">
-    <div class="word-evolution-pin-wrapper">
-      <div class="word-evolution-shell">
-        <header class="word-evolution-intro">
-          <div class="word-evolution-kicker">Acto V · El lenguaje cambia</div>
-          <h2 class="word-evolution-title" id="wordEvolutionTitle">Las palabras tambi&eacute;n se mueven.</h2>
-          <p class="word-evolution-lead">La orientaci&oacute;n de una deliberaci&oacute;n no vive solo en una etiqueta. Tambi&eacute;n aparece en el vocabulario que se repite, se desplaza y cambia de peso con el tiempo.</p>
-        </header>
-
-        <div class="word-evolution-board" id="wordEvolutionBoard">
-          <div class="word-evolution-board-head">
-            <span class="word-evolution-label">Huella de vocabulario</span>
-            <div class="word-evolution-legend" aria-label="Leyenda de orientaciones">
-              <span><i class="legend-dot hawkish"></i>Hawkish</span>
-              <span><i class="legend-dot dovish"></i>Dovish</span>
-            </div>
-          </div>
-          <div class="word-evolution-chart-wrap">
-            <svg id="wordEvolutionSvg" viewBox="0 0 1000 450" role="img" aria-label="Evolución temporal de palabras asociadas a señales hawkish y dovish"></svg>
-          </div>
-          <div class="word-evolution-readout" aria-live="polite">
-            <span class="word-evolution-year" id="wordEvolutionYear">2005</span>
-            <span class="word-evolution-readout-text" id="wordEvolutionReadout">Despl&aacute;zate para seguir las palabras que ganan presencia.</span>
-          </div>
-        </div>
-        <p class="word-evolution-note">Cada l&iacute;nea muestra la proporci&oacute;n de fragmentos de esa orientaci&oacute;n que contienen el t&eacute;rmino. Lectura exploratoria sobre los fragmentos citados.</p>
-      </div>
     </div>
   </section>
 
@@ -731,37 +626,13 @@
     </div>
   </section>
 
-  <!-- ═══════ Stage — Epílogo: volver a la evidencia ═══════ -->
-  <section class="stage-quotes" id="stageQuotes" aria-labelledby="quotesTitle">
-    <div class="quotes-shell">
-      <div class="quotes-kicker">Ep&iacute;logo &middot; Volver a la evidencia</div>
-      <h2 class="quotes-title" id="quotesTitle">La lectura termina donde empez&oacute;: en la voz.</h2>
-      <p class="quotes-lead">Dos fragmentos para cerrar el recorrido. T&oacute;calos para volver a abrir la cita atribuida en el corpus.</p>
-      <div class="quotes-grid">
-        <!-- Las dos tarjetas salen de js/data/quotes.js por `id` (ver
-             hydrateEpilogueCards en js/main.js): antes eran texto escrito a
-             mano, una de ellas ni existía en el corpus. -->
-        <div class="quote-card hawkish" data-quote data-quote-id="RPM-2007-06-14:1306:1" tabindex="0" role="button" aria-label="Abrir cita hawkish de Jorge Desormeaux Jiménez, 14 de junio de 2007.">
-          <div class="quote-tag">Hawkish</div>
-          <div class="quote-text">&ldquo;Las mayores presiones inflacionarias futuras &hellip; conducir&aacute;n a una modificaci&oacute;n de la trayectoria &oacute;ptima de la tasa de pol&iacute;tica monetaria.&rdquo;</div>
-          <div class="quote-author">&mdash; Jorge Desormeaux Jim&eacute;nez, 14 de junio, 2007</div>
-        </div>
-        <div class="quote-card dovish" data-quote data-quote-id="RPM-2009-03-12:2438:2" tabindex="0" role="button" aria-label="Abrir cita del comunicado oficial del Consejo del Banco Central de Chile, 12 de marzo de 2009.">
-          <div class="quote-tag">Dovish</div>
-          <div class="quote-text">El Consejo del Banco Central de Chile acord&oacute; reducir la tasa de inter&eacute;s de pol&iacute;tica monetaria en 250 puntos base, hasta 2,25% anual.</div>
-          <div class="quote-author">&mdash; Consejo del Banco Central de Chile, 12 de marzo, 2009 <span class="quote-kind">(comunicado)</span></div>
-        </div>
-      </div>
-    </div>
-  </section>
-
   <!-- ═══════ Stage — Cierre ═══════ -->
   <section class="stage-closing" id="stageClosing">
     <div class="closing-figure" id="closingFigure" aria-label="Cifras del corpus">
-      <div class="closing-figure-item"><strong data-corpus-stat="filas">9.725</strong><span>intervenciones</span></div>
-      <div class="closing-figure-item"><strong data-corpus-stat="reuniones">132</strong><span>reuniones</span></div>
-      <div class="closing-figure-item"><strong data-corpus-stat="anios">11</strong><span>a&ntilde;os</span></div>
-      <div class="closing-figure-item"><strong data-corpus-stat="actores">55</strong><span>actores</span></div>
+      <div class="closing-figure-item"><strong data-corpus-stat="filas" data-target="9725">9.725</strong><span>intervenciones</span></div>
+      <div class="closing-figure-item"><strong data-corpus-stat="reuniones" data-target="132">132</strong><span>reuniones</span></div>
+      <div class="closing-figure-item"><strong data-corpus-stat="anios" data-target="11">11</strong><span>a&ntilde;os</span></div>
+      <div class="closing-figure-item"><strong data-corpus-stat="actores" data-target="55">55</strong><span>actores</span></div>
     </div>
     <p class="closing-text" data-closing>
       Convertir la palabra en dato abre una fuente nueva de informaci&oacute;n:
@@ -769,6 +640,20 @@
       de cada momento, para leer once a&ntilde;os de pol&iacute;tica
       monetaria en una econom&iacute;a emergente.
     </p>
+    <div class="closing-quotes">
+      <!-- Las dos tarjetas salen de js/data/quotes.js por `id`: hydration en
+           main.js (data-quote-id). El marcado queda de respaldo sin JS. -->
+      <div class="quote-card hawkish" data-quote data-quote-id="RPM-2007-06-14:1306:1" tabindex="0" role="button" aria-label="Abrir cita hawkish de Jorge Desormeaux Jim&eacute;nez, 14 de junio de 2007.">
+        <div class="quote-tag">Hawkish</div>
+        <div class="quote-text">&ldquo;Las mayores presiones inflacionarias futuras &hellip; conducir&aacute;n a una modificaci&oacute;n de la trayectoria &oacute;ptima de la tasa de pol&iacute;tica monetaria.&rdquo;</div>
+        <div class="quote-author">&mdash; Jorge Desormeaux Jim&eacute;nez, 14 de junio, 2007</div>
+      </div>
+      <div class="quote-card dovish" data-quote data-quote-id="RPM-2009-03-12:2438:2" tabindex="0" role="button" aria-label="Abrir cita del comunicado oficial del Consejo del Banco Central de Chile, 12 de marzo de 2009.">
+        <div class="quote-tag">Dovish</div>
+        <div class="quote-text">El Consejo del Banco Central de Chile acord&oacute; reducir la tasa de inter&eacute;s de pol&iacute;tica monetaria en 250 puntos base, hasta 2,25% anual.</div>
+        <div class="quote-author">&mdash; Consejo del Banco Central de Chile, 12 de marzo, 2009 <span class="quote-kind">(comunicado)</span></div>
+      </div>
+    </div>
     <p class="closing-source">
       Datos y método: corpus de 9.725 intervenciones de las actas de Reuniones de Pol&iacute;tica Monetaria publicadas por el Banco Central de Chile (2005&ndash;2015).
       Los fragmentos citados son extractos literales de las actas; el resto del corpus no se reconstruye ni se transcribe.
@@ -818,7 +703,7 @@
   <!-- quotes.min.js es DERIVADO de js/data/quotes.js (script clásico, define
        window.QUOTES): lo regenera `npm run build:js` y `npm run check` avisa
        si quedó viejo. En el repo se edita siempre el .js. -->
-  <script type="module" src="js/app.js?v=7"></script>
+  <script type="module" src="js/app.js?v=8"></script>
 
 
 </body>

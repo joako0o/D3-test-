@@ -39,8 +39,8 @@
  *   } from './core/deferred-boot.js';
  *
  *   deferBoot(async () => {
- *     const { initD3Axes } = await import('./sections/axes-map.js?v=3');
- *     initD3Axes({ quotes, openQuote });
+ *     const { initTimeline } = await import('./sections/timeline.js?v=4');
+ *     initTimeline();
  *   });
  *
  *   onDeferredBootDone(() => ScrollTrigger.refresh());  // una sola vez

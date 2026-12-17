@@ -2,7 +2,6 @@
    Ajustes por altura util en portatiles reales (600-940px).
    Extraido de index.html — ver css/README.md para el orden de carga. */
 
-
 /* ════════════════════════════════════════════════════════════════
    FIX DE ALTURA ÚTIL (laptops reales: ~600–760px con barra del
    navegador). Los stages "pinned" medían su contenido por encima
@@ -13,14 +12,6 @@
    que quepan enteros sin recortar.
    ════════════════════════════════════════════════════════════════ */
 @media (min-width: 769px) and (max-height: 760px) {
-  /* — Huella de vocabulario — */
-  .word-evolution-pin-wrapper { padding: 20px 4%; }
-  .word-evolution-shell { gap: 12px; }
-  .word-evolution-title { font-size: clamp(24px, 2.6vw, 34px); margin-top: 5px; }
-  .word-evolution-lead { margin-top: 7px; font-size: 13px; line-height: 1.45; }
-  .word-evolution-board { padding: 14px 16px; border-radius: 14px; }
-  .word-evolution-board-head { margin-bottom: 6px; }
-  .word-evolution-chart-wrap { height: clamp(210px, 32vh, 280px); }
 
   /* — Navegador de actas — */
   .acts-pin-wrapper { padding: 20px 4%; }
@@ -42,8 +33,6 @@
 /* Tier intermedio (alturas 761–940px): compactación suave para que la
    huella de vocabulario y el navegador de actas quepan enteros. */
 @media (min-width: 769px) and (min-height: 761px) and (max-height: 940px) {
-  .word-evolution-chart-wrap { height: clamp(260px, 36vh, 360px); }
-  .word-evolution-shell { gap: clamp(12px, 2vh, 20px); }
   .acts-shell { gap: clamp(11px, 1.8vh, 18px); }
   .acts-list { max-height: clamp(230px, 36vh, 330px); }
 }
@@ -63,13 +52,4 @@
     scrollbar-width: thin;
     scrollbar-color: rgba(255,215,106,0.35) transparent;
   }
-}
-
-/* Título del pipeline: en alturas bajas el header absoluto se montaba
-   sobre los paneles del track. Se reduce y se sube para no colisionar. */
-@media (min-width: 769px) and (max-height: 700px) {
-  .pipe-header { top: 14px; }
-  .pipe-header h2 { font-size: clamp(20px, 2.2vw, 28px); }
-  .pipe-kicker { margin-bottom: 4px; }
-  .pipe-viewport { padding-top: 64px; }
 }

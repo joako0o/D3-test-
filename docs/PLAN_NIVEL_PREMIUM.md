@@ -27,7 +27,7 @@ Para subir de nivel NO necesitas más contenido; necesitas que **todo ocurra en 
 ### B. Continuidad 3D (El 25% del salto)
 - Mantener el **conjunto de partículas visible en TODOS los capítulos** (atenuado). Hoy se apaga en varias secciones.
 - Cada capítulo = **una nueva posición de cámara + una figura** que se materializa.
-- El mapa/timeline D3 **vive en el mismo espacio** (ya lo logras en `#stageAxes`); extender ese concepto al resto.
+- El gráfico D3 de la línea de tiempo **vive en el mismo espacio** (como vivía el retirado `#stageAxes`); extender ese concepto al resto.
 
 ### C. Blender: figura → "familia de objetos" (El 15% del salto)
 Tu moneda y tu puerta son **dos figuras**, no un universo. La estrategia es crear una **familia de dioramas** pequeños y coherentes, cada uno asociado a un dato:

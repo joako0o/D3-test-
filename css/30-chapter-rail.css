@@ -1,0 +1,103 @@
+/* 30-chapter-rail.css
+   Rail de capítulos: siete destinos fijos que dejan volver a cualquier acto
+   sin recorrer 25 pantallas. Ver el comentario de #chapterRail en index.html.
+
+   Posición: abajo al centro en escritorio (una tira horizontal discreta) y
+   NO vertical a la derecha — ahí ya viven el scrubber de depuración
+   (#timelineScrubber) y el panel de cita (#quotePanel) en escritorio ancho.
+   En móvil es una tira de scroll horizontal pegada al borde inferior, con
+   los rótulos reducidos a número + palabra. */
+.chapter-rail {
+  position: fixed;
+  left: 50%;
+  bottom: max(14px, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  z-index: 60;
+  max-width: calc(100vw - 24px);
+  padding: 6px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  border-radius: 999px;
+  background: rgba(10, 14, 26, 0.72);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.35s ease, visibility 0.35s ease;
+}
+.chapter-rail.is-visible {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+}
+.chapter-rail-list {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.chapter-rail-list::-webkit-scrollbar { display: none; }
+.chapter-rail-link {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 7px 11px;
+  border-radius: 999px;
+  color: var(--color-text-muted);
+  text-decoration: none;
+  white-space: nowrap;
+  transition: color 0.2s ease, background 0.2s ease;
+}
+.chapter-rail-num {
+  font-size: 9px;
+  letter-spacing: 1px;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-gold-dim);
+  transition: color 0.2s ease;
+}
+.chapter-rail-label {
+  font-size: 10px;
+  letter-spacing: 1.6px;
+  text-transform: uppercase;
+}
+.chapter-rail-link:hover .chapter-rail-label,
+.chapter-rail-link:focus-visible .chapter-rail-label {
+  color: var(--color-text-primary);
+}
+.chapter-rail-link.is-active {
+  background: rgba(255, 215, 106, 0.12);
+  color: var(--color-gold);
+}
+.chapter-rail-link.is-active .chapter-rail-num { color: var(--color-gold); }
+
+@media (max-width: 768px) {
+  .chapter-rail {
+    left: 8px;
+    right: 8px;
+    transform: none;
+    max-width: none;
+    padding: 5px 6px;
+    border-radius: 14px;
+  }
+  .chapter-rail-list { justify-content: flex-start; }
+  .chapter-rail-link { padding: 8px 10px; }
+  .chapter-rail-num { display: none; }
+  .chapter-rail-label { font-size: 10px; letter-spacing: 1.2px; }
+}
+@media (prefers-reduced-transparency: reduce), (hover: none) and (pointer: coarse) {
+  .chapter-rail {
+    background: rgba(10, 14, 26, 0.94);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}
+
+/* El pie de página necesitaba aire abajo en móvil: la tira fija de capítulos
+   (≈ 38 px + 8 px de margen) tapaba la última línea del copyright. */
+@media (max-width: 768px) {
+  .footer { padding-bottom: 64px; }
+}

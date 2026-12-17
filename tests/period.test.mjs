@@ -108,7 +108,7 @@ test('el HTML ya no promete 2000–2015, 16 años, 182 reuniones ni 17 participa
   assert.ok(!html.includes('data-target="99"'), 'no debe anunciarse 99 como tamaño de la pieza');
 });
 
-test('las dos tarjetas del epílogo apuntan a citas reales de quotes.js', () => {
+test('las dos tarjetas del cierre apuntan a citas reales de quotes.js', () => {
   const html = read('index.html');
   const src = read('js/data/quotes.js');
   const quotes = JSON.parse(src.match(/window\.QUOTES = (\[[\s\S]*\]);/)[1]);

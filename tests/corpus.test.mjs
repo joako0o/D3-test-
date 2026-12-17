@@ -51,16 +51,11 @@ test('el arco de actos en index.html sigue docs/NARRATIVA.md', () => {
   const order = [
     'stageObjective',
     'stageRoom',
-    'stageHook',
     'stagePipeline',
-    'stageCounters',
     'stageResults',
     'stageTimeline',
-    'stageAxes',
-    'stageWordEvolution',
     'stageVoices',
     'stageActs',
-    'stageQuotes',
     'stageClosing',
   ];
   const positions = order.map((id) => ids.indexOf(id));
