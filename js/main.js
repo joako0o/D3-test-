@@ -3716,8 +3716,22 @@ if (doorGroup.children.length > 0) {
   /* rig de luces + fog solo mientras la puerta está presente */
   const doorActive = doorVisOpacity > 0.01 && !!doorModel;
   if (doorLightGroup) doorLightGroup.visible = doorActive;
-  doorFloor.visible = doorActive && !(HERO_DOOR_LOCKUP && scatterProgress < 0.55);
-  doorFloor.material.opacity = 0.8 * doorEase * (1 - dissolve);
+  /* La sombra de contacto (plane con MultiplyBlending, que OSCURECE) es de la
+     puerta: no puede sobrevivir a su encuadre. Su plano se estira en z
+     `shadowDepthMul` (2,2× la profundidad de la puerta ≈ 9 unidades) y su
+     huella llega hasta z ≈ −5,4, justo DEBAJO del pedestal de La Sala
+     (z ≈ −5,95..−6,65): con `doorActive` todavía true durante el dolly
+     (doorVisOpacity > 0.01 mientras la puerta sale del encuadre) el borde
+     recto del plano cortaba la base del pedestal en horizontal —reportado:
+     "la parte de debajo de la figura se ve un poco cortada" en ciertas
+     resoluciones—. Se apaga en cuanto la puerta empieza a disolverse/stare
+     (postRoomDoorHide) y también con el dolly ya avanzado, cuando la cámara
+     está dentro y la puerta ya no se ve. */
+  const shadowGone = DOOR_MODE === 'doorway'
+    ? (1 - THREE.MathUtils.smoothstep(exitT, 0.0, 0.18)) * (1 - THREE.MathUtils.smoothstep(crossT, 0.45, 0.62))
+    : 1;
+  doorFloor.visible = doorActive && shadowGone > 0.02 && !(HERO_DOOR_LOCKUP && scatterProgress < 0.55);
+  doorFloor.material.opacity = 0.8 * doorEase * (1 - dissolve) * shadowGone;
   if (scene.fog) scene.fog.density = doorActive ? CONFIG.door.fogDensity * doorEase : 0;
   /* La sombra vive exactamente en la línea de suelo (doorBottomWorld ya se
      usó arriba para apoyar el modelo), y solo existe si la puerta existe. */
