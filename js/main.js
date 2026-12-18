@@ -4037,7 +4037,22 @@ if (DOOR_MODE === 'doorway' && crossEff > 0.001) {
     THREE.MathUtils.lerp(enterY, CONFIG.door.roomCamY ?? 0.62, crossEase),
     THREE.MathUtils.lerp(enterZ, CONFIG.door.roomCamZ ?? -0.5, crossEase)
   );
-  if (roomExitT > 0.001) camera.position.lerp(choreo.pos, roomExitT);
+  if (roomExitT > 0.001) {
+    /* Salida hacia El Método: retroceso en línea recta por el mismo eje
+       del dolly de entrada (x = 0), con la mira todavía en la sala, y el
+       desplazamiento lateral hacia la coreografía (x de #stagePipeline =
+       1,50) recién al final, cuando la estatua ya se hundió en la niebla
+       (roomExitT ≥ 0,82; la figura se apaga en 0,95). Antes la cámara se
+       iba de lado A LA VEZ que retrocedía y el encuadre la dejaba
+       deslizarse ~145 px hacia la derecha mientras se desvanecía: la
+       sensación era que la apartaban, no que se quedaba atrás. */
+    const exitSide = THREE.MathUtils.smoothstep(roomExitT, 0.96, 1.0);
+    camera.position.set(
+      THREE.MathUtils.lerp(camera.position.x, choreo.pos.x, exitSide),
+      THREE.MathUtils.lerp(camera.position.y, choreo.pos.y, roomExitT),
+      THREE.MathUtils.lerp(camera.position.z, choreo.pos.z, roomExitT)
+    );
+  }
   /* La z del enjambre, con la cámara ya colocada en este frame: la nube
      queda `lead` por delante de ella y entra en la sala a la vez que
      el lector (ver el cálculo de roomSwarmLead más arriba). */
