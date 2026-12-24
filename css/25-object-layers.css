@@ -2,7 +2,6 @@
    Capa de referencias visuales: reflejo del objeto, memoria y evidencia.
    Extraido de index.html — ver css/README.md para el orden de carga. */
 
-
 /* ───────────────────────────────────────────────────────────────────────
    Capa de referencias visuales — objeto, memoria y evidencia
    La atmósfera se mantiene deliberadamente ligera: el dato sigue viviendo
@@ -47,63 +46,10 @@
   opacity: 0.7;
 }
 
-/* Las citas se comportan como piezas de evidencia, no como tarjetas
-   genéricas: un corte vertical y un reflejo difuso sugieren el artefacto
-   sin introducir otra capa WebGL. */
-.quote-card {
-  position: relative;
-  overflow: hidden;
-  isolation: isolate;
-}
-.quote-card::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 0;
-  width: 2px;
-  z-index: -1;
-  background: linear-gradient(180deg, transparent, var(--artifact-color) 25%, var(--artifact-color) 75%, transparent);
-  opacity: 0.72;
-}
-.quote-card::after {
-  content: "";
-  position: absolute;
-  left: 10%;
-  right: 10%;
-  bottom: -34%;
-  height: 54%;
-  z-index: -1;
-  transform: scaleY(-1);
-  transform-origin: center top;
-  border-radius: 50%;
-  background: radial-gradient(ellipse at center, var(--artifact-color) 0%, transparent 70%);
-  filter: blur(18px);
-  opacity: 0.045;
-  pointer-events: none;
-}
-.quote-card.hawkish { --artifact-color: var(--color-gold); }
-.quote-card.dovish { --artifact-color: var(--color-dovish); }
-.quote-card.neutral { --artifact-color: #cfd6e4; }
-.quote-card .quote-text,
-.quote-card .quote-author,
-.quote-card .quote-tag { position: relative; z-index: 1; }
-
-/* Foco de evidencia: la marca activa gana luz, pero los datos vecinos no
-   desaparecen. Esto permite leer la selección como énfasis y no como filtro
-   destructivo. */
-.axes-data-mark.is-focus .axes-data-point {
-  stroke: #fff4cf;
-  stroke-width: 2.5;
-  filter: drop-shadow(0 0 7px rgba(255,215,106,0.8));
-}
-.axes-data-mark.is-focus .axes-data-halo { opacity: 0.62; }
-
 @media (max-width: 600px) {
   .object-reflection { width: 180px; height: 42px; filter: blur(8px); }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .object-reflection { display: none; }
-  .quote-card::after { display: none; }
 }

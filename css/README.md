@@ -23,9 +23,9 @@ npm run build:css
 - Si agregas un archivo nuevo, respeta el prefijo numérico: el generador avisa
   y lo deja fuera si no lo lleva (`scripts/build-css.mjs`).
 
-Por qué una sola hoja y no 21: cada `<link>` es una petición que **bloquea el
+Por qué una sola hoja y no 17: cada `<link>` es una petición que **bloquea el
 render**, y sobre HTTP/1.1 se encolan de a seis por origen. Medido en
-producción con Lighthouse, las 21 hojas eran 58,6 KiB de bloqueo de render y
+producción con Lighthouse, las 21 hojas originales eran 58,6 KiB de bloqueo de render y
 850 ms de ahorro estimado, con las fuentes de la portada entrando a 3,1–3,6 s
 porque iban al final de esa cola. El minificado es conservador a propósito
 (protege cadenas, `url(data:…)` y `calc()`): quita comentarios y espacios, no
@@ -49,16 +49,12 @@ cambiar cómo se ve el sitio sin tocar una sola regla.
 |---|---|
 | `fonts.css` | `@font-face` de Playfair Display e Inter. **Las rutas son relativas a `css/`**, por eso apuntan a `../fonts/`. |
 | `00-tokens-base.css` | Tokens de color, tipografía y espaciado (`:root`), reset, layout base, hero y `.scroll-hint`. |
-| `10-stage-hook.css` | Stage 2 "Hook" y su versión editorial con señales hawkish/dovish. |
-| `11-stage-map.css` | Stage 4: mapa de intervenciones (SVG de D3, ejes, marcas, lectura lateral). |
-| `12-stage-counters.css` | Stage 6: contadores animados. |
-| `13-stage-pipeline.css` | Stage 7: pipeline de scroll horizontal. |
-| `14-stage-language.css` | Stage 5: evolución del lenguaje (huella de vocabulario). |
+| `10-method-signals.css` | Las dos señales de El método (hawkish / dovish) y su nota al pie. |
+| `13-stage-pipeline.css` | Acto IV: El método en tres pasos verticales (acta, muestra de referencia, veredicto y score). |
 | `15-stage-acts.css` | Stage 6: navegador de actas (índice, lector, evidencias, chips de término). |
 | `16-stage-voices.css` | Stage 5: las voces + ficha radial de perfil discursivo. |
 | `17-stage-timeline.css` | Stage 8: línea de tiempo. |
-| `18-stage-quotes.css` | Stage 9: tarjetas de cita. |
-| `19-stage-closing.css` | Stage 10: cierre y llamada final, y la cortina de carga `#load` con la acuñación de la moneda (`.mint-*`) en divs que solo animan `transform`/`opacity` para componerse en la GPU y no congelarse mientras el arranque bloquea el hilo principal. Debe funcionar sin JS. |
+| `19-stage-closing.css` | Cierre: cifras, texto, las dos tarjetas de cita y la llamada final, y la cortina de carga `#load` con la acuñación de la moneda (`.mint-*`) en divs que solo animan `transform`/`opacity` para componerse en la GPU y no congelarse mientras el arranque bloquea el hilo principal. Debe funcionar sin JS. |
 | `20-breakpoints.css` | Cortes tablet (768–1024), móvil (≤768) y móvil pequeño (≤430). |
 | `21-a11y-focus.css` | `prefers-reduced-motion` y estados de foco visibles. |
 | `22-quote-panel.css` | Panel flotante de cita del enjambre de partículas. |
@@ -68,6 +64,7 @@ cambiar cómo se ve el sitio sin tocar una sola regla.
 | `26-room-voice-nav.css` | La Sala: navegación por teclado de las voces en órbita. |
 | `27-figure-cabinet.css` | Gabinete de figuras 3D (panel de estado). |
 | `28-height-fixes.css` | Ajustes por altura útil en portátiles reales (600–940 px). |
+| `29-actos-corpus.css` | Reordenamiento narrativo (kickers de acto, portada de Resultados con sus cifras del corpus, nota de la línea de tiempo, retrato del consejero, enlaces de fuente, cierre y pie) y los ajustes de móvil que nacen de ese orden. |
 | `noscript.css` | **Solo se aplica sin JavaScript.** Va dentro de `<noscript>`. |
 
 ## Convenciones

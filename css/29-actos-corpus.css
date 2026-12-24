@@ -1,0 +1,357 @@
+/* 29-actos-corpus.css
+   Reordenamiento narrativo (actos I–V), portada de Resultados, capa de corpus
+   y enlaces de trazabilidad. Ver docs/NARRATIVA.md. */
+
+/* ── Kicker de acto ──────────────────────────────────────────────────────
+   Antes «Acto 1/2/3» vivían solo en comentarios HTML y el primer número
+   visible era «Acto 4». Ahora cada movimiento del relato anuncia su acto con
+   este rótulo, y la numeración romana es continua: I hero, II La Reunión,
+   III La Sala, IV El Método (hook + pipeline + alcance), V Resultados
+   (portada + timeline + mapa + lenguaje + voces + actas). */
+.act-kicker {
+  display: block;
+  margin: 0 0 0.55rem;
+  color: var(--color-gold);
+  font-family: var(--font-body);
+  font-size: var(--fs-micro);
+  font-weight: 600;
+  letter-spacing: 3px;
+  line-height: 1.2;
+  text-align: center;
+  text-transform: uppercase;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.85);
+}
+
+/* El kicker de La Sala y de La Reunión comparte la línea de tiempo GSAP del
+   copy ([data-objective], [data-room]): hereda el mismo estado inicial. */
+#stageObjectiveContainer .act-kicker,
+#roomTitle + .act-kicker,
+.act-kicker[data-room] {
+  margin-bottom: 0.45rem;
+}
+
+/* ── Portada de Resultados (Acto V) ─────────────────────────────────── */
+.stage-results {
+  position: relative;
+  z-index: 4;
+  min-height: clamp(420px, 68vh, 680px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: clamp(64px, 10vh, 120px) 8%;
+  text-align: center;
+}
+.stage-results-inner {
+  width: min(900px, 100%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.stage-results-title {
+  margin: 0;
+  color: var(--color-text-primary);
+  font-family: var(--font-display);
+  font-size: clamp(30px, 4.4vw, 56px);
+  font-weight: 500;
+  line-height: 1.08;
+  text-wrap: balance;
+}
+.stage-results-lead {
+  max-width: 680px;
+  margin: 18px auto 0;
+  color: var(--color-text-secondary);
+  font-family: var(--font-display);
+  font-size: clamp(15px, 1.6vw, 19px);
+  line-height: 1.55;
+  text-wrap: pretty;
+}
+.stage-results-stats,
+.closing-figure {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: clamp(14px, 2.4vw, 34px);
+  width: 100%;
+  max-width: 780px;
+  margin: clamp(26px, 4.4vh, 44px) auto 0;
+}
+.stage-results-stat,
+.closing-figure-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(255, 215, 106, 0.28);
+}
+.stage-results-stat strong,
+.closing-figure-item strong {
+  color: var(--color-gold);
+  font-family: var(--font-display);
+  font-size: clamp(26px, 3.2vw, 40px);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+.stage-results-stat span,
+.closing-figure-item span {
+  color: var(--color-text-muted);
+  font-size: var(--fs-micro);
+  letter-spacing: 1.4px;
+  line-height: 1.3;
+  text-align: center;
+  text-transform: uppercase;
+}
+.stage-results-note {
+  max-width: 640px;
+  margin: 22px auto 0;
+  color: var(--color-text-faint);
+  font-size: var(--fs-small);
+  line-height: 1.55;
+}
+.stage-results-note em { color: var(--color-text-secondary); font-style: italic; }
+
+.timeline-note code { font-family: var(--font-body); }
+
+/* ── Enlaces de trazabilidad (fuente oficial) ───────────────────────── */
+.qp-source,
+.act-source-link,
+.voice-detail-source {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--color-gold);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.6px;
+  text-decoration: none;
+  border-bottom: 1px solid rgba(255, 215, 106, 0.32);
+}
+.qp-source { margin-top: 10px; }
+.qp-source[hidden],
+.act-source-link[hidden],
+.voice-detail-source[hidden] { display: none; }
+.qp-source:hover,
+.act-source-link:hover,
+.voice-detail-source:hover { border-bottom-color: var(--color-gold); }
+.act-source-link {
+  min-height: 36px;
+  padding: 7px 11px;
+  border: 1px solid rgba(255, 215, 106, 0.32);
+  border-radius: 6px;
+}
+.voice-detail-source {
+  min-height: 36px;
+  padding: 7px 8px;
+  justify-content: center;
+  border: 1px solid rgba(255, 215, 106, 0.22);
+  border-radius: 8px;
+}
+@media (max-width: 768px) {
+  .voices-pin-wrapper { padding-top: max(18px, env(safe-area-inset-top)); padding-bottom: max(14px, env(safe-area-inset-bottom)); }
+  .voices-shell { gap: 10px; }
+  .voice-card-item { flex-basis: 148px; }
+  .voice-card { min-height: 100px; padding: 10px 11px; }
+  .voice-card-name { min-height: 2.2em; font-size: 15px; }
+  .voice-detail { margin-top: 8px; padding-top: 10px; }
+  .voice-detail-note { margin-top: 6px; font-size: 10px; line-height: 1.35; }
+  .voice-detail-corpus { font-size: 10.5px; line-height: 1.4; }
+  .voice-detail-actions { flex-wrap: wrap; }
+  .voice-detail-actions button { flex: 1 1 calc(50% - 4px); min-width: 0; }
+  .voice-detail-actions .voice-detail-source { flex: 1 1 100%; min-width: 0; }
+}
+
+/* ── Las voces: contexto del corpus junto a la muestra ──────────────── */
+.voice-detail-corpus {
+  margin: 4px 0 0;
+  color: var(--color-text-faint);
+  font-size: 11px;
+  line-height: 1.5;
+}
+.voice-detail-corpus[hidden] { display: none; }
+.voice-detail-corpus strong { color: var(--color-text-secondary); font-weight: 500; }
+/* Retrato de un consejero en el perfil temático (Acto V). */
+.voice-profile-portrait {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 12px;
+  margin: 2px 0 12px;
+  padding: 10px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.02);
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.voice-profile-portrait[hidden] { display: none; }
+.voice-profile-portrait strong { color: var(--color-text-primary); font-weight: 600; }
+.voice-profile-portrait > .voice-profile-portrait-name { font-size: 13px; }
+.voice-profile-portrait > .voice-profile-portrait-role,
+.voice-profile-portrait > .voice-profile-portrait-meta {
+  flex: 1 1 100%;
+  color: var(--color-text-muted);
+  font-size: 11.5px;
+}
+.voice-profile-portrait .is-institutional { color: var(--color-text-muted); }
+.voice-profile-bar {
+  display: flex;
+  width: 100%;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.08);
+}
+.voice-profile-bar i { display: block; height: 100%; }
+.voice-profile-bar .hawkish { background: var(--color-gold); }
+.voice-profile-bar .dovish { background: var(--color-dovish); }
+.voice-profile-bar .neutral { background: rgba(207, 214, 228, 0.72); }
+.voice-profile-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  width: 100%;
+  color: var(--color-text-faint);
+  font-size: 10px;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+}
+.voice-profile-legend b { font-weight: 600; }
+.voice-profile-legend .hawkish { color: var(--color-gold); }
+.voice-profile-legend .dovish { color: var(--color-dovish); }
+.voice-profile-legend .neutral { color: #cfd6e4; }
+.closing-figure { max-width: 720px; }
+.stage-closing .closing-figure { margin-bottom: 34px; }
+.closing-source {
+  max-width: 620px;
+  margin: -18px auto 34px;
+  color: var(--color-text-faint);
+  font-size: 12px;
+  line-height: 1.55;
+  text-align: center;
+}
+.closing-source a,
+.footer a {
+  color: var(--color-gold);
+  text-decoration: none;
+  border-bottom: 1px solid rgba(255, 215, 106, 0.3);
+}
+.closing-source a:hover,
+.footer a:hover { border-bottom-color: var(--color-gold); }
+.footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px 10px;
+}
+.footer-sep { color: var(--color-gold-dim); }
+
+/* ── Móvil ──────────────────────────────────────────────────────────── */
+@media (max-width: 768px) {
+  .act-kicker { font-size: 10px; letter-spacing: 2.4px; margin-bottom: 0.4rem; }
+  .stage-results { min-height: 60vh; padding: 56px 18px; }
+  .stage-results-lead { font-size: 15px; }
+  .stage-results-stats,
+  .closing-figure { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 18px; }
+  .stage-results-stat span,
+  .closing-figure-item span { font-size: 10px; letter-spacing: 1px; }
+  .closing-source { margin: 0 auto 26px; font-size: 11px; }
+}
+
+@media (max-width: 430px) {
+  .stage-results { padding: 48px 16px; }
+  .stage-results-title { font-size: clamp(26px, 8vw, 34px); }
+  .stage-results-stat strong,
+  .closing-figure-item strong { font-size: 26px; }
+}
+
+/* ── Corrección de encabezados solapados en móvil ──────────────────────
+   Las capturas a 390×844 mostraban el kicker/título/bajada de un stage
+   montados encima del cierre del anterior: `.acts-intro` y `.voices-intro`
+   entraban sin margen superior y el pin las dejaba pegadas al borde. Se
+   reserva aire real arriba y se limita el kicker a una línea legible. */
+@media (max-width: 768px) {
+  .acts-shell,
+  .voices-shell {
+    padding-top: max(14px, env(safe-area-inset-top));
+    scroll-margin-top: 12px;
+  }
+  .acts-intro,
+  .voices-intro {
+    flex: 0 0 auto;
+    margin-bottom: 4px;
+  }
+  .acts-kicker,
+  .voices-kicker {
+    line-height: 1.25;
+    letter-spacing: 2px;
+  }
+  .acts-title,
+  .voices-title {
+    line-height: 1.16;
+    padding-top: 2px;
+  }
+  .acts-lead,
+  .voices-lead {
+    margin-bottom: 2px;
+    line-height: 1.42;
+  }
+}
+
+/* ── Timeline: rótulos de valor y dirección sin pisarse ─────────────── */
+.timeline-container .timeline-values text { pointer-events: none; }
+@media (max-width: 600px) {
+  .timeline-direction { font-size: 9px; letter-spacing: 0.8px; }
+}
+
+/* ── Pipeline en móvil: el header no se pega al panel ───────────────── */
+
+/* El título de la timeline ya no arrastra margen inferior de 48px: el bloque
+   modo + nota + gráfico se lee como una sola cabecera. */
+.timeline-title { margin-bottom: 18px; }
+.timeline-note { margin: 0 auto 24px; }
+@media (max-width: 768px) {
+  .timeline-title { margin-bottom: 12px; }
+  .timeline-note { margin: 0 auto 16px; }
+}
+
+/* ── Navegador de actas en teléfono angosto ────────────────────────────
+   A 390 px la ficha (índice + lector + evidencia + términos) medía 1008 px
+   y desbordaba el pin de 100svh: los botones de acción y la nota final
+   quedaban bajo el pliegue. Los participantes pasan a una sola línea con
+   scroll horizontal (como la lista de actas) y la nota-sólo-escritorio se
+   oculta, donde ya no hace falta. */
+@media (max-width: 430px) {
+  .acts-shell { gap: 6px; }
+  .acts-lead { margin-top: 5px; font-size: 13px; line-height: 1.32; }
+  .acts-browser { gap: 6px; padding: 10px; }
+  .acts-index { padding-bottom: 7px; }
+  .acts-index-head { margin-bottom: 6px; }
+  .act-list-item { min-height: 62px; }
+  .act-participants {
+    flex-wrap: nowrap;
+    max-height: none;
+    margin-top: 4px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding-bottom: 2px;
+  }
+  .act-participant { white-space: nowrap; }
+  .act-reading { padding: 8px 9px 9px; }
+  .acts-browser-note { display: none; }
+}
+
+@media (max-width: 430px) {
+  .act-reading-label { font-size: 10px; letter-spacing: 1px; line-height: 1.3; }
+  .act-evidence-heading span:first-child { font-size: 9px; letter-spacing: 0.8px; }
+  .act-evidence-actions { flex-wrap: wrap; justify-content: stretch; gap: 5px; }
+  .act-evidence-actions > * { flex: 1 1 calc(50% - 3px); min-width: 0; justify-content: center; padding-inline: 7px; white-space: normal; text-align: center; line-height: 1.2; }
+}
+
+/* El rótulo «02 · Sigue la señal · Acta seleccionada» se cortaba a media
+   palabra (ellipsis) porque compartía línea con la insignia de era. */
+@media (max-width: 430px) {
+  .act-reader-kicker { padding-right: 0; white-space: normal; line-height: 1.3; }
+  .act-reader-kicker span { display: inline-block; margin-left: 4px; letter-spacing: 1.4px; }
+}

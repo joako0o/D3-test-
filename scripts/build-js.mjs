@@ -61,6 +61,8 @@ const ENTRY = path.join(ROOT, 'js', 'main.js');
 const OUT = path.join(ROOT, 'js', 'app.js');
 const QUOTES_SRC = path.join(ROOT, 'js', 'data', 'quotes.js');
 const QUOTES_OUT = path.join(ROOT, 'js', 'data', 'quotes.min.js');
+const CORPUS_SRC = path.join(ROOT, 'js', 'data', 'corpus.js');
+const CORPUS_OUT = path.join(ROOT, 'js', 'data', 'corpus.min.js');
 
 const APP_HEADER =
   '/* app.js — GENERADO por scripts/build-js.mjs. No editar: se pisa al correr\n' +
@@ -71,6 +73,11 @@ const APP_HEADER =
 const QUOTES_HEADER =
   '/* quotes.min.js — GENERADO por scripts/build-js.mjs. No editar: se pisa al\n' +
   '   correr `npm run build:js`. Fuente: js/data/quotes.js. */\n';
+
+const CORPUS_HEADER =
+  '/* corpus.min.js — GENERADO por scripts/build-js.mjs. No editar: se pisa al\n' +
+  '   correr `npm run build:js`. Fuente: js/data/corpus.js (a su vez generado\n' +
+  '   por scripts/build-web-corpus.py desde data/fase-2/). */\n';
 
 /* El especifier EXACTO 'three' se re-apunta al fuente modular. 'three/addons/*'
    NO se toca: lo resuelve el export map de npm (examples/jsm/*), idéntico a lo
@@ -109,6 +116,12 @@ async function minifyQuotes() {
   return QUOTES_HEADER + code;
 }
 
+async function minifyCorpus() {
+  const src = fs.readFileSync(CORPUS_SRC, 'utf8');
+  const { code } = await transform(src, { loader: 'js', format: 'esm', target: 'es2022', minify: true });
+  return CORPUS_HEADER + code;
+}
+
 /* index.html debe servir js/app.js (no js/main.js ni js/main.min.js) y el
    importmap ya no debe existir (el bundle es autónomo). */
 function wiringCheck() {
@@ -122,16 +135,18 @@ function wiringCheck() {
 }
 
 const CHECK = process.argv.includes('--check');
-const [app, quotes] = await Promise.all([bundleApp(), minifyQuotes()]);
+const [app, quotes, corpus] = await Promise.all([bundleApp(), minifyQuotes(), minifyCorpus()]);
 
 if (CHECK) {
   const stale = [];
   if (!fs.existsSync(OUT) || fs.readFileSync(OUT, 'utf8') !== app) stale.push(path.relative(ROOT, OUT));
   if (!fs.existsSync(QUOTES_OUT) || fs.readFileSync(QUOTES_OUT, 'utf8') !== quotes)
     stale.push(path.relative(ROOT, QUOTES_OUT));
+  if (!fs.existsSync(CORPUS_OUT) || fs.readFileSync(CORPUS_OUT, 'utf8') !== corpus)
+    stale.push(path.relative(ROOT, CORPUS_OUT));
   const wiring = wiringCheck();
   if (!stale.length && !wiring.length) {
-    console.log('  ok   js/app.js y quotes.min.js al día · index.html apunta al bundle');
+    console.log('  ok   js/app.js, quotes.min.js y corpus.min.js al día · index.html apunta al bundle');
     process.exit(0);
   }
   if (stale.length) {
@@ -147,8 +162,9 @@ if (CHECK) {
 
 fs.writeFileSync(OUT, app);
 fs.writeFileSync(QUOTES_OUT, quotes);
+fs.writeFileSync(CORPUS_OUT, corpus);
 console.log(
-  `  js/app.js + quotes.min.js · ${((app.length + quotes.length) / 1024).toFixed(1)} KiB` +
+  `  js/app.js + quotes.min.js + corpus.min.js · ${((app.length + quotes.length + corpus.length) / 1024).toFixed(1)} KiB` +
     ` (app.js ${(app.length / 1024).toFixed(1)} KiB → gzip ${(gzipSync(app).length / 1024).toFixed(1)} KiB` +
-    ` · quotes.min.js ${(quotes.length / 1024).toFixed(1)} KiB)`
+    ` · quotes.min.js ${(quotes.length / 1024).toFixed(1)} KiB · corpus.min.js ${(corpus.length / 1024).toFixed(1)} KiB)`
 );
