@@ -719,3 +719,19 @@
   .demo-foot { min-height: 44px; padding: 8px 14px; }
   .demo-caption { font-size: 11px; }
 }
+
+/* Moneda de origen: pequeña, abajo al centro. La chispa nace de ella y se va
+   al borde de la tarjeta. Lo controla updateHerald (opacidad con el progreso). */
+.bridge-coin {
+  position: fixed;
+  left: 50%;
+  bottom: 9vh;
+  width: 12px;
+  height: 12px;
+  margin: 0 0 0 -6px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #fff6d6 0%, var(--color-gold) 45%, rgba(255, 215, 106, 0.25) 72%);
+  box-shadow: 0 0 14px rgba(255, 215, 106, 0.55);
+  opacity: 0;
+  pointer-events: none;
+}

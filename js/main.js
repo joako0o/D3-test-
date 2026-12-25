@@ -2653,6 +2653,12 @@ function updateHerald({ time }) {
   }
   heraldLastT = time;
   const raw = bridgeTSm;
+  /* Moneda de origen: aparece al entrar al puente y se apaga cuando la chispa ya salió. */
+  const coinEl = document.getElementById('bridgeCoin');
+  if (coinEl) {
+    const cA = reduceMotion ? 0 : THREE.MathUtils.smoothstep(raw, 0, 0.06) * (1 - THREE.MathUtils.smoothstep(raw, 0.18, 0.3));
+    coinEl.style.opacity = cA.toFixed(3);
+  }
   /* Hilo del borde: la vuelta de la chispa (u 0,45→0,90) ES el cierre del marco. */
   if (heraldCardEl) {
     /* Mismo parámetro que la cabeza (ue = smoothstep(u)), para que el hilo y la
@@ -2692,7 +2698,8 @@ function updateHerald({ time }) {
   const sx = (CONFIG.room?.figure?.x ?? 0) + (statue ? statue.x : 0);
   const sy = 0.78 + (statue ? statue.y : 0);
   const sz = CONFIG.room?.figure?.z ?? -4.8;
-  _heraldA.set(sx + 0.16, sy, sz - 0.42);
+  /* A: origen en pantalla = la moneda (abajo al centro), no detrás de la estatua. */
+  screenToSphere(innerWidth * 0.5, innerHeight * 0.9, _heraldA);
   /* B: el hombro derecho de la figura, ya despegada de ella. */
   _heraldB.set(sx + 0.92, sy + 0.62, sz + 1.15);
 
