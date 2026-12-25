@@ -443,9 +443,13 @@
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  padding: 2px;
-  background: conic-gradient(from 0deg, var(--color-gold) calc(var(--p, 0) * 360deg - 14deg), transparent calc(var(--p, 0) * 360deg));
-  opacity: 1;
+  padding: 1.25px;
+  /* Hilo fino y sobrio: dorado pleno en el frente, más tenue en la cola. */
+  background: conic-gradient(from 0deg,
+    rgba(255, 215, 106, 0.55) 0deg,
+    rgba(255, 215, 106, 0.95) calc(var(--p, 0) * 360deg - 10deg),
+    transparent calc(var(--p, 0) * 360deg));
+  opacity: 0.9;
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
   -webkit-mask-composite: xor;
   mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
