@@ -4730,10 +4730,10 @@ function initMethodSection() {
       scrub: 0.6,
     },
   })
-    .fromTo(title, { opacity: 0, y: 18 }, { opacity: 1, y: 0, duration: 0.30, ease: 'none' }, 0)
-    .fromTo(lead, { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.26, ease: 'none' }, 0.10)
-    .fromTo(rows, { opacity: 0, y: 22 }, { opacity: 1, y: 0, duration: 0.30, ease: 'none', stagger: 0.10 }, 0.22)
-    .fromTo(footnote, { opacity: 0, y: 12 }, { opacity: 1, y: 0, duration: 0.24, ease: 'none' }, 0.50);
+    .fromTo(title, { opacity: 0 }, { opacity: 1, duration: 0.30, ease: 'none' }, 0)
+    .fromTo(lead, { opacity: 0 }, { opacity: 1, duration: 0.26, ease: 'none' }, 0.10)
+    .fromTo(rows, { opacity: 0 }, { opacity: 1, duration: 0.30, ease: 'none', stagger: 0.10 }, 0.22)
+    .fromTo(footnote, { opacity: 0 }, { opacity: 1, duration: 0.24, ease: 'none' }, 0.50);
 }
 
 initMethodSection();
@@ -5469,10 +5469,9 @@ objTimeline
   if (demoStage && !reduced.matches) {
     gsap.fromTo(
       demoStage,
-      { autoAlpha: 0, y: 26, scale: 0.965 },
+      { autoAlpha: 0, scale: 0.965 },
       {
         autoAlpha: 1,
-        y: 0,
         scale: 1,
         ease: 'none',
         scrollTrigger: { trigger: '#stagePipeline', start: 'top 42%', end: 'top 8%', scrub: 0.5 },
