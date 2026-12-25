@@ -154,7 +154,7 @@
   margin-bottom: 14px; /* AA */
 }
 .doc-line { display: block; overflow: hidden; }
-.doc-line > span { display: inline-block; transform: translateY(110%); }
+.doc-line > span { display: inline-block; opacity: 0; }
 .word-meter { display: flex; align-items: baseline; gap: 10px; margin-top: 18px; }
 .word-meter strong {
   font-family: var(--font-display);

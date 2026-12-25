@@ -5570,7 +5570,8 @@ objTimeline
   function updateStep1(p) {
     docLines.forEach((line, i) => {
       const t = easeOut3(seg(p, 0.04 + i * 0.08, 0.30 + i * 0.08));
-      line.style.transform = `translateY(${(1 - t) * 110}%)`;
+      /* Las líneas del documento se revelan por opacidad, sin subir (ver attachStep). */
+      line.style.opacity = t;
     });
     if (wordCount) wordCount.textContent = fmt(sampleWordCount * easeOut3(seg(p, 0.20, 0.90)));
   }
@@ -5595,8 +5596,11 @@ objTimeline
     /* El paso entra (opacidad + 26 px) cuando asoma por el 85 % del alto; a
        partir de ahí el mismo trigger avanza sus contadores. `onLeave` deja
        todo en su estado final para que no se quede a medio pintar al salir. */
-    gsap.fromTo(el, { opacity: 0, y: 26 }, {
-      opacity: 1, y: 0, ease: 'none',
+    /* Sin desplazamiento vertical: con el scroll suavizado (Lenis) un bloque que
+       sube ligado al scroll vibra arriba y abajo al cambiar la dirección leve del
+       scroll. El Acto IV solo se revela por opacidad, sin subir desde abajo. */
+    gsap.fromTo(el, { opacity: 0 }, {
+      opacity: 1, ease: 'none',
       scrollTrigger: {
         trigger: el,
         start: 'top 85%',
