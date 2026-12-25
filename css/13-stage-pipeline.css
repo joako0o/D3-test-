@@ -50,10 +50,13 @@
   color: var(--color-text-primary);
   text-wrap: balance;
 }
+/* "señales" nace en color de texto y se enciende en oro cuando la chispa
+   aterriza (--sig, escrito por updateHerald). Sin JS queda en oro. */
 .pipe-header h2 em {
   font-style: italic;
-  color: var(--color-gold);
+  color: color-mix(in srgb, var(--color-text-primary) calc((1 - var(--sig, 1)) * 100%), var(--color-gold));
 }
+
 .pipe-lead {
   max-width: 560px;
   margin: 18px auto 0;

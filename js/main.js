@@ -2487,6 +2487,7 @@ const heraldBloomEl = document.getElementById('heraldBloom');
    a este glifo y, al llegar, el punto queda encendido en oro — la clase la
    alterna el scroll, ida y vuelta, nada de temporizadores. */
 const heraldDotEl = document.getElementById('heraldDot');
+const heraldEmEl = document.querySelector('#stagePipeline .pipe-header h2 em');
 const _heraldProj = new THREE.Vector3();
 const _heraldNdc = new THREE.Vector3();
 /* La tarjeta de El Método: la chispa da una vuelta por su borde antes de
@@ -2602,7 +2603,10 @@ function updateHerald({ time }) {
      estado resuelto, sin vuelo que observar. */
   /* Encendido CONTINUO del punto (0→1, scroll-driven): sube mientras la
      chispa se funde con él y llega a 1 justo al aterrizar. */
-  if (heraldDotEl) heraldDotEl.style.setProperty('--lit', reduceMotion ? 1 : THREE.MathUtils.smoothstep(raw, 0.86, 0.92).toFixed(3));
+  const landed = reduceMotion ? 1 : THREE.MathUtils.smoothstep(raw, 0.86, 0.92).toFixed(3);
+  if (heraldDotEl) heraldDotEl.style.setProperty('--lit', landed);
+  /* "señales" en el titular se enciende en oro con el mismo aterrizaje. */
+  if (heraldEmEl) heraldEmEl.style.setProperty('--sig', landed);
   if (reduceMotion || raw <= 0.0005 || raw >= 0.9995) {
     heraldPoints.visible = false;
     heraldMat.uniforms.uOpacity.value = 0;
@@ -4809,6 +4813,34 @@ function initMethodFocus() {
   });
 }
 
+/* Parte el texto del titular en palabras (<span class="pipe-word">), sin tocar
+   <br> ni <em>, para revelarlas una a una con el scroll. */
+function splitPipeWords(el) {
+  const walk = (node) => {
+    [...node.childNodes].forEach((child) => {
+      if (child.nodeType === 3) {
+        const frag = document.createDocumentFragment();
+        child.textContent.split(/(\s+)/).forEach((part) => {
+          if (!part) return;
+          if (/^\s+$/.test(part)) {
+            frag.appendChild(document.createTextNode(part));
+          } else {
+            const span = document.createElement('span');
+            span.className = 'pipe-word';
+            span.textContent = part;
+            frag.appendChild(span);
+          }
+        });
+        child.replaceWith(frag);
+      } else if (child.nodeType === 1 && child.tagName !== 'BR') {
+        walk(child);
+      }
+    });
+  };
+  walk(el);
+  return [...el.querySelectorAll('.pipe-word')];
+}
+
 function initMethodSection() {
   const header = document.querySelector('#stagePipeline .pipe-header');
   if (!header) return;
@@ -4816,17 +4848,36 @@ function initMethodSection() {
   const lead = header.querySelector('.pipe-lead');
   const rows = gsap.utils.toArray(header.querySelectorAll('.signal-card'));
   const footnote = header.querySelector('.hook-footnote');
+  const words = title ? splitPipeWords(title) : [];
 
-  gsap.timeline({
+  const tl = gsap.timeline({
     scrollTrigger: {
       trigger: '#stageBridge',
       start: 'top 60%',
       end: 'bottom 30%',
       scrub: 0.6,
     },
-  })
-    .fromTo(title, { opacity: 0 }, { opacity: 1, duration: 0.30, ease: 'none' }, 0)
-    .fromTo(lead, { opacity: 0 }, { opacity: 1, duration: 0.26, ease: 'none' }, 0.10)
+  });
+
+  /* Titular: cada palabra entra de borroso a nítido, en cascada, con el
+     mismo lenguaje de foco que la tarjeta. Sin desenfoque en móvil (costo
+     de render). En prefers-reduced-motion initMethodSection no corre. */
+  /* Cascada en su propio timeline, alineada al progreso del puente (mismo
+     tramo que la chispa): la última palabra termina en 0,85, antes de que
+     la chispa aterrice y encienda "señales" (0,86→0,92). */
+  const narrow = matchMedia('(max-width: 768px)').matches;
+  const wordFrom = { opacity: 0.08 };
+  const wordTo = { opacity: 1, ease: 'none' };
+  if (!narrow) { wordFrom.filter = 'blur(6px)'; wordTo.filter = 'blur(0px)'; }
+  const wordTl = gsap.timeline({
+    scrollTrigger: { trigger: '#stageBridge', start: 'top 80%', end: 'bottom 30%', scrub: 0.6 },
+  });
+  words.forEach((word, i) => {
+    wordTl.fromTo(word, wordFrom, { ...wordTo, duration: 0.6 }, (i / Math.max(1, words.length - 1)) * 0.25);
+  });
+  wordTl.to({}, { duration: 0.15 }, 0.85);
+
+  tl.fromTo(lead, { opacity: 0 }, { opacity: 1, duration: 0.26, ease: 'none' }, 0.10)
     .fromTo(rows, { opacity: 0 }, { opacity: 1, duration: 0.30, ease: 'none', stagger: 0.10 }, 0.22)
     .fromTo(footnote, { opacity: 0 }, { opacity: 1, duration: 0.24, ease: 'none' }, 0.50);
 }
@@ -5470,6 +5521,7 @@ objTimeline
   if (reduced) {
     section.classList.add('is-static');
     if (heraldDotEl) heraldDotEl.style.setProperty('--lit', '1');
+    if (heraldEmEl) heraldEmEl.style.setProperty('--sig', '1');
     return;
   }
 
