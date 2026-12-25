@@ -2537,21 +2537,40 @@ function screenToSphere(px, py, out) {
    Todo es continuo: las mezclas van por el scroll, nunca por visibilidad. */
 const _heraldDotPx = { x: 0, y: 0 };
 /* Destino fijo de la chispa: la moneda abajo al centro (NDC 0, -0,93). */
-const _heraldCoinPx = { x: innerWidth / 2, y: (1 + 0.93) / 2 * innerHeight };
 
-/* Trayectoria de la cabeza (param = ue): recta en pantalla, DIRECTA desde el
-   punto de la estatua hasta la moneda (abajo al centro). Sin giros ni vueltas
-   por el borde de la tarjeta. Se interpola en pantalla con un ease suave al
-   salir y al llegar, y luego se convierte a un punto 3D delante de la lente. */
-const _heraldOrigProj = new THREE.Vector3();
+/* Bézier cuadrática: A detrás de la estatua, B control a la derecha, C delante
+   de la lente. Es el vuelo cinematográfico que sale de la figura. */
+function heraldBezier(u, out) {
+  const t = THREE.MathUtils.clamp(u, 0, 1);
+  const it = 1 - t;
+  out.set(
+    it * it * _heraldA.x + 2 * it * t * _heraldB.x + t * t * _heraldC.x,
+    it * it * _heraldA.y + 2 * it * t * _heraldB.y + t * t * _heraldC.y,
+    it * it * _heraldA.z + 2 * it * t * _heraldB.z + t * t * _heraldC.z
+  );
+  return out;
+}
+
+/* Trayectoria de la cabeza (param = ue):
+   1) vuelo cinematográfico desde detrás de la estatua por la Bézier (0 → HERALD_FLIGHT);
+   2) desde el punto donde termina el vuelo, recta en pantalla DIRECTA a la
+      moneda abajo al centro, con un ease suave. Sin giros por el borde. */
+const HERALD_FLIGHT = 0.6;
+const _heraldFlightPx = { x: 0, y: 0 };
+const _heraldFlightProj = new THREE.Vector3();
 function heraldPoint(u, out) {
   const t = THREE.MathUtils.clamp(u, 0, 1);
-  _heraldOrigProj.copy(_heraldA).project(camera);
-  const ax = (_heraldOrigProj.x + 1) / 2 * innerWidth;
-  const ay = (1 - _heraldOrigProj.y) / 2 * innerHeight;
-  const p = 0.5 - 0.5 * Math.cos(Math.PI * t);
-  const x = ax + (_heraldCoinPx.x - ax) * p;
-  const y = ay + (_heraldCoinPx.y - ay) * p;
+  if (t <= HERALD_FLIGHT) return heraldBezier(t / HERALD_FLIGHT, out);
+  /* Punto de salida del vuelo, proyectado a pantalla. */
+  heraldBezier(1, _heraldFlightProj);
+  _heraldFlightProj.project(camera);
+  _heraldFlightPx.x = (_heraldFlightProj.x + 1) / 2 * innerWidth;
+  _heraldFlightPx.y = (1 - _heraldFlightProj.y) / 2 * innerHeight;
+  const p = THREE.MathUtils.smoothstep((t - HERALD_FLIGHT) / (1 - HERALD_FLIGHT), 0, 1);
+  /* Destino: la moneda abajo al centro (NDC 0, -0,93 → 96,5 % de la altura). */
+  const cx = innerWidth / 2, cy = (1 + 0.93) / 2 * innerHeight;
+  const x = _heraldFlightPx.x + (cx - _heraldFlightPx.x) * p;
+  const y = _heraldFlightPx.y + (cy - _heraldFlightPx.y) * p;
   return screenToSphere(x, y, out);
 }
 
@@ -2559,7 +2578,6 @@ let bridgeCoinObj = null;
 let bridgeCoinCenter = null;
 let bridgeCoinUnit = 1;
 const _bridgeCoinTarget = new THREE.Vector3();
-const _bridgeCoinProj = new THREE.Vector3();
 /* Materiales de la moneda del puente: clones de los de la portada. Cada frame
    se copian sus propiedades vivas (color, mapas, metalness, rugosidad, entorno
    y emisivo) desde la moneda de portada, así la copia tiene el mismo aspecto
@@ -2620,7 +2638,7 @@ function updateBridgeCoin(raw) {
   ensureBridgeCoin();
   if (!bridgeCoinObj) { return; }
   syncBridgeCoinMaterials();
-  const cA = reduceMotion ? 1 : THREE.MathUtils.smoothstep(raw, 0.7, 0.88);
+  const cA = reduceMotion ? 1 : THREE.MathUtils.smoothstep(raw, 0.8, 0.9);
   bridgeCoinObj.visible = cA > 0.01;
   bridgeCoinObj.traverse((o) => {
     if (!o.isMesh) return;
@@ -2632,13 +2650,11 @@ function updateBridgeCoin(raw) {
   _bridgeCoinTarget.copy(_heraldNdc).sub(camera.position).normalize().multiplyScalar(D).add(camera.position);
   const worldH = 2 * D * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2);
   const desiredWorld = 40 * worldH / innerHeight;
-  const sc = desiredWorld / bridgeCoinUnit;
+  /* Entrada: la moneda crece de 0,7× a 1× mientras aparece, al llegar la chispa. */
+  const sc = (desiredWorld / bridgeCoinUnit) * (0.7 + 0.3 * cA);
   bridgeCoinObj.scale.setScalar(sc);
   bridgeCoinObj.position.copy(_bridgeCoinTarget).addScaledVector(bridgeCoinCenter, -sc);
   bridgeCoinObj.rotation.copy(coin.rotation);
-  _bridgeCoinProj.copy(_bridgeCoinTarget).project(camera);
-  _heraldCoinPx.x = (_bridgeCoinProj.x + 1) / 2 * innerWidth;
-  _heraldCoinPx.y = (1 - _bridgeCoinProj.y) / 2 * innerHeight;
 }
 
 /* Progreso del puente suavizado por tiempo (amortiguado): la cabeza no salta
