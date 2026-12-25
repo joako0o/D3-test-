@@ -4696,6 +4696,24 @@ if (window.visualViewport) {
    sección es una sola en flujo normal: el reveal va atado a la altura real
    del encabezado, no al progreso total de la sección. Los tres pasos se
    revelan cada uno por su cuenta en initPipeline(). */
+/* Foco de cámara sobre la tarjeta de El Método (rack focus): la tarjeta ya
+   está en su lugar y entra por profundidad —borrosa y un poco más chica se
+   enfoca y crece— en vez de subir desde abajo. Scroll-driven (scrub), sin
+   duraciones fijas. En móvil se quita el desenfoque (costo del render) y en
+   prefers-reduced-motion la tarjeta queda en su estado final. */
+function initMethodFocus() {
+  const frame = document.querySelector('#stagePipeline .demo-frame');
+  if (!frame || reduceMotion) return;
+  const narrow = matchMedia('(max-width: 768px)').matches;
+  const from = { opacity: 0, scale: 0.9 };
+  const to = { opacity: 1, scale: 1, ease: 'none' };
+  if (!narrow) { from.filter = 'blur(10px)'; to.filter = 'blur(0px)'; }
+  gsap.fromTo(frame, from, {
+    ...to,
+    scrollTrigger: { trigger: frame, start: 'top 95%', end: 'top 45%', scrub: 0.6 },
+  });
+}
+
 function initMethodSection() {
   const header = document.querySelector('#stagePipeline .pipe-header');
   if (!header) return;
@@ -4719,6 +4737,7 @@ function initMethodSection() {
 }
 
 initMethodSection();
+initMethodFocus();
 
 /* Los estados posteriores a los ejes reutilizan la misma nube como una
    capa de profundidad. El texto y los gráficos HTML/SVG siguen encima; la
