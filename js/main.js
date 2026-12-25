@@ -2607,6 +2607,8 @@ const _heraldPx = { x: 0, y: 0 };
 const _heraldPxB = { x: 0, y: 0 };
 const _heraldProjTmp = new THREE.Vector3();
 const _heraldDotPx = { x: 0, y: 0 };
+const _heraldCoinPx = { x: 0, y: 0 };
+let _heraldCoinOk = false;
 
 /* Trayectoria completa de la cabeza (param = ue). Se mezcla EN PANTALLA y
    solo al final se convierte a un punto 3D: así la cámara (que sigue a la
@@ -2636,6 +2638,13 @@ function heraldPoint(u, out) {
   /* Sin aproximación al kicker: la chispa gira sin fin por el borde de la
      tarjeta; el punto del kicker se enciende aparte (--lit), sin que la chispa
      salte hacia él. */
+  /* Final: la chispa baja hasta la moneda (abajo al centro) en el último tramo. */
+  if (_heraldCoinOk) {
+    const sA = THREE.MathUtils.clamp((v - 0.7) / 0.3, 0, 1);
+    const approach = sA * sA * sA * (sA * (6 * sA - 15) + 10);
+    x += (_heraldCoinPx.x - x) * approach;
+    y += (_heraldCoinPx.y - y) * approach;
+  }
   return screenToSphere(x, y, out);
 }
 
@@ -2656,8 +2665,12 @@ function updateHerald({ time }) {
   /* Moneda de origen: aparece al entrar al puente y se apaga cuando la chispa ya salió. */
   const coinEl = document.getElementById('bridgeCoin');
   if (coinEl) {
-    const cA = reduceMotion ? 0 : THREE.MathUtils.smoothstep(raw, 0, 0.06) * (1 - THREE.MathUtils.smoothstep(raw, 0.18, 0.3));
+    const cA = reduceMotion ? 1 : THREE.MathUtils.smoothstep(raw, 0.7, 0.88);
     coinEl.style.opacity = cA.toFixed(3);
+    const cr = coinEl.getBoundingClientRect();
+    _heraldCoinOk = cr.width > 0;
+    _heraldCoinPx.x = cr.left + cr.width / 2;
+    _heraldCoinPx.y = cr.top + cr.height / 2;
   }
   /* Hilo del borde: la vuelta de la chispa (u 0,45→0,90) ES el cierre del marco. */
   if (heraldCardEl) {
@@ -2698,8 +2711,8 @@ function updateHerald({ time }) {
   const sx = (CONFIG.room?.figure?.x ?? 0) + (statue ? statue.x : 0);
   const sy = 0.78 + (statue ? statue.y : 0);
   const sz = CONFIG.room?.figure?.z ?? -4.8;
-  /* A: origen en pantalla = la moneda (abajo al centro), no detrás de la estatua. */
-  screenToSphere(innerWidth * 0.5, innerHeight * 0.9, _heraldA);
+  /* A: detrás de la estatua, a la altura de la balanza. */
+  _heraldA.set(sx + 0.16, sy, sz - 0.42);
   /* B: el hombro derecho de la figura, ya despegada de ella. */
   _heraldB.set(sx + 0.92, sy + 0.62, sz + 1.15);
 

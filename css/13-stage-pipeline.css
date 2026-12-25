@@ -720,12 +720,12 @@
   .demo-caption { font-size: 11px; }
 }
 
-/* Moneda de origen: pequeña, abajo al centro. La chispa nace de ella y se va
-   al borde de la tarjeta. Lo controla updateHerald (opacidad con el progreso). */
+/* Moneda de destino: pequeña, abajo al centro. La chispa, tras girar por el
+   borde, baja hasta ella y se enciende al llegar. Lo controla updateHerald. */
 .bridge-coin {
   position: fixed;
   left: 50%;
-  bottom: 9vh;
+  bottom: 4vh;
   width: 12px;
   height: 12px;
   margin: 0 0 0 -6px;
