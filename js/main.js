@@ -4507,11 +4507,11 @@ function updateFigures({ roomExitT, time }) {
 const figureReveal = DOOR_MODE === 'doorway'
   ? THREE.MathUtils.smoothstep((crossT - 0.04) / 0.30, 0, 1)
   : (currentStage !== 1 ? 1 : 0);
-/* La estatua también se disuelve con el puente (0,55→0,85): el Acto IV entra
-   en su lugar y no debe quedar encima del titular ni del texto. */
+/* La estatua se disuelve al inicio del puente (0,12→0,35), antes de que el
+   titular y la tarjeta tomen el encuadre: así no queda encima del texto. */
 const exitHide = Math.max(
   DOOR_MODE === 'doorway' ? THREE.MathUtils.smoothstep(roomExitT, 0.85, 0.95) : 0,
-  THREE.MathUtils.smoothstep(bridgeT, 0.55, 0.85)
+  THREE.MathUtils.smoothstep(bridgeT, 0.12, 0.35)
 );
 /* Luces de museo y órbitas durante la salida: se apagan con la niebla
    (0,25→0,85), no de golpe con el reveal. Las órbitas no reciben niebla,
