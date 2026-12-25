@@ -428,11 +428,14 @@
   width: min(1030px, 100%);
   border: 1px solid rgba(255, 255, 255, 0.13);
   border-radius: 15px;
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.045), rgba(255, 255, 255, 0.016));
+  /* Sin backdrop-filter: desenfocar lo que hay detrás obliga a recalcular el
+     fondo (la escena 3D) en cada frame mientras el escenario se mueve, y eso
+     tiembla. El fondo oscuro sólido da el mismo aspecto sin el costo. */
+  background:
+    linear-gradient(135deg, rgba(255, 255, 255, 0.045), rgba(255, 255, 255, 0.016)),
+    rgba(10, 14, 28, 0.62);
   box-shadow: 0 24px 80px rgba(0, 0, 0, 0.35);
   overflow: hidden;
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
 }
 /* Hilo dorado del borde: lo va dejando la chispa al girar. --p (0→1) lo cierra
    en sentido horario desde arriba, igual que la órbita (cardPerimeterPx), y
