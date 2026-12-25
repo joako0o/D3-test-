@@ -358,9 +358,11 @@
    chispa. Se enciende en oro cuando la chispa llega (updateHerald) y se
    apaga si el scroll vuelve atrás. Sin transición: el cambio lo gobierna
    el scroll, no un temporizador. */
-.herald-dot.is-lit {
-  color: var(--color-gold);
-  text-shadow: 0 0 10px rgba(255, 215, 106, 0.85), 0 0 22px rgba(255, 215, 106, 0.4);
+.herald-dot {
+  /* --lit (0→1) lo escribe updateHerald según el scroll: el punto pasa de
+     la tinta del kicker al oro y gana halo sin ningún temporizador. */
+  color: color-mix(in srgb, var(--color-text-muted) calc((1 - var(--lit, 0)) * 100%), var(--color-gold));
+  text-shadow: 0 0 calc(var(--lit, 0) * 10px) rgba(255, 215, 106, calc(var(--lit, 0) * 0.85));
 }
 
 /* La sección entera es `pointer-events: none` en 00-tokens-base.css (los

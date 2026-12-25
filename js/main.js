@@ -2528,7 +2528,9 @@ function updateHerald({ time }) {
      la cabeza llega a 0,900 y el halo aún no se ha apagado) y se apaga si
      el scroll vuelve atrás. En prefers-reduced-motion nace encendido:
      estado resuelto, sin vuelo que observar. */
-  if (heraldDotEl) heraldDotEl.classList.toggle('is-lit', reduceMotion || raw >= 0.915);
+  /* Encendido CONTINUO del punto (0→1, scroll-driven): sube mientras la
+     chispa se funde con él y llega a 1 justo al aterrizar. */
+  if (heraldDotEl) heraldDotEl.style.setProperty('--lit', reduceMotion ? 1 : THREE.MathUtils.smoothstep(raw, 0.86, 0.92).toFixed(3));
   if (reduceMotion || raw <= 0.0005 || raw >= 0.9995) {
     heraldPoints.visible = false;
     heraldMat.uniforms.uOpacity.value = 0;
@@ -2607,7 +2609,9 @@ function updateHerald({ time }) {
   const fadeOut = 1 - THREE.MathUtils.smoothstep(raw, 0.95, 1.0);
   heraldMat.uniforms.uOpacity.value = fadeIn * fadeOut * flicker;
   heraldPoints.visible = fadeIn * fadeOut > 0.01;
-  heraldMat.uniforms.uScale.value = orbitMat.uniforms.uScale.value;
+  /* La cabeza se encoge hacia el tamaño del punto del kicker en el remate:
+     la chispa termina como un punto, no como una mancha de 340 px. */
+  heraldMat.uniforms.uScale.value = orbitMat.uniforms.uScale.value * (1 - 0.8 * THREE.MathUtils.smoothstep(u, 0.72, 1));
 
   /* Halo en DOM pegado a la cabeza de la chispa: se proyecta el punto del
      mundo a píxeles y ahí se pinta. Crece cuando la chispa se acerca a la
@@ -2618,12 +2622,13 @@ function updateHerald({ time }) {
     if (_heraldProj.z < 1) {
       const px = (_heraldProj.x * 0.5 + 0.5) * window.innerWidth;
       const py = (-_heraldProj.y * 0.5 + 0.5) * window.innerHeight;
-      heraldBloomEl.style.transform = `translate3d(${px.toFixed(1)}px, ${py.toFixed(1)}px, 0)`;
+      const bloomS = 1 - 0.88 * THREE.MathUtils.smoothstep(raw, 0.84, 0.92);
+      heraldBloomEl.style.transform = `translate3d(${px.toFixed(1)}px, ${py.toFixed(1)}px, 0) scale(${bloomS.toFixed(3)})`;
       /* Pico en el aterrizaje y apagado cuando el Acto IV ya está entrando
          (su fundido arranca al 93% del puente): el halo entrega la luz y se
          retira para no quedar flotando encima de la tarjeta. */
       const glow = Math.pow(THREE.MathUtils.smoothstep(u, 0.45, 1), 1.3)
-        * (1 - THREE.MathUtils.smoothstep(raw, 0.95, 1.0));
+        * (1 - THREE.MathUtils.smoothstep(raw, 0.95, 1.0)) * (1 - 0.85 * THREE.MathUtils.smoothstep(raw, 0.84, 0.92));
       heraldBloomEl.style.opacity = (glow * 0.62 * flicker).toFixed(3);
     } else {
       heraldBloomEl.style.opacity = '0';
@@ -5349,7 +5354,7 @@ objTimeline
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   if (reduced) {
     section.classList.add('is-static');
-    if (heraldDotEl) heraldDotEl.classList.add('is-lit');
+    if (heraldDotEl) heraldDotEl.style.setProperty('--lit', '1');
     return;
   }
 
