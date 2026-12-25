@@ -345,6 +345,29 @@
 }
 .bridge-line em { color: var(--color-gold); }
 
+/* Halo de la chispa (ver updateHerald): una mancha de luz que sigue su
+   posición proyectada. Es DOM porque el resplandor tiene que pasar POR
+   ENCIMA de la escena; la chispa que la origina sí es geometría 3D. */
+.herald-bloom {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 340px;
+  height: 340px;
+  margin: -170px 0 0 -170px;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    rgba(255, 215, 106, 0.42) 0%,
+    rgba(255, 215, 106, 0.13) 30%,
+    rgba(255, 215, 106, 0) 60%
+  );
+  mix-blend-mode: screen;
+  opacity: 0;
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+
 /* Sin movimiento no hay recorrido que medir: la línea vuelve al flujo. */
 .stage-bridge.is-static { height: auto; padding: 14vh 0; }
 .stage-bridge.is-static .bridge-line {

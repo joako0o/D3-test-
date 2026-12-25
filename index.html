@@ -76,7 +76,7 @@
        y `npm run check` avisa si quedó viejo. Ver scripts/build-css.mjs y
        css/README.md. Las fuentes siguen siendo self-hosted: sin Google Fonts,
        el render no cambia entre local, CI y producción y funciona offline. -->
-  <link rel="stylesheet" href="css/bundle.css?v=69" />
+  <link rel="stylesheet" href="css/bundle.css?v=71" />
 
   <!-- UNA SOLA ENTRADA DE JS: js/app.js es el bundle de main.js + three.js
        (tree-shaken desde el fuente modular) + addons + core/scene/sections,
@@ -92,7 +92,7 @@
        El <script type=module> real vive al final del <body> (el bundle
        depende de los vendor con `defer`, que se ejecutan en orden de
        documento); aquí solo se ADELANTA la descarga. -->
-  <link rel="modulepreload" href="js/app.js?v=24" />
+  <link rel="modulepreload" href="js/app.js?v=35" />
 
   <!-- Los dos GLB que siempre se usan (moneda y puerta): se empiezan a bajar
        mientras el JS aún se está parseando, no después. La URL (query
@@ -348,6 +348,9 @@
     <div class="bridge-hold">
       <p class="bridge-line" data-bridge>Lo que atraviesa la puerta no es la escena: es el <em>acta</em>.</p>
     </div>
+    <!-- Halo de la chispa: se pega a su posición proyectada mientras cruza
+         y es la luz con la que aterriza en el Acto IV. -->
+    <div class="herald-bloom" id="heraldBloom" aria-hidden="true"></div>
   </section>
 
   <!-- ═══════ Stage — El método (Acto IV) ═══════ -->
@@ -736,7 +739,7 @@
   <!-- quotes.min.js es DERIVADO de js/data/quotes.js (script clásico, define
        window.QUOTES): lo regenera `npm run build:js` y `npm run check` avisa
        si quedó viejo. En el repo se edita siempre el .js. -->
-  <script type="module" src="js/app.js?v=24"></script>
+  <script type="module" src="js/app.js?v=35"></script>
 
 
 </body>

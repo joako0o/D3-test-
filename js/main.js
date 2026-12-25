@@ -2436,6 +2436,180 @@ const orbitPoints = new THREE.Points(orbitGeo, orbitMat);
 orbitPoints.frustumCulled = false;
 orbitGroup.add(orbitPoints);
 
+/* ────────────────────────────────────────────────────────────────
+   LA CHISPA — la partícula que guía de La Sala a El Método
+────────────────────────────────────────────────────────────────
+   Un fragmento de la órbita se suelta y cruza el plano de la estatua
+   rumbo a la lente. No es un adorno en DOM: es geometría de la escena, con
+   `depthTest`, así que la figura la TAPA cuando pasa por detrás y el cruce
+   tiene profundidad de verdad. El trazado se compone de tres piezas:
+     A  nace DETRÁS de la estatua (z más negativo que la figura),
+     B  se abre hacia el hombro derecho, ya en el aire de la sala,
+     C  termina delante de la lente, en coordenadas de CÁMARA —la cámara
+        retrocede hacia El Método mientras la chispa avanza, así que el
+        encuentro es rápido y se sale del cuadro por el borde superior—.
+   A y B son fijos en el mundo; C se recalcula cada frame, por eso la
+   chispa nunca se queda corta ni se pasa cuando el encuadre cambia. */
+const HERALD_TRAIL = 110;
+const heraldGeo = new THREE.BufferGeometry();
+const heraldPos = new Float32Array(HERALD_TRAIL * 3);
+const heraldColor = new Float32Array(HERALD_TRAIL * 3);
+const heraldSize = new Float32Array(HERALD_TRAIL);
+const heraldFade = new Float32Array(HERALD_TRAIL);
+for (let k = 0; k < HERALD_TRAIL; k++) {
+  const c = colorHawkish;
+  heraldColor[k * 3] = c.r;
+  heraldColor[k * 3 + 1] = c.g;
+  heraldColor[k * 3 + 2] = c.b;
+  if (k === 0) {
+    heraldSize[k] = 0.17;
+    heraldFade[k] = 1;
+  } else {
+    const t = 1 - (k - 1) / Math.max(1, HERALD_TRAIL - 2);
+    heraldSize[k] = 0.095 * (0.34 + 0.66 * t);
+    heraldFade[k] = Math.pow(t, 1.7) * 0.7;
+  }
+}
+heraldGeo.setAttribute('position', new THREE.BufferAttribute(heraldPos, 3));
+heraldGeo.setAttribute('aColor', new THREE.BufferAttribute(heraldColor, 3));
+heraldGeo.setAttribute('aSize', new THREE.BufferAttribute(heraldSize, 1));
+heraldGeo.setAttribute('aFade', new THREE.BufferAttribute(heraldFade, 1));
+heraldGeo.setAttribute('aOwner', new THREE.BufferAttribute(new Float32Array(HERALD_TRAIL).fill(-99), 1));
+heraldGeo.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1, 0), 14);
+
+const heraldMat = orbitMat.clone();
+heraldMat.uniforms.uMap.value = getParticleTexture();
+heraldMat.uniforms.uOpacity.value = 0;
+heraldMat.uniforms.uFocus.value = -1;
+const heraldBloomEl = document.getElementById('heraldBloom');
+const _heraldProj = new THREE.Vector3();
+const heraldPoints = new THREE.Points(heraldGeo, heraldMat);
+heraldPoints.frustumCulled = false;
+heraldPoints.visible = false;
+scene.add(heraldPoints);
+
+/* Progreso del puente, 0..1, escrito por el ScrollTrigger de #stageBridge.
+   La escena lo lee en cada frame: el recorrido de la chispa ES el scroll,
+   no un temporizador propio (nada de scrolljacking). */
+let bridgeT = 0;
+/* A dónde mira la cámara cuando la chispa manda (ver updateCamera). */
+let heraldFollow = 0;
+const _heraldA = new THREE.Vector3();
+const _heraldB = new THREE.Vector3();
+const _heraldC = new THREE.Vector3();
+const _heraldWorld = new THREE.Vector3();
+const _heraldFwd = new THREE.Vector3();
+const _heraldRight = new THREE.Vector3();
+const _heraldUp = new THREE.Vector3();
+const _heraldTailPos = new THREE.Vector3();
+
+/* Punto del trazado para u ∈ [0,1]. Bezier cuadrática: A detrás de la
+   estatua, B control a la derecha y más cerca, C delante de la lente. */
+function heraldPoint(u, out) {
+  const t = THREE.MathUtils.clamp(u, 0, 1);
+  const it = 1 - t;
+  out.set(
+    it * it * _heraldA.x + 2 * it * t * _heraldB.x + t * t * _heraldC.x,
+    it * it * _heraldA.y + 2 * it * t * _heraldB.y + t * t * _heraldC.y,
+    it * it * _heraldA.z + 2 * it * t * _heraldB.z + t * t * _heraldC.z
+  );
+  return out;
+}
+
+function updateHerald({ time }) {
+  const raw = bridgeT;
+  if (reduceMotion || raw <= 0.0005 || raw >= 0.9995) {
+    heraldPoints.visible = false;
+    heraldMat.uniforms.uOpacity.value = 0;
+    heraldFollow = 0;
+    if (heraldBloomEl) heraldBloomEl.style.opacity = '0';
+    return;
+  }
+  /* La chispa cruza en el primer 78% del puente; el resto es el aterrizaje
+     (la línea del puente y la entrada del Acto IV). */
+  const u = THREE.MathUtils.clamp(raw / 0.9, 0, 1);
+  /* Suave al salir y suave al llegar: la chispa se despega de la órbita, se
+     acelera al cruzar el plano de la estatua y FRENA al aterrizar en el
+     Acto IV. Sin esa frenada el último tramo pasa como un latigazo. */
+  const ue = u * u * (3 - 2 * u);
+
+  /* A: detrás de la estatua, a la altura de la balanza. */
+  const statue = figureSystem ? figureSystem.group.position : null;
+  const sx = (CONFIG.room?.figure?.x ?? 0) + (statue ? statue.x : 0);
+  const sy = 0.78 + (statue ? statue.y : 0);
+  const sz = CONFIG.room?.figure?.z ?? -4.8;
+  _heraldA.set(sx + 0.16, sy, sz - 0.42);
+  /* B: el hombro derecho de la figura, ya despegada de ella. */
+  _heraldB.set(sx + 0.92, sy + 0.62, sz + 1.15);
+
+  /* C: delante de la lente. Se recalcula cada frame desde la cámara. La
+     matriz se refresca AQUÍ: updateCamera acaba de mover el encuadre y, sin
+     esto, la dirección y la proyección venían del frame anterior y el
+     aterrizaje caía desplazado del centro. */
+  camera.updateMatrixWorld();
+  camera.getWorldDirection(_heraldFwd);
+  _heraldRight.crossVectors(_heraldFwd, camera.up).normalize();
+  _heraldUp.crossVectors(_heraldRight, _heraldFwd).normalize();
+  _heraldC.copy(camera.position)
+    .addScaledVector(_heraldFwd, 0.92)
+    .addScaledVector(_heraldRight, 0.04)
+    .addScaledVector(_heraldUp, 0.02);
+
+  /* La cabeza se resuelve PRIMERO y en su propio vector: la usan la estela,
+     la cámara y el halo. Antes se calculaba al final, así que el halo y la
+     mira iban colgados del ÚLTIMO punto de la estela — medio trazado por
+     detrás — y el aterrizaje salía descolocado. */
+  heraldPoint(ue, _heraldWorld);
+  for (let k = 1; k < HERALD_TRAIL; k++) {
+    heraldPoint(ue - k * 0.0031, _heraldTailPos);
+    const n = k * 3;
+    heraldPos[n] = _heraldTailPos.x;
+    heraldPos[n + 1] = _heraldTailPos.y;
+    heraldPos[n + 2] = _heraldTailPos.z;
+  }
+  heraldPos[0] = _heraldWorld.x;
+  heraldPos[1] = _heraldWorld.y;
+  heraldPos[2] = _heraldWorld.z;
+  heraldGeo.attributes.position.needsUpdate = true;
+
+  /* Parpadeo mínimo, para que no parezca un punto pegado a la pantalla. */
+  const flicker = 0.86 + 0.14 * Math.sin(time * 9.5);
+  const fadeIn = THREE.MathUtils.smoothstep(u, 0, 0.06);
+  /* Se retira con el Acto IV ya entrando (0,93), no al llegar: el fogonazo
+     de la llegada ES el plano que revela la sección. */
+  const fadeOut = 1 - THREE.MathUtils.smoothstep(raw, 0.93, 0.99);
+  heraldMat.uniforms.uOpacity.value = fadeIn * fadeOut * flicker;
+  heraldPoints.visible = fadeIn * fadeOut > 0.01;
+  heraldMat.uniforms.uScale.value = orbitMat.uniforms.uScale.value;
+
+  /* Halo en DOM pegado a la cabeza de la chispa: se proyecta el punto del
+     mundo a píxeles y ahí se pinta. Crece cuando la chispa se acerca a la
+     lente (que es cuando de verdad ilumina) y sobrevive un pelo al apagado
+     de la geometría: es la luz que queda cuando la partícula ya pasó. */
+  if (heraldBloomEl) {
+    _heraldProj.copy(_heraldWorld).project(camera);
+    if (_heraldProj.z < 1) {
+      const px = (_heraldProj.x * 0.5 + 0.5) * window.innerWidth;
+      const py = (-_heraldProj.y * 0.5 + 0.5) * window.innerHeight;
+      heraldBloomEl.style.transform = `translate3d(${px.toFixed(1)}px, ${py.toFixed(1)}px, 0)`;
+      /* Pico en el aterrizaje y apagado cuando el Acto IV ya está entrando
+         (su fundido arranca al 93% del puente): el halo entrega la luz y se
+         retira para no quedar flotando encima de la tarjeta. */
+      const glow = Math.pow(THREE.MathUtils.smoothstep(u, 0.45, 1), 1.3)
+        * (1 - THREE.MathUtils.smoothstep(raw, 0.9, 0.98));
+      heraldBloomEl.style.opacity = (glow * 0.62 * flicker).toFixed(3);
+    } else {
+      heraldBloomEl.style.opacity = '0';
+    }
+  }
+
+  /* La cámara la sigue SOLO mientras la chispa está lejos. Su destino va
+     definido en coordenadas de cámara (para que siempre aterrice delante de
+     la lente), así que seguirla con la mira cuando ya está encima era un
+     bucle: la mira movía el punto que definía la mira. */
+  heraldFollow = THREE.MathUtils.smoothstep(u, 0.04, 0.3) * (1 - THREE.MathUtils.smoothstep(u, 0.5, 0.78));
+}
+
 function syncOrbitPointScale() {
   if (!renderer) return;
   const size = renderer.getSize(new THREE.Vector2());
@@ -3275,6 +3449,7 @@ function animate() {
   const veilShape = updateVeilAndFog({ crossEff, roomExitT });
   updateParticleOpacity({ roomSwarmT, veilShape });
   updateFigures({ roomExitT, time });
+  updateHerald({ time });
   renderScene(now);
 }
 
@@ -4090,6 +4265,10 @@ if (DOOR_MODE === 'doorway' && crossEff > 0.001) {
   );
   _roomLook.copy(_lookBase).lerp(_doorLook, aimDoor).lerp(_roomLookTarget, aimRoom);
   if (roomExitT > 0.001) _roomLook.lerp(choreo.look, roomExitT);
+  /* La chispa del puente tira de la mira mientras cruza (ver updateHerald).
+     Peso bajo y con rampa a los dos lados: si la cámara se girase de golpe
+     hacia ella, el plano dejaría de ser un retroceso y sería un latigazo. */
+  if (heraldFollow > 0.001) _roomLook.lerp(_heraldWorld, heraldFollow * 0.2);
   camera.lookAt(_roomLook);
 } else {
   /* Coreografía: la cámara viaja por los capítulos en vez de quedarse
@@ -5155,10 +5334,21 @@ objTimeline
         start: 'top 80%',
         end: 'bottom 30%',
         scrub: 0.6,
+        /* El mismo progreso mueve la chispa en la escena 3D (updateHerald):
+           una sola fuente de verdad, el scroll. */
+        onUpdate: (self) => { bridgeT = self.progress; },
+        onLeave: () => { bridgeT = 1; },
+        onLeaveBack: () => { bridgeT = 0; },
       },
     })
-    .fromTo(line, { autoAlpha: 0, y: 24 }, { autoAlpha: 1, y: 0, duration: 0.28, ease: 'none' })
-    .to(line, { autoAlpha: 0, y: -18, duration: 0.2, ease: 'none' }, 0.62);
+    /* La línea NO acompaña a la chispa: aparece cuando la chispa ya salió
+       del cuadro (0,78 del recorrido) y se queda mientras se arma el Acto
+       IV. Antes entraba con el vuelo y competían las dos por la mirada. */
+    /* La línea entra con la chispa ya en el aire (0,62) y se apaga antes del
+       aterrizaje: cuando el Acto IV empieza a entrar (0,93) ya no hay nada
+       encima de la tarjeta. */
+    .fromTo(line, { autoAlpha: 0, y: 24 }, { autoAlpha: 1, y: 0, duration: 0.14, ease: 'none' }, 0.62)
+    .to(line, { autoAlpha: 0, y: -18, duration: 0.08, ease: 'none' }, 0.84);
 })();
 
 /* ────────────────────────────────
@@ -5240,10 +5430,11 @@ objTimeline
   if (demoStage && !reduced.matches) {
     gsap.fromTo(
       demoStage,
-      { autoAlpha: 0, y: 26 },
+      { autoAlpha: 0, y: 26, scale: 0.965 },
       {
         autoAlpha: 1,
         y: 0,
+        scale: 1,
         ease: 'none',
         scrollTrigger: { trigger: '#stagePipeline', start: 'top 42%', end: 'top 8%', scrub: 0.5 },
       }
