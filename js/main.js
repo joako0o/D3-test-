@@ -2588,6 +2588,7 @@ let bridgeCoinCenter = null;
 let bridgeCoinPivot = null;
 let bridgeCoinUnit = 1;
 const _bridgeCoinTarget = new THREE.Vector3();
+const _bridgeCoinQuat = new THREE.Quaternion();
 /* Materiales de la moneda del puente: clones de los de la portada. Cada frame
    se copian sus propiedades vivas (color, mapas, metalness, rugosidad, entorno
    y emisivo) desde la moneda de portada, así la copia tiene el mismo aspecto
@@ -2663,17 +2664,24 @@ function updateBridgeCoin(raw) {
     (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => { m.opacity = cA; });
   });
   if (!bridgeCoinObj.visible) { return; }
+  /* Posición calculada en el espacio de la CÁMARA (altura de pantalla + distancia),
+     no desproyectando cada frame con una cámara que se mueve: así la moneda no se
+     corre de lado al seguir la chispa. Orientación = la de la moneda de portada. */
+  camera.updateMatrixWorld();
   const D = THREE.MathUtils.clamp(camera.position.distanceTo(coin.getWorldPosition(new THREE.Vector3())), 1.5, 6);
-  _heraldNdc.set(0, 1 - 2 * bridgeCoinTargetY() / innerHeight, 0.5).unproject(camera);
-  _bridgeCoinTarget.copy(_heraldNdc).sub(camera.position).normalize().multiplyScalar(D).add(camera.position);
-  const worldH = 2 * D * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2);
+  const halfH = D * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2);
+  const ndcY = 1 - 2 * bridgeCoinTargetY() / innerHeight;
+  _bridgeCoinTarget.set(0, ndcY * halfH, -D).applyMatrix4(camera.matrixWorld);
+  /* Tamaño de 40 px en pantalla a esa distancia. */
+  const worldH = 2 * halfH;
   const desiredWorld = 40 * worldH / innerHeight;
   /* Entrada: la moneda crece de 0,7× a 1× mientras aparece, al llegar la chispa. */
   const sc = (desiredWorld / bridgeCoinUnit) * (0.7 + 0.3 * cA);
   bridgeCoinPivot.visible = true;
   bridgeCoinPivot.position.copy(_bridgeCoinTarget);
   bridgeCoinPivot.scale.setScalar(sc);
-  bridgeCoinPivot.rotation.copy(coin.rotation);
+  coin.getWorldQuaternion(_bridgeCoinQuat);
+  bridgeCoinPivot.quaternion.copy(_bridgeCoinQuat);
 }
 
 /* Progreso del puente suavizado por tiempo (amortiguado): la cabeza no salta
