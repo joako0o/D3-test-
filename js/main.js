@@ -4931,7 +4931,11 @@ function initMethodFocus() {
   if (!narrow) { from.filter = 'blur(10px)'; to.filter = 'blur(0px)'; }
   gsap.fromTo(frame, from, {
     ...to,
-    scrollTrigger: { trigger: '#stageBridge', start: 'top 80%', end: 'bottom 30%', scrub: 0.6 },
+    /* La aparición termina EXACTAMENTE cuando el escenario se fija (sticky en
+       #methodDemo, top 0). Antes terminaba al final del puente, así que la
+       tarjeta seguía desenfocándose mientras el escenario ya se fijaba o
+       subía con el scroll: la aparición y el fijado se pisaban. */
+    scrollTrigger: { trigger: '#methodDemo', start: 'top 80%', end: 'top 0%', scrub: 0.6 },
   });
 }
 
