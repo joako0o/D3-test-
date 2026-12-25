@@ -2579,27 +2579,45 @@ function cardPerimeter(theta, out) {
    pasar a 3D: la trayectoria se mezcla en pantalla. */
 function cardPerimeterPx(theta, o) {
   const r = _heraldCardRect;
-  const w = r.x1 - r.x0, h = r.y1 - r.y0;
-  const P = 2 * w + 2 * h;
-  let d = (((theta % 1) + 1) % 1) * P;
-  const cx = (r.x0 + r.x1) / 2;
+  const x0 = r.x0, x1 = r.x1, y0 = r.y0, y1 = r.y1;
+  /* Esquinas redondeadas (radio de la tarjeta, 15 px): la chispa cambia de
+     dirección con una curva suave, no de golpe. Recorrido en sentido horario
+     desde el punto superior central, a velocidad uniforme por longitud de arco. */
+  const rad = Math.max(0, Math.min(15, (x1 - x0) / 2, (y1 - y0) / 2));
+  const cx = (x0 + x1) / 2;
   const segs = [
-    [cx, r.y0, r.x1, r.y0, w / 2],
-    [r.x1, r.y0, r.x1, r.y1, h],
-    [r.x1, r.y1, r.x0, r.y1, w],
-    [r.x0, r.y1, r.x0, r.y0, h],
-    [r.x0, r.y0, cx, r.y0, w / 2],
+    { t: 'l', ax: cx, ay: y0, bx: x1 - rad, by: y0 },
+    { t: 'a', cx: x1 - rad, cy: y0 + rad, rr: rad, a0: -Math.PI / 2, a1: 0 },
+    { t: 'l', ax: x1, ay: y0 + rad, bx: x1, by: y1 - rad },
+    { t: 'a', cx: x1 - rad, cy: y1 - rad, rr: rad, a0: 0, a1: Math.PI / 2 },
+    { t: 'l', ax: x1 - rad, ay: y1, bx: x0 + rad, by: y1 },
+    { t: 'a', cx: x0 + rad, cy: y1 - rad, rr: rad, a0: Math.PI / 2, a1: Math.PI },
+    { t: 'l', ax: x0, ay: y1 - rad, bx: x0, by: y0 + rad },
+    { t: 'a', cx: x0 + rad, cy: y0 + rad, rr: rad, a0: Math.PI, a1: 1.5 * Math.PI },
+    { t: 'l', ax: x0 + rad, ay: y0, bx: cx, by: y0 },
   ];
-  o.x = cx; o.y = r.y0;
+  let total = 0;
   for (const g of segs) {
-    if (d <= g[4]) {
-      const f = g[4] > 0 ? d / g[4] : 0;
-      o.x = g[0] + (g[2] - g[0]) * f;
-      o.y = g[1] + (g[3] - g[1]) * f;
-      break;
-    }
-    d -= g[4];
+    g.len = g.t === 'l' ? Math.hypot(g.bx - g.ax, g.by - g.ay) : g.rr * Math.abs(g.a1 - g.a0);
+    total += g.len;
   }
+  let d = (((theta % 1) + 1) % 1) * total;
+  for (const g of segs) {
+    if (d <= g.len) {
+      const f = g.len > 0 ? d / g.len : 0;
+      if (g.t === 'l') {
+        o.x = g.ax + (g.bx - g.ax) * f;
+        o.y = g.ay + (g.by - g.ay) * f;
+      } else {
+        const a = g.a0 + (g.a1 - g.a0) * f;
+        o.x = g.cx + g.rr * Math.cos(a);
+        o.y = g.cy + g.rr * Math.sin(a);
+      }
+      return o;
+    }
+    d -= g.len;
+  }
+  o.x = cx; o.y = y0;
   return o;
 }
 
@@ -2648,6 +2666,66 @@ function heraldPoint(u, out) {
   return screenToSphere(x, y, out);
 }
 
+let bridgeCoinObj = null;
+let bridgeCoinCenter = null;
+let bridgeCoinUnit = 1;
+const _bridgeCoinTarget = new THREE.Vector3();
+const _bridgeCoinProj = new THREE.Vector3();
+function ensureBridgeCoin() {
+  if (bridgeCoinObj || coin.children.length === 0) return;
+  bridgeCoinObj = coin.clone(true);
+  bridgeCoinObj.traverse((o) => {
+    if (!o.isMesh) return;
+    const mats = Array.isArray(o.material) ? o.material : [o.material];
+    const cloned = mats.map((m) => {
+      const c = m.clone();
+      c.transparent = true;
+      c.opacity = 0;
+      /* Fuera de la portada la moneda pierde la luz de la escena: un brillo
+         dorado propio la mantiene legible como la misma moneda. */
+      if (c.emissive) { c.emissive = new THREE.Color(0xffd76a); c.emissiveIntensity = 0.45; }
+      return c;
+    });
+    o.material = Array.isArray(o.material) ? cloned : cloned[0];
+  });
+  bridgeCoinObj.position.set(0, 0, 0);
+  bridgeCoinObj.rotation.set(0, 0, 0);
+  bridgeCoinObj.scale.set(1, 1, 1);
+  bridgeCoinObj.visible = false;
+  scene.add(bridgeCoinObj);
+  const box = new THREE.Box3().setFromObject(bridgeCoinObj);
+  const size = box.getSize(new THREE.Vector3());
+  bridgeCoinUnit = Math.max(size.x, size.y, size.z) || 1;
+  bridgeCoinCenter = box.getCenter(new THREE.Vector3());
+}
+
+/* Posiciona la moneda abajo al centro de la pantalla, a la misma distancia
+   que la moneda de la portada, con un tamaño fijo en píxeles. */
+function updateBridgeCoin(raw) {
+  ensureBridgeCoin();
+  if (!bridgeCoinObj) { _heraldCoinOk = false; return; }
+  const cA = reduceMotion ? 1 : THREE.MathUtils.smoothstep(raw, 0.7, 0.88);
+  bridgeCoinObj.visible = cA > 0.01;
+  bridgeCoinObj.traverse((o) => {
+    if (!o.isMesh) return;
+    (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => { m.opacity = cA; });
+  });
+  if (!bridgeCoinObj.visible) { _heraldCoinOk = false; return; }
+  const D = THREE.MathUtils.clamp(camera.position.distanceTo(coin.getWorldPosition(new THREE.Vector3())), 1.5, 6);
+  _heraldNdc.set(0, -0.93, 0.5).unproject(camera);
+  _bridgeCoinTarget.copy(_heraldNdc).sub(camera.position).normalize().multiplyScalar(D).add(camera.position);
+  const worldH = 2 * D * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2);
+  const desiredWorld = 40 * worldH / innerHeight;
+  const sc = desiredWorld / bridgeCoinUnit;
+  bridgeCoinObj.scale.setScalar(sc);
+  bridgeCoinObj.position.copy(_bridgeCoinTarget).addScaledVector(bridgeCoinCenter, -sc);
+  bridgeCoinObj.rotation.copy(coin.rotation);
+  _bridgeCoinProj.copy(_bridgeCoinTarget).project(camera);
+  _heraldCoinPx.x = (_bridgeCoinProj.x + 1) / 2 * innerWidth;
+  _heraldCoinPx.y = (1 - _bridgeCoinProj.y) / 2 * innerHeight;
+  _heraldCoinOk = true;
+}
+
 /* Progreso del puente suavizado por tiempo (amortiguado): la cabeza no salta
    aunque el scroll llegue en pasos grandes; sigue al scroll con un leve retraso.
    En prefers-reduced-motion no se suaviza (estado final directo). */
@@ -2662,16 +2740,9 @@ function updateHerald({ time }) {
   }
   heraldLastT = time;
   const raw = bridgeTSm;
-  /* Moneda de origen: aparece al entrar al puente y se apaga cuando la chispa ya salió. */
-  const coinEl = document.getElementById('bridgeCoin');
-  if (coinEl) {
-    const cA = reduceMotion ? 1 : THREE.MathUtils.smoothstep(raw, 0.7, 0.88);
-    coinEl.style.opacity = cA.toFixed(3);
-    const cr = coinEl.getBoundingClientRect();
-    _heraldCoinOk = cr.width > 0;
-    _heraldCoinPx.x = cr.left + cr.width / 2;
-    _heraldCoinPx.y = cr.top + cr.height / 2;
-  }
+  /* Moneda de destino: el mismo modelo 3D de la portada (clon con materiales
+     propios), abajo al centro. Aparece al llegar la chispa. */
+  updateBridgeCoin(raw);
   /* Hilo del borde: la vuelta de la chispa (u 0,45→0,90) ES el cierre del marco. */
   if (heraldCardEl) {
     /* Mismo parámetro que la cabeza (ue = smoothstep(u)), para que el hilo y la
