@@ -515,20 +515,6 @@
 }
 .demo-steps button:focus-visible { outline: 2px solid var(--color-gold); outline-offset: 4px; }
 
-/* — Línea de pie del escenario (la del prototipo) — */
-.demo-footline {
-  width: min(1030px, 100%);
-  margin: 0;
-  display: flex;
-  justify-content: space-between;
-  gap: 16px;
-  font-size: 9px;
-  letter-spacing: 1.4px;
-  text-transform: uppercase;
-  color: #697387;
-}
-.demo-footline strong { font-weight: 600; color: #aeb4c1; }
-
 /* — Sin movimiento: los cuatro estados, resueltos — */
 @media (prefers-reduced-motion: reduce) {
   .method-demo { height: auto; }
@@ -572,7 +558,6 @@
   .demo-foot { padding: 10px 14px; align-items: flex-start; gap: 12px; min-height: 50px; }
   .demo-caption { font-size: 12px; line-height: 1.35; }
   .demo-steps button { width: 22px; }
-  .demo-footline { font-size: 8px; padding: 0 4px; }
 }
 
 /* — Portátiles con poca altura útil (600–760 px) — */
