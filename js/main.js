@@ -2574,29 +2574,89 @@ function cardPerimeter(theta, out) {
    2) entra al borde de la tarjeta y da UNA vuelta por él;
    3) sube desde el punto superior central al punto del kicker.
    Todo es continuo: las mezclas van por el scroll, nunca por visibilidad. */
+/* Posición de pantalla (px) del borde de la tarjeta para theta 0..1 (sentido
+   horario desde el punto superior central). Igual que cardPerimeter, pero sin
+   pasar a 3D: la trayectoria se mezcla en pantalla. */
+function cardPerimeterPx(theta, o) {
+  const r = _heraldCardRect;
+  const w = r.x1 - r.x0, h = r.y1 - r.y0;
+  const P = 2 * w + 2 * h;
+  let d = (((theta % 1) + 1) % 1) * P;
+  const cx = (r.x0 + r.x1) / 2;
+  const segs = [
+    [cx, r.y0, r.x1, r.y0, w / 2],
+    [r.x1, r.y0, r.x1, r.y1, h],
+    [r.x1, r.y1, r.x0, r.y1, w],
+    [r.x0, r.y1, r.x0, r.y0, h],
+    [r.x0, r.y0, cx, r.y0, w / 2],
+  ];
+  o.x = cx; o.y = r.y0;
+  for (const g of segs) {
+    if (d <= g[4]) {
+      const f = g[4] > 0 ? d / g[4] : 0;
+      o.x = g[0] + (g[2] - g[0]) * f;
+      o.y = g[1] + (g[3] - g[1]) * f;
+      break;
+    }
+    d -= g[4];
+  }
+  return o;
+}
+
+const _heraldPx = { x: 0, y: 0 };
+const _heraldPxB = { x: 0, y: 0 };
+const _heraldProjTmp = new THREE.Vector3();
+const _heraldDotPx = { x: 0, y: 0 };
+
+/* Trayectoria completa de la cabeza (param = ue). Se mezcla EN PANTALLA y
+   solo al final se convierte a un punto 3D: así la cámara (que sigue a la
+   cabeza) no realimenta la trayectoria y no hay saltos.
+   1) vuelo de la estatua a la lente (Bézier);
+   2) entra al borde de la tarjeta (mezcla por el avance, 0→0,5 de v);
+   3) la chispa SIGUE girando por el borde, y desde la mitad del recorrido
+      se acerca gradualmente al punto del kicker (smootherstep 0,55→1). */
 function heraldPoint(u, out) {
   const t = THREE.MathUtils.clamp(u, 0, 1);
   heraldBezier(t, out);
   if (t <= HERALD_LOOP_IN || !_heraldCardRect.ok) return out;
   const v = (t - HERALD_LOOP_IN) / (1 - HERALD_LOOP_IN);
   const vLoop = (HERALD_LOOP_OUT - HERALD_LOOP_IN) / (1 - HERALD_LOOP_IN);
-  /* Punto del recorrido del borde (o la aproximación al kicker tras la vuelta). */
-  cardPerimeter(Math.min(v / vLoop, 1), _heraldLoopTmp);
-  const approach = _heraldDotOk ? THREE.MathUtils.smoothstep(v, vLoop, 1) : 0;
-  if (approach > 0) _heraldLoopTmp.lerp(_heraldDotWorld, approach);
-  /* Cuánto manda el borde: continuo en la posición de la tarjeta en pantalla
-     (0 cuando está abajo, 1 cuando sube). Nunca es una compuerta, así que no
-     hay saltos. La aproximación final siempre se completa. */
-  /* La tarjeta ya está fija en pantalla desde el inicio del puente, así que
-     la entrada al borde se mezcla por el avance del recorrido (continua). */
+
+  /* Vuelo (Bézier) → pantalla. */
+  _heraldProjTmp.copy(out).project(camera);
+  _heraldPx.x = (_heraldProjTmp.x + 1) / 2 * innerWidth;
+  _heraldPx.y = (1 - _heraldProjTmp.y) / 2 * innerHeight;
+
+  /* Órbita del borde (sigue girando: cardPerimeterPx envuelve en 1). */
+  cardPerimeterPx(v / vLoop, _heraldPxB);
+
   const entry = THREE.MathUtils.smoothstep(v, 0, 0.5);
-  const wCard = Math.max(entry, approach);
-  out.lerp(_heraldLoopTmp, wCard);
-  return out;
+  let x = _heraldPx.x + (_heraldPxB.x - _heraldPx.x) * entry;
+  let y = _heraldPx.y + (_heraldPxB.y - _heraldPx.y) * entry;
+
+  if (_heraldDotOk) {
+    const sA = THREE.MathUtils.clamp((v - 0.55) / 0.45, 0, 1);
+    const approach = sA * sA * sA * (sA * (6 * sA - 15) + 10);
+    x += (_heraldDotPx.x - x) * approach;
+    y += (_heraldDotPx.y - y) * approach;
+  }
+  return screenToSphere(x, y, out);
 }
 
+/* Progreso del puente suavizado por tiempo (amortiguado): la cabeza no salta
+   aunque el scroll llegue en pasos grandes; sigue al scroll con un leve retraso.
+   En prefers-reduced-motion no se suaviza (estado final directo). */
+let bridgeTSm = 0;
+let heraldLastT = null;
 function updateHerald({ time }) {
-  const raw = bridgeT;
+  if (reduceMotion || heraldLastT === null) {
+    bridgeTSm = bridgeT;
+  } else {
+    const dt = THREE.MathUtils.clamp(time - heraldLastT, 0, 0.1);
+    bridgeTSm += (bridgeT - bridgeTSm) * (1 - Math.exp(-dt * 9));
+  }
+  heraldLastT = time;
+  const raw = bridgeTSm;
   /* El punto del kicker se enciende cuando la chispa lo alcanza (0,915:
      la cabeza llega a 0,900 y el halo aún no se ha apagado) y se apaga si
      el scroll vuelve atrás. En prefers-reduced-motion nace encendido:
@@ -2648,7 +2708,11 @@ function updateHerald({ time }) {
      del kicker y el borde de la tarjeta. */
   const dotRect = heraldDotEl ? heraldDotEl.getBoundingClientRect() : null;
   _heraldDotOk = !!(dotRect && dotRect.width > 0);
-  if (_heraldDotOk) screenToSphere(dotRect.left + dotRect.width / 2, dotRect.top + dotRect.height / 2, _heraldDotWorld);
+  if (_heraldDotOk) {
+    _heraldDotPx.x = dotRect.left + dotRect.width / 2;
+    _heraldDotPx.y = dotRect.top + dotRect.height / 2;
+    screenToSphere(_heraldDotPx.x, _heraldDotPx.y, _heraldDotWorld);
+  }
   const cr = heraldCardEl ? heraldCardEl.getBoundingClientRect() : null;
   _heraldCardRect.ok = !!(cr && cr.width > 0);
   if (_heraldCardRect.ok) {
