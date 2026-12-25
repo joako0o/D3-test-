@@ -2573,13 +2573,13 @@ function updateHerald({ time }) {
      del glifo en pantalla (raw ≈ 0,59), así que el destino ya está visible
      cuando empieza a arrastrar: sin salto. */
   const dotRect = heraldDotEl ? heraldDotEl.getBoundingClientRect() : null;
-  if (dotRect && dotRect.width > 0 && dotRect.bottom > 0 && dotRect.top < innerHeight) {
+  if (dotRect && dotRect.width > 0) {
     const dcx = dotRect.left + dotRect.width / 2;
     const dcy = dotRect.top + dotRect.height / 2;
     _heraldNdc.set((dcx / innerWidth) * 2 - 1, -(dcy / innerHeight) * 2 + 1, 0.5);
     _heraldNdc.unproject(camera);
     _heraldNdc.sub(camera.position).normalize().multiplyScalar(0.92).add(camera.position);
-    _heraldC.lerp(_heraldNdc, THREE.MathUtils.smoothstep(ue, 0.78, 1));
+    _heraldC.lerp(_heraldNdc, THREE.MathUtils.smoothstep(u, 0.5, 1));
   }
 
   /* La cabeza se resuelve PRIMERO y en su propio vector: la usan la estela,
@@ -2604,7 +2604,7 @@ function updateHerald({ time }) {
   const fadeIn = THREE.MathUtils.smoothstep(u, 0, 0.06);
   /* Se retira con el Acto IV ya entrando (0,93), no al llegar: el fogonazo
      de la llegada ES el plano que revela la sección. */
-  const fadeOut = 1 - THREE.MathUtils.smoothstep(raw, 0.93, 0.99);
+  const fadeOut = 1 - THREE.MathUtils.smoothstep(raw, 0.95, 1.0);
   heraldMat.uniforms.uOpacity.value = fadeIn * fadeOut * flicker;
   heraldPoints.visible = fadeIn * fadeOut > 0.01;
   heraldMat.uniforms.uScale.value = orbitMat.uniforms.uScale.value;
@@ -2623,7 +2623,7 @@ function updateHerald({ time }) {
          (su fundido arranca al 93% del puente): el halo entrega la luz y se
          retira para no quedar flotando encima de la tarjeta. */
       const glow = Math.pow(THREE.MathUtils.smoothstep(u, 0.45, 1), 1.3)
-        * (1 - THREE.MathUtils.smoothstep(raw, 0.9, 0.98));
+        * (1 - THREE.MathUtils.smoothstep(raw, 0.95, 1.0));
       heraldBloomEl.style.opacity = (glow * 0.62 * flicker).toFixed(3);
     } else {
       heraldBloomEl.style.opacity = '0';
