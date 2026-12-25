@@ -444,7 +444,7 @@
   inset: 0;
   border-radius: inherit;
   padding: 2px;
-  background: conic-gradient(from 0deg, var(--color-gold) calc(var(--p, 0) * 360deg), transparent 0);
+  background: conic-gradient(from 0deg, var(--color-gold) calc(var(--p, 0) * 360deg - 14deg), transparent calc(var(--p, 0) * 360deg));
   opacity: 1;
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
   -webkit-mask-composite: xor;

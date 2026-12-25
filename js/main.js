@@ -2721,8 +2721,10 @@ function updateHerald({ time }) {
   const cr = heraldCardEl ? heraldCardEl.getBoundingClientRect() : null;
   _heraldCardRect.ok = !!(cr && cr.width > 0);
   if (_heraldCardRect.ok) {
-    _heraldCardRect.x0 = cr.left; _heraldCardRect.x1 = cr.right;
-    _heraldCardRect.y0 = cr.top; _heraldCardRect.y1 = cr.bottom;
+    /* Inset de 2 px: el hilo dorado va dentro del borde (ver .demo-frame::after),
+       así la estela y el hilo quedan sobre la misma línea. */
+    _heraldCardRect.x0 = cr.left + 2; _heraldCardRect.x1 = cr.right - 2;
+    _heraldCardRect.y0 = cr.top + 2; _heraldCardRect.y1 = cr.bottom - 2;
   }
 
   /* La cabeza se resuelve PRIMERO y en su propio vector: la usan la estela,
