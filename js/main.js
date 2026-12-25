@@ -5124,6 +5124,94 @@ objTimeline
   updateStep3(0);
 })();
 
+/* ────────────────────────────────
+   Acto IV · demostración «de la frase a la señal»
+──────────────────────────────── */
+/* Cuatro estados sobre un fragmento REAL del corpus (RPM-2007-06-14:1306:1,
+   Jorge Desormeaux Jiménez, score_hd_continuo = +0,8651):
+
+     0  el texto tal cual,
+     1  la primera marca («mayores presiones inflacionarias futuras»),
+     2  la segunda («un cierre más rápido de las holguras»),
+     3  la señal y el score que devuelve el modelo.
+
+   El escenario es `sticky`: no hay pin, así que esto no altera la altura del
+   documento ni entra en la cola de re-medición de los pins vecinos; el
+   ScrollTrigger solo LEE el avance del contenedor. Con
+   prefers-reduced-motion el contenedor pierde el recorrido por CSS y aquí se
+   pintan los cuatro estados resueltos, sin scrub. */
+(function initMethodDemo() {
+  const wrap = document.getElementById('methodDemo');
+  if (!wrap) return;
+  const stage = wrap.querySelector('.demo-stage');
+  const marks = [...wrap.querySelectorAll('[data-demo-mark]')]
+    .sort((a, b) => Number(a.dataset.demoMark) - Number(b.dataset.demoMark));
+  const signal = document.getElementById('demoSignal');
+  const scoreBox = document.getElementById('demoScoreBox');
+  const scaleBar = document.getElementById('demoScaleBar');
+  const caption = document.getElementById('demoCaption');
+  const steps = [...document.querySelectorAll('#demoSteps button')];
+
+  /* Score del fragmento en data/fase-2/resultados/clasificacion_wc600_9725.csv
+     (columna score_hd_continuo). Se muestra con dos decimales y coma. */
+  const SCORE = 0.8651;
+  const captions = [
+    'Una intervención real del acta. El modelo no lee el documento: procesa el texto de cada intervención.',
+    'Primera evidencia: «mayores presiones inflacionarias futuras» inclina la lectura al lado restrictivo.',
+    'Segunda evidencia: «un cierre más rápido de las holguras» empuja en la misma dirección.',
+    'Dos evidencias y un veredicto: hawkish, con un score de +0,87. Señal continua: no está calibrada.',
+  ];
+
+  let current = -1;
+  function render(state) {
+    if (state === current) return;
+    current = state;
+    marks.forEach((mark, i) => mark.classList.toggle('is-on', state >= i + 1));
+    signal.classList.toggle('is-on', state >= 1);
+    scoreBox.classList.toggle('is-on', state >= 3);
+    /* La escala va de −1 a +1: media pista por lado, así que el relleno se
+       mide contra el 50 % del ancho, no contra el total. */
+    scaleBar.style.transform = state >= 3 ? `scaleX(${SCORE})` : 'scaleX(0)';
+    caption.textContent = captions[state];
+    steps.forEach((btn, i) => {
+      if (i === state) btn.setAttribute('aria-current', 'step');
+      else btn.removeAttribute('aria-current');
+    });
+  }
+
+  /* Las etapas también se alcanzan con clic/teclado: cada botón lleva el
+     scroll al punto medio de su estado. */
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  steps.forEach((btn, i) => {
+    btn.addEventListener('click', () => {
+      const range = Math.max(1, wrap.offsetHeight - stage.offsetHeight);
+      window.scrollTo({
+        top: wrap.offsetTop + range * ((i + 0.5) / 4),
+        behavior: reduced.matches ? 'auto' : 'smooth',
+      });
+    });
+  });
+
+  render(0);
+  if (reduced.matches) {
+    render(3);
+    return;
+  }
+
+  ScrollTrigger.create({
+    trigger: wrap,
+    start: 'top top',
+    end: 'bottom bottom',
+    scrub: true,
+    onUpdate: (self) => {
+      const state = Math.min(3, Math.max(0, Math.floor(self.progress * 4)));
+      render(state);
+    },
+    onLeaveBack: () => render(0),
+    onLeave: () => render(3),
+  });
+})();
+
 
 /* OJO CON EL ORDEN. initTimeline() crea un ScrollTrigger con `pin`, y los
    pins alteran la altura del documento: si se instancian en otro punto de la

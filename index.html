@@ -76,7 +76,7 @@
        y `npm run check` avisa si quedó viejo. Ver scripts/build-css.mjs y
        css/README.md. Las fuentes siguen siendo self-hosted: sin Google Fonts,
        el render no cambia entre local, CI y producción y funciona offline. -->
-  <link rel="stylesheet" href="css/bundle.css?v=55" />
+  <link rel="stylesheet" href="css/bundle.css?v=58" />
 
   <!-- UNA SOLA ENTRADA DE JS: js/app.js es el bundle de main.js + three.js
        (tree-shaken desde el fuente modular) + addons + core/scene/sections,
@@ -92,7 +92,7 @@
        El <script type=module> real vive al final del <body> (el bundle
        depende de los vendor con `defer`, que se ejecutan en orden de
        documento); aquí solo se ADELANTA la descarga. -->
-  <link rel="modulepreload" href="js/app.js?v=11" />
+  <link rel="modulepreload" href="js/app.js?v=14" />
 
   <!-- Los dos GLB que siempre se usan (moneda y puerta): se empiezan a bajar
        mientras el JS aún se está parseando, no después. La URL (query
@@ -343,43 +343,75 @@
        horizontal de cuatro paneles. El carrusel obligaba a leer dentro de
        un pin, cortaba los paneles vecinos a media palabra en móvil y
        repetía en el paso 04 lo que ya demuestra el navegador de actas.
-       Ahora es una sola sección en flujo normal: la idea en el encabezado
-       y tres pasos verticales (fuente → criterio → clasificación). -->
+       Después quedó en flujo normal (idea + tres pasos verticales) y las
+       dos tarjetas del encabezado anunciaban sin demostrar.
+       Ahora el encabezado conserva solo la idea y debajo entra la
+       demostración: un fragmento REAL del corpus (RPM-2007-06-14,
+       Desormeaux, score +0,865) con las dos frases que lo deciden
+       marcadas, la señal y el score que devuelve el modelo. Los tres
+       pasos con evidencia (acta, muestra de referencia, clasificación)
+       siguen debajo, intactos: la demo enseña el mecanismo, los pasos
+       prueban la escala. -->
   <section class="stage-pipeline" id="stagePipeline" aria-labelledby="pipeTitle">
     <div class="pipe-shell">
       <header class="pipe-header">
         <div class="pipe-kicker">Acto IV &middot; El m&eacute;todo</div>
         <h2 id="pipeTitle">El modelo no lee el acta como un documento.<br>La convierte en <em>se&ntilde;ales</em>.</h2>
         <p class="pipe-lead">Dos lecturas, un mismo texto: el modelo no juzga intenciones; ordena lo que se dijo y devuelve una orientaci&oacute;n.</p>
-
-        <div class="signal-list">
-          <article class="signal-card signal-card--hawkish">
-            <span class="signal-num">01</span>
-            <div class="signal-text">
-              <span class="signal-caption">Mencionar un</span>
-              <span class="signal-phrase"><strong>riesgo de inflaci&oacute;n</strong></span>
-            </div>
-            <div class="signal-result">
-              <span class="signal-tag">Hawkish</span>
-              <span class="signal-note">alerta restrictiva</span>
-            </div>
-          </article>
-
-          <article class="signal-card signal-card--dovish">
-            <span class="signal-num">02</span>
-            <div class="signal-text">
-              <span class="signal-caption">Preocuparse por la</span>
-              <span class="signal-phrase"><strong>holgura econ&oacute;mica</strong></span>
-            </div>
-            <div class="signal-result">
-              <span class="signal-tag">Dovish</span>
-              <span class="signal-note">lectura expansiva</span>
-            </div>
-          </article>
-        </div>
-
-        <p class="hook-footnote">El mismo acta puede contener elementos hawkish y dovish. El an&aacute;lisis determina cu&aacute;l orientaci&oacute;n domina la decisi&oacute;n de pol&iacute;tica monetaria.</p>
       </header>
+
+      <!-- Demostración: de la frase a la señal. Cuatro estados sobre un
+           fragmento real; el escenario es `sticky` y el progreso lo mide
+           un ScrollTrigger con scrub (sin pin: menos piezas que medir).
+           Con prefers-reduced-motion no hay recorrido: se muestran los
+           cuatro estados resueltos. -->
+      <div class="method-demo" id="methodDemo">
+        <div class="demo-stage">
+          <div class="demo-frame">
+            <header class="demo-head">
+              <span class="demo-source">Acta RPM-2007-06-14 &middot; 14 de junio de 2007</span>
+              <span class="demo-mode">Lectura del modelo</span>
+            </header>
+
+            <div class="demo-grid">
+              <article class="demo-quote">
+                <p class="demo-label">Intervenci&oacute;n de Jorge Desormeaux Jim&eacute;nez</p>
+                <p class="demo-text" id="demoText">Agrega el se&ntilde;or Consejero, que no le cabe ninguna duda que las <mark class="demo-mark" data-demo-mark="1">mayores presiones inflacionarias futuras</mark> que se han comentado, que resultan tanto de alzas de precios espec&iacute;ficos, como de <mark class="demo-mark" data-demo-mark="2">un cierre m&aacute;s r&aacute;pido de las holguras</mark>, conducir&aacute;n a una modificaci&oacute;n de la trayectoria &oacute;ptima de la tasa de pol&iacute;tica monetaria, adelantando su normalizaci&oacute;n.</p>
+                <p class="demo-foot">Fragmento real del corpus &middot; 342 caracteres &middot; <a href="https://www.bcentral.cl/areas/politica-monetaria/reunion-de-politica-monetaria-rpm#RPM-2007-06-14" target="_blank" rel="noopener noreferrer">ver acta en bcentral.cl <span aria-hidden="true">&nearr;</span></a></p>
+              </article>
+
+              <aside class="demo-panel">
+                <div class="demo-signal" id="demoSignal">
+                  <span class="demo-symbol" aria-hidden="true">&uarr;</span>
+                  <div>
+                    <h3>Presi&oacute;n inflacionaria</h3>
+                    <p>Hawkish &middot; orientaci&oacute;n restrictiva</p>
+                  </div>
+                </div>
+
+                <div class="demo-score" id="demoScoreBox">
+                  <span class="demo-score-cap">Score del fragmento</span>
+                  <strong class="demo-score-value" id="demoScore">+0,87</strong>
+                  <div class="demo-scale" aria-hidden="true"><i id="demoScaleBar"></i></div>
+                  <span class="demo-scale-ends"><span>&minus;1 &middot; dovish</span><span>hawkish &middot; +1</span></span>
+                </div>
+
+                <p class="demo-note">Se&ntilde;al continua entre &minus;1 y +1. No est&aacute; calibrada: no es una probabilidad ni una medida de acierto.</p>
+              </aside>
+            </div>
+
+            <footer class="demo-bar">
+              <p class="demo-caption" id="demoCaption" aria-live="polite">Una intervenci&oacute;n real del acta. El modelo no lee el documento: procesa el texto de cada intervenci&oacute;n.</p>
+              <nav class="demo-steps" id="demoSteps" aria-label="Etapas de la lectura">
+                <button type="button" aria-label="Etapa 1: el fragmento" aria-current="step">01</button>
+                <button type="button" aria-label="Etapa 2: primera marca">02</button>
+                <button type="button" aria-label="Etapa 3: segunda marca">03</button>
+                <button type="button" aria-label="Etapa 4: el veredicto y el score">04</button>
+              </nav>
+            </footer>
+          </div>
+        </div>
+      </div>
 
       <ol class="pipe-steps">
         <!-- 01 · Fuente -->
@@ -685,7 +717,7 @@
   <!-- quotes.min.js es DERIVADO de js/data/quotes.js (script clásico, define
        window.QUOTES): lo regenera `npm run build:js` y `npm run check` avisa
        si quedó viejo. En el repo se edita siempre el .js. -->
-  <script type="module" src="js/app.js?v=11"></script>
+  <script type="module" src="js/app.js?v=14"></script>
 
 
 </body>
