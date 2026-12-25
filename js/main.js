@@ -2671,19 +2671,22 @@ let bridgeCoinCenter = null;
 let bridgeCoinUnit = 1;
 const _bridgeCoinTarget = new THREE.Vector3();
 const _bridgeCoinProj = new THREE.Vector3();
+/* Materiales de la moneda del puente: clones de los de la portada. Cada frame
+   se copian sus propiedades vivas (color, mapas, metalness, rugosidad, entorno
+   y emisivo) desde la moneda de portada, así la copia tiene el mismo aspecto
+   que la original en vez de un estado congelado al crearla. */
+const bridgeCoinPairs = [];
 function ensureBridgeCoin() {
   if (bridgeCoinObj || coin.children.length === 0) return;
   bridgeCoinObj = coin.clone(true);
   bridgeCoinObj.traverse((o) => {
     if (!o.isMesh) return;
-    const mats = Array.isArray(o.material) ? o.material : [o.material];
-    const cloned = mats.map((m) => {
-      const c = m.clone();
+    const srcMats = Array.isArray(o.material) ? o.material : [o.material];
+    const cloned = srcMats.map((src) => {
+      const c = src.clone();
       c.transparent = true;
       c.opacity = 0;
-      /* Fuera de la portada la moneda pierde la luz de la escena: un brillo
-         dorado propio la mantiene legible como la misma moneda. */
-      if (c.emissive) { c.emissive = new THREE.Color(0xffd76a); c.emissiveIntensity = 0.45; }
+      bridgeCoinPairs.push({ src, dst: c });
       return c;
     });
     o.material = Array.isArray(o.material) ? cloned : cloned[0];
@@ -2699,11 +2702,35 @@ function ensureBridgeCoin() {
   bridgeCoinCenter = box.getCenter(new THREE.Vector3());
 }
 
+/* Copia el estado vivo de la portada a los clones (sin opacidad: esa la fija
+   updateBridgeCoin). */
+function syncBridgeCoinMaterials() {
+  for (let i = 0; i < bridgeCoinPairs.length; i++) {
+    const { src, dst } = bridgeCoinPairs[i];
+    dst.color.copy(src.color);
+    dst.map = src.map;
+    dst.normalMap = src.normalMap;
+    dst.roughnessMap = src.roughnessMap;
+    dst.metalnessMap = src.metalnessMap;
+    dst.metalness = src.metalness;
+    dst.roughness = src.roughness;
+    dst.envMap = src.envMap;
+    dst.envMapIntensity = src.envMapIntensity;
+    if (dst.emissive && src.emissive) {
+      dst.emissive.copy(src.emissive);
+      dst.emissiveIntensity = src.emissiveIntensity;
+      dst.emissiveMap = src.emissiveMap;
+    }
+    dst.side = src.side;
+  }
+}
+
 /* Posiciona la moneda abajo al centro de la pantalla, a la misma distancia
    que la moneda de la portada, con un tamaño fijo en píxeles. */
 function updateBridgeCoin(raw) {
   ensureBridgeCoin();
   if (!bridgeCoinObj) { _heraldCoinOk = false; return; }
+  syncBridgeCoinMaterials();
   const cA = reduceMotion ? 1 : THREE.MathUtils.smoothstep(raw, 0.7, 0.88);
   bridgeCoinObj.visible = cA > 0.01;
   bridgeCoinObj.traverse((o) => {
