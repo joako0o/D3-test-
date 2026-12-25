@@ -299,6 +299,77 @@
    390 px y scrolljacking, ver la cabecera de este archivo).
    ══════════════════════════════════════════════════════════════════════ */
 
+
+/* ══════════════════════════════════════════════════════════════════════
+   Puente de La Sala a El Método
+
+   El tramo entre el último texto de La Sala y el titular del Acto IV era un
+   vacío de ~2 pantallas: la estatua sola, la cámara retrocediendo, nada que
+   nombrara el paso. El puente es una sola línea al pie del escenario (no en
+   el centro: la estatua sigue ahí y no hay que taparla), que se enciende con
+   el scroll y se apaga antes de que entre el titular.
+   ══════════════════════════════════════════════════════════════════════ */
+
+.stage-bridge {
+  position: relative;
+  z-index: 5;
+  /* La altura solo marca la DURACIÓN del beat; la línea no depende de ella
+     (va fija al viewport, ver abajo). 120vh ≈ una pantalla larga de relato. */
+  height: 120vh;
+  pointer-events: none;
+}
+.bridge-hold { position: relative; height: 0; }
+
+/* La línea se ancla al viewport, no a la sección: con `sticky` se soltaba a
+   media sección y subía visiblemente encima del titular del Acto IV (pasó con
+   110vh, 150vh y 170vh, siempre dependiendo de la altura del viewport). Fija,
+   la posición es la misma en cualquier pantalla; quien la enciende y la apaga
+   es el ScrollTrigger, con autoAlpha. */
+.bridge-line {
+  position: fixed;
+  left: 50%;
+  bottom: 8vh;
+  z-index: 6;
+  width: min(620px, calc(100vw - 48px));
+  margin: 0;
+  text-align: center;
+  font-family: var(--font-display);
+  font-style: italic;
+  font-size: clamp(19px, 2.05vw, 29px);
+  line-height: 1.5;
+  color: var(--color-text-secondary);
+  text-wrap: balance;
+  opacity: 0;
+  visibility: hidden;
+  will-change: opacity, transform;
+}
+.bridge-line em { color: var(--color-gold); }
+
+/* Sin movimiento no hay recorrido que medir: la línea vuelve al flujo. */
+.stage-bridge.is-static { height: auto; padding: 14vh 0; }
+.stage-bridge.is-static .bridge-line {
+  position: static;
+  width: auto;
+  margin: 0 auto;
+  padding: 0 22px;
+  transform: none;
+}
+
+@media (max-width: 768px) {
+  .stage-bridge { height: 105vh; }
+  .bridge-line { bottom: 10vh; font-size: clamp(18px, 5vw, 24px); line-height: 1.45; }
+}
+@media (min-width: 769px) and (max-height: 760px) {
+  .stage-bridge { height: 115vh; }
+  .bridge-line { bottom: 6vh; font-size: clamp(18px, 1.8vw, 24px); }
+}
+
+/* La sección entera es `pointer-events: none` en 00-tokens-base.css (los
+   stages dejan pasar el puntero al canvas). La demo sí necesita ratón: el
+   enlace al acta y los botones de etapa quedaban muertos. Se rehabilita
+   solo el marco, no el contenedor de 400vh. */
+.demo-frame { pointer-events: auto; }
+
 .method-demo {
   position: relative;
   height: 400vh; /* recorrido de los cuatro estados, como la maqueta */

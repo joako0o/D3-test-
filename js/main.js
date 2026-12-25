@@ -5125,6 +5125,43 @@ objTimeline
 })();
 
 /* ────────────────────────────────
+   Puente de La Sala a El Método
+──────────────────────────────── */
+/* El tramo entre el último texto de La Sala y el titular del Acto IV era un
+   vacío de ~2 pantallas: la estatua sola, la cámara retrocediendo, nada que
+   nombrara el paso. La línea del puente entra por abajo, se queda al pie del
+   viewport mientras la escena se hunde y se apaga antes de que entre el
+   titular. Va `position: fixed` (no sticky) porque el sticky se suelta a
+   media sección y la línea subía encima del titular; con autoAlpha el
+   ScrollTrigger la deja invisible fuera de su tramo. */
+(function initBridge() {
+  const section = document.getElementById('stageBridge');
+  const line = section?.querySelector('[data-bridge]');
+  if (!section || !line) return;
+
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (reduced) {
+    section.classList.add('is-static');
+    line.style.opacity = '1';
+    line.style.visibility = 'visible';
+    return;
+  }
+
+  gsap.set(line, { xPercent: -50 });
+  gsap
+    .timeline({
+      scrollTrigger: {
+        trigger: section,
+        start: 'top 80%',
+        end: 'bottom 30%',
+        scrub: 0.6,
+      },
+    })
+    .fromTo(line, { autoAlpha: 0, y: 24 }, { autoAlpha: 1, y: 0, duration: 0.28, ease: 'none' })
+    .to(line, { autoAlpha: 0, y: -18, duration: 0.2, ease: 'none' }, 0.62);
+})();
+
+/* ────────────────────────────────
    Acto IV · demostración «de la frase a la señal»
 ──────────────────────────────── */
 /* Cuatro estados sobre un fragmento REAL del corpus —RPM-2015-11-12:7132:1,
@@ -5173,17 +5210,45 @@ objTimeline
   }
 
   /* Las etapas también se alcanzan con clic/teclado: cada botón lleva el
-     scroll al punto medio de su estado. */
+     scroll al punto medio de su estado. El desplazamiento va por Lenis (el
+     mismo que usa el CTA de cierre): un `window.scrollTo({behavior:'smooth'})`
+     nativo lo pisa el bucle de Lenis en el frame siguiente y el botón parecía
+     no hacer nada. */
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   steps.forEach((btn, i) => {
     btn.addEventListener('click', () => {
+      /* La posición se mide EN EL CLIC. `wrap.offsetTop` es relativo al
+         `offsetParent`, no al documento: con el puente y los pins vecinos
+         devolvía ~1.800 px y el botón mandaba la página a media narración
+         (botón pulsado, estado intacto = botón muerto). */
+      const wrapTop = wrap.getBoundingClientRect().top + window.scrollY;
       const range = Math.max(1, wrap.offsetHeight - stage.offsetHeight);
-      window.scrollTo({
-        top: wrap.offsetTop + range * ((i + 0.5) / 4),
-        behavior: reduced.matches ? 'auto' : 'smooth',
-      });
+      const top = wrapTop + range * ((i + 0.5) / 4);
+      if (reduced.matches) {
+        lenis.scrollTo(top, { immediate: true });
+      } else {
+        lenis.scrollTo(top, { duration: 0.9, easing: (t) => 1 - Math.pow(1 - t, 3) });
+      }
     });
   });
+
+  /* El titular del Acto IV entra DESPUÉS del puente: si aparece con la línea
+     todavía en pantalla, las dos se cruzan (la línea va fija al pie y el
+     titular sube justo por ahí). Con este fundido el relevo es limpio: se va
+     la línea, sube el titular, y el marco con la cita ya está en su sitio. */
+  const demoStage = wrap.querySelector('.demo-stage');
+  if (demoStage && !reduced.matches) {
+    gsap.fromTo(
+      demoStage,
+      { autoAlpha: 0, y: 26 },
+      {
+        autoAlpha: 1,
+        y: 0,
+        ease: 'none',
+        scrollTrigger: { trigger: '#stagePipeline', start: 'top 42%', end: 'top 8%', scrub: 0.5 },
+      }
+    );
+  }
 
   render(0);
   if (reduced.matches) {
