@@ -2489,6 +2489,16 @@ const heraldBloomEl = document.getElementById('heraldBloom');
 const heraldDotEl = document.getElementById('heraldDot');
 const _heraldProj = new THREE.Vector3();
 const _heraldNdc = new THREE.Vector3();
+/* La tarjeta de El Método: la chispa da una vuelta por su borde antes de
+   subir al punto del kicker. Todo se lee en pantalla cada frame. */
+const heraldCardEl = document.querySelector('#stagePipeline .demo-frame');
+const HERALD_LOOP_IN = 0.45;   /* ue donde la chispa entra al borde de la tarjeta */
+const HERALD_LOOP_OUT = 0.9;  /* ue donde termina la vuelta y sube al kicker */
+const _heraldCardRect = { ok: false, x0: 0, x1: 0, y0: 0, y1: 0 };
+const _heraldDotWorld = new THREE.Vector3();
+let _heraldDotOk = false;
+const _heraldBzTmp = new THREE.Vector3();
+const _heraldLoopTmp = new THREE.Vector3();
 const heraldPoints = new THREE.Points(heraldGeo, heraldMat);
 heraldPoints.frustumCulled = false;
 heraldPoints.visible = false;
@@ -2511,7 +2521,7 @@ const _heraldTailPos = new THREE.Vector3();
 
 /* Punto del trazado para u ∈ [0,1]. Bezier cuadrática: A detrás de la
    estatua, B control a la derecha y más cerca, C delante de la lente. */
-function heraldPoint(u, out) {
+function heraldBezier(u, out) {
   const t = THREE.MathUtils.clamp(u, 0, 1);
   const it = 1 - t;
   out.set(
@@ -2519,6 +2529,68 @@ function heraldPoint(u, out) {
     it * it * _heraldA.y + 2 * it * t * _heraldB.y + t * t * _heraldC.y,
     it * it * _heraldA.z + 2 * it * t * _heraldB.z + t * t * _heraldC.z
   );
+  return out;
+}
+
+/* Punto de pantalla → esfera de radio 0,92 delante de la lente. */
+function screenToSphere(px, py, out) {
+  _heraldNdc.set((px / innerWidth) * 2 - 1, -(py / innerHeight) * 2 + 1, 0.5);
+  _heraldNdc.unproject(camera);
+  _heraldNdc.sub(camera.position).normalize().multiplyScalar(0.92).add(camera.position);
+  return out.copy(_heraldNdc);
+}
+
+/* Recorre el borde de la tarjeta en sentido horario, desde su punto superior
+   central (theta 0) hasta volver a él (theta 1). */
+function cardPerimeter(theta, out) {
+  const r = _heraldCardRect;
+  const w = r.x1 - r.x0, h = r.y1 - r.y0;
+  const P = 2 * w + 2 * h;
+  let d = (((theta % 1) + 1) % 1) * P;
+  const cx = (r.x0 + r.x1) / 2;
+  const segs = [
+    [cx, r.y0, r.x1, r.y0, w / 2],
+    [r.x1, r.y0, r.x1, r.y1, h],
+    [r.x1, r.y1, r.x0, r.y1, w],
+    [r.x0, r.y1, r.x0, r.y0, h],
+    [r.x0, r.y0, cx, r.y0, w / 2],
+  ];
+  let px = cx, py = r.y0;
+  for (const g of segs) {
+    if (d <= g[4]) {
+      const f = g[4] > 0 ? d / g[4] : 0;
+      px = g[0] + (g[2] - g[0]) * f;
+      py = g[1] + (g[3] - g[1]) * f;
+      break;
+    }
+    d -= g[4];
+  }
+  return screenToSphere(px, py, out);
+}
+
+/* Trayectoria completa de la cabeza (param = ue):
+   1) vuelo de la estatua a la lente (Bézier, igual que antes);
+   2) entra al borde de la tarjeta y da UNA vuelta por él;
+   3) sube desde el punto superior central al punto del kicker.
+   Todo es continuo: las mezclas van por el scroll, nunca por visibilidad. */
+function heraldPoint(u, out) {
+  const t = THREE.MathUtils.clamp(u, 0, 1);
+  heraldBezier(t, out);
+  if (t <= HERALD_LOOP_IN || !_heraldCardRect.ok) return out;
+  const v = (t - HERALD_LOOP_IN) / (1 - HERALD_LOOP_IN);
+  const vLoop = (HERALD_LOOP_OUT - HERALD_LOOP_IN) / (1 - HERALD_LOOP_IN);
+  /* Punto del recorrido del borde (o la aproximación al kicker tras la vuelta). */
+  cardPerimeter(Math.min(v / vLoop, 1), _heraldLoopTmp);
+  const approach = _heraldDotOk ? THREE.MathUtils.smoothstep(v, vLoop, 1) : 0;
+  if (approach > 0) _heraldLoopTmp.lerp(_heraldDotWorld, approach);
+  /* Cuánto manda el borde: continuo en la posición de la tarjeta en pantalla
+     (0 cuando está abajo, 1 cuando sube). Nunca es una compuerta, así que no
+     hay saltos. La aproximación final siempre se completa. */
+  /* La tarjeta ya está fija en pantalla desde el inicio del puente, así que
+     la entrada al borde se mezcla por el avance del recorrido (continua). */
+  const entry = THREE.MathUtils.smoothstep(v, 0, 0.5);
+  const wCard = Math.max(entry, approach);
+  out.lerp(_heraldLoopTmp, wCard);
   return out;
 }
 
@@ -2568,20 +2640,16 @@ function updateHerald({ time }) {
     .addScaledVector(_heraldRight, 0.04)
     .addScaledVector(_heraldUp, 0.02);
 
-  /* Remate: en el último tramo la chispa deja de orbitar la lente y se
-     engancha al punto del kicker del Acto IV. Se toma la posición REAL del
-     glifo en pantalla, se desproyecta a la misma distancia (0,92) y se
-     mezcla con el punto de mira. El hook (0,78) es posterior a la entrada
-     del glifo en pantalla (raw ≈ 0,59), así que el destino ya está visible
-     cuando empieza a arrastrar: sin salto. */
+  /* Destinos en pantalla, leídos cada frame (el scroll los mueve): el punto
+     del kicker y el borde de la tarjeta. */
   const dotRect = heraldDotEl ? heraldDotEl.getBoundingClientRect() : null;
-  if (dotRect && dotRect.width > 0) {
-    const dcx = dotRect.left + dotRect.width / 2;
-    const dcy = dotRect.top + dotRect.height / 2;
-    _heraldNdc.set((dcx / innerWidth) * 2 - 1, -(dcy / innerHeight) * 2 + 1, 0.5);
-    _heraldNdc.unproject(camera);
-    _heraldNdc.sub(camera.position).normalize().multiplyScalar(0.92).add(camera.position);
-    _heraldC.lerp(_heraldNdc, THREE.MathUtils.smoothstep(u, 0.5, 1));
+  _heraldDotOk = !!(dotRect && dotRect.width > 0);
+  if (_heraldDotOk) screenToSphere(dotRect.left + dotRect.width / 2, dotRect.top + dotRect.height / 2, _heraldDotWorld);
+  const cr = heraldCardEl ? heraldCardEl.getBoundingClientRect() : null;
+  _heraldCardRect.ok = !!(cr && cr.width > 0);
+  if (_heraldCardRect.ok) {
+    _heraldCardRect.x0 = cr.left; _heraldCardRect.x1 = cr.right;
+    _heraldCardRect.y0 = cr.top; _heraldCardRect.y1 = cr.bottom;
   }
 
   /* La cabeza se resuelve PRIMERO y en su propio vector: la usan la estela,
@@ -2611,7 +2679,7 @@ function updateHerald({ time }) {
   heraldPoints.visible = fadeIn * fadeOut > 0.01;
   /* La cabeza se encoge hacia el tamaño del punto del kicker en el remate:
      la chispa termina como un punto, no como una mancha de 340 px. */
-  heraldMat.uniforms.uScale.value = orbitMat.uniforms.uScale.value * (1 - 0.8 * THREE.MathUtils.smoothstep(u, 0.72, 1));
+  heraldMat.uniforms.uScale.value = orbitMat.uniforms.uScale.value * (1 - 0.8 * THREE.MathUtils.smoothstep(ue, 0.86, 1));
 
   /* Halo en DOM pegado a la cabeza de la chispa: se proyecta el punto del
      mundo a píxeles y ahí se pinta. Crece cuando la chispa se acerca a la
@@ -4435,9 +4503,12 @@ function updateFigures({ roomExitT, time }) {
 const figureReveal = DOOR_MODE === 'doorway'
   ? THREE.MathUtils.smoothstep((crossT - 0.04) / 0.30, 0, 1)
   : (currentStage !== 1 ? 1 : 0);
-const exitHide = DOOR_MODE === 'doorway'
-  ? THREE.MathUtils.smoothstep(roomExitT, 0.85, 0.95)
-  : 0;
+/* La estatua también se disuelve con el puente (0,55→0,85): el Acto IV entra
+   en su lugar y no debe quedar encima del titular ni del texto. */
+const exitHide = Math.max(
+  DOOR_MODE === 'doorway' ? THREE.MathUtils.smoothstep(roomExitT, 0.85, 0.95) : 0,
+  THREE.MathUtils.smoothstep(bridgeT, 0.55, 0.85)
+);
 /* Luces de museo y órbitas durante la salida: se apagan con la niebla
    (0,25→0,85), no de golpe con el reveal. Las órbitas no reciben niebla,
    así que sin esto seguirían girando alrededor de una estatua ya oculta. */
@@ -4696,6 +4767,30 @@ if (window.visualViewport) {
    sección es una sola en flujo normal: el reveal va atado a la altura real
    del encabezado, no al progreso total de la sección. Los tres pasos se
    revelan cada uno por su cuenta en initPipeline(). */
+/* Acto IV precargado: desde que empieza el puente, el encabezado y el marco
+   quedan fijos en pantalla en la posición que tendrán en la demo, y la chispa
+   vuela y aterriza sobre ellos. Es exactamente el estado del sticky de la
+   demo: cuando el bloque llega arriba, el sticky toma el relevo sin salto.
+   Se resuelve con un transform (no cambia el layout ni la altura de la demo). */
+function initActoHold() {
+  const bridge = document.getElementById('stageBridge');
+  const wrap = document.getElementById('methodDemo');
+  const stage = wrap ? wrap.querySelector('.demo-stage') : null;
+  if (!bridge || !stage || reduceMotion) return;
+  const hold = ScrollTrigger.create({
+    trigger: bridge,
+    start: 'top 80%',
+    end: () => wrap.getBoundingClientRect().top + window.scrollY,
+    invalidateOnRefresh: true,
+  });
+  /* Por frame y no por onUpdate: así la posición sigue al scroll suavizado de
+     Lenis sin un paso de retraso (el retraso se veía como saltos de ~80 px). */
+  gsap.ticker.add(() => {
+    const y = hold.isActive ? -Math.max(0, wrap.getBoundingClientRect().top) : 0;
+    gsap.set(stage, { y });
+  });
+}
+
 /* Foco de cámara sobre la tarjeta de El Método (rack focus): la tarjeta ya
    está en su lugar y entra por profundidad —borrosa y un poco más chica se
    enfoca y crece— en vez de subir desde abajo. Scroll-driven (scrub), sin
@@ -4710,7 +4805,7 @@ function initMethodFocus() {
   if (!narrow) { from.filter = 'blur(10px)'; to.filter = 'blur(0px)'; }
   gsap.fromTo(frame, from, {
     ...to,
-    scrollTrigger: { trigger: frame, start: 'top 95%', end: 'top 45%', scrub: 0.6 },
+    scrollTrigger: { trigger: '#stageBridge', start: 'top 80%', end: 'bottom 30%', scrub: 0.6 },
   });
 }
 
@@ -4724,9 +4819,9 @@ function initMethodSection() {
 
   gsap.timeline({
     scrollTrigger: {
-      trigger: header,
-      start: 'top 78%',
-      end: 'top 30%',
+      trigger: '#stageBridge',
+      start: 'top 60%',
+      end: 'bottom 30%',
       scrub: 0.6,
     },
   })
@@ -4738,6 +4833,7 @@ function initMethodSection() {
 
 initMethodSection();
 initMethodFocus();
+initActoHold();
 
 /* Los estados posteriores a los ejes reutilizan la misma nube como una
    capa de profundidad. El texto y los gráficos HTML/SVG siguen encima; la
@@ -5474,7 +5570,7 @@ objTimeline
         autoAlpha: 1,
         scale: 1,
         ease: 'none',
-        scrollTrigger: { trigger: '#stagePipeline', start: 'top 42%', end: 'top 8%', scrub: 0.5 },
+        scrollTrigger: { trigger: '#stageBridge', start: 'top 60%', end: 'bottom 30%', scrub: 0.5 },
       }
     );
   }
