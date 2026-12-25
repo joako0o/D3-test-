@@ -434,6 +434,23 @@
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
 }
+/* Hilo dorado del borde: lo va dejando la chispa al girar. --p (0→1) lo cierra
+   en sentido horario desde arriba, igual que la órbita (cardPerimeterPx), y
+   queda como marco fino al completar la vuelta. Lo escribe updateHerald. */
+.demo-frame { position: relative; }
+.demo-frame::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 2px;
+  background: conic-gradient(from 0deg, var(--color-gold) calc(var(--p, 0) * 360deg), transparent 0);
+  opacity: 1;
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  pointer-events: none;
+}
 
 /* El titular de la sección vive DENTRO del escenario (como en la maqueta),
    así que se aprieta: si no, en un portátil de 700 px de alto el titular se

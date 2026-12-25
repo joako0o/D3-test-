@@ -2653,6 +2653,15 @@ function updateHerald({ time }) {
   }
   heraldLastT = time;
   const raw = bridgeTSm;
+  /* Hilo del borde: la vuelta de la chispa (u 0,45→0,90) ES el cierre del marco. */
+  if (heraldCardEl) {
+    /* Mismo parámetro que la cabeza (ue = smoothstep(u)), para que el hilo y la
+       chispa vayan en fase: si no, el hilo va por detrás en el tramo medio. */
+    const uP = THREE.MathUtils.clamp(raw / 0.9, 0, 1);
+    const ueP = uP * uP * (3 - 2 * uP);
+    const pLap = reduceMotion ? 1 : THREE.MathUtils.clamp((ueP - HERALD_LOOP_IN) / (HERALD_LOOP_OUT - HERALD_LOOP_IN), 0, 1);
+    heraldCardEl.style.setProperty('--p', pLap.toFixed(4));
+  }
   /* El punto del kicker se enciende cuando la chispa lo alcanza (0,915:
      la cabeza llega a 0,900 y el halo aún no se ha apagado) y se apaga si
      el scroll vuelve atrás. En prefers-reduced-motion nace encendido:
