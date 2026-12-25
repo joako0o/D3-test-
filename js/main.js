@@ -2782,7 +2782,11 @@ function updateHerald({ time }) {
      definido en coordenadas de cámara (para que siempre aterrice delante de
      la lente), así que seguirla con la mira cuando ya está encima era un
      bucle: la mira movía el punto que definía la mira. */
-  heraldFollow = THREE.MathUtils.smoothstep(u, 0.04, 0.3) * (1 - THREE.MathUtils.smoothstep(u, 0.5, 0.78));
+  /* El seguimiento de cámara se apaga al llegar la chispa al borde (u 0,42→0,5):
+     así no desplaza la cabeza fuera del marco durante la vuelta. */
+  heraldFollow = THREE.MathUtils.smoothstep(u, 0.04, 0.3)
+    * (1 - THREE.MathUtils.smoothstep(u, 0.42, 0.5))
+    * (1 - THREE.MathUtils.smoothstep(u, 0.5, 0.78));
 }
 
 function syncOrbitPointScale() {
