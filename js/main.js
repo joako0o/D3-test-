@@ -6006,3 +6006,34 @@ manager.onLoad = (() => {
    DOM —y con el pin de la línea de tiempo sumando su altura— las posiciones
    de todos los triggers se recalculan UNA vez, contra el documento final. */
 onDeferredBootDone(scheduleRefreshLayout);
+
+/* Sonda de diagnóstico (solo con ?probe=1 en la URL): muestra en pantalla la
+   posición de la tarjeta respecto al escenario fijado, cuadro a cuadro. El
+   desfase `offset` debería ser constante; si oscila, la tarjeta se desplaza
+   respecto al escenario mientras se mueve. Sin el parámetro no hace nada. */
+(function initProbe() {
+  if (!new URLSearchParams(location.search).has('probe')) return;
+  const box = document.createElement('pre');
+  box.style.cssText = 'position:fixed;left:8px;bottom:8px;z-index:99999;background:rgba(0,0,0,.85);color:#7CFC7C;font:12px/1.35 monospace;padding:8px;margin:0;pointer-events:none;border-radius:6px;max-width:92vw;white-space:pre-wrap';
+  document.body.appendChild(box);
+  window.__probe = [];
+  const tick = () => {
+    const fr = document.querySelector('#methodDemo .demo-frame');
+    const st = document.querySelector('#methodDemo .demo-stage');
+    if (fr && st) {
+      const f = fr.getBoundingClientRect();
+      const s = st.getBoundingClientRect();
+      const row = {
+        scrollY: Math.round(window.scrollY),
+        stageTop: Math.round(s.top * 10) / 10,
+        frameTop: Math.round(f.top * 10) / 10,
+        offset: Math.round((f.top - s.top) * 10) / 10,
+      };
+      window.__probe.push(row);
+      if (window.__probe.length > 3000) window.__probe.shift();
+      box.textContent = `scrollY ${row.scrollY}\nstageTop ${row.stageTop}\nframeTop ${row.frameTop}\noffset ${row.offset}  (debe ser constante)`;
+    }
+    requestAnimationFrame(tick);
+  };
+  tick();
+})();
