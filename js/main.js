@@ -2788,7 +2788,12 @@ function updateHerald({ time }) {
   heraldPoints.visible = fadeIn * fadeOut > 0.01;
   /* La cabeza se encoge hacia el tamaño del punto del kicker en el remate:
      la chispa termina como un punto, no como una mancha de 340 px. */
-  heraldMat.uniforms.uScale.value = orbitMat.uniforms.uScale.value * (1 - 0.8 * THREE.MathUtils.smoothstep(ue, 0.86, 1));
+  /* Tamaño de la cabeza: nace algo menor al salir de detrás de la estatua,
+     crece con suavidad al despegar y se encoge de forma progresiva hasta ser un
+     punto al llegar a la moneda. Todo con la misma curva ue, sin saltos. */
+  const sizeEmerge = THREE.MathUtils.lerp(0.6, 1, THREE.MathUtils.smoothstep(u, 0, 0.2));
+  const sizeLand = 1 - 0.8 * THREE.MathUtils.smoothstep(ue, 0.55, 1);
+  heraldMat.uniforms.uScale.value = orbitMat.uniforms.uScale.value * sizeEmerge * sizeLand;
 
   /* Halo en DOM pegado a la cabeza de la chispa: se proyecta el punto del
      mundo a píxeles y ahí se pinta. Crece cuando la chispa se acerca a la
