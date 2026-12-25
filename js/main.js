@@ -2482,7 +2482,13 @@ heraldMat.uniforms.uMap.value = getParticleTexture();
 heraldMat.uniforms.uOpacity.value = 0;
 heraldMat.uniforms.uFocus.value = -1;
 const heraldBloomEl = document.getElementById('heraldBloom');
+/* Destino del aterrizaje: el punto del kicker del Acto IV («Acto IV · El
+   método»). La chispa no se apaga en el aire: su trazado final se engancha
+   a este glifo y, al llegar, el punto queda encendido en oro — la clase la
+   alterna el scroll, ida y vuelta, nada de temporizadores. */
+const heraldDotEl = document.getElementById('heraldDot');
 const _heraldProj = new THREE.Vector3();
+const _heraldNdc = new THREE.Vector3();
 const heraldPoints = new THREE.Points(heraldGeo, heraldMat);
 heraldPoints.frustumCulled = false;
 heraldPoints.visible = false;
@@ -2518,6 +2524,11 @@ function heraldPoint(u, out) {
 
 function updateHerald({ time }) {
   const raw = bridgeT;
+  /* El punto del kicker se enciende cuando la chispa lo alcanza (0,915:
+     la cabeza llega a 0,900 y el halo aún no se ha apagado) y se apaga si
+     el scroll vuelve atrás. En prefers-reduced-motion nace encendido:
+     estado resuelto, sin vuelo que observar. */
+  if (heraldDotEl) heraldDotEl.classList.toggle('is-lit', reduceMotion || raw >= 0.915);
   if (reduceMotion || raw <= 0.0005 || raw >= 0.9995) {
     heraldPoints.visible = false;
     heraldMat.uniforms.uOpacity.value = 0;
@@ -2554,6 +2565,22 @@ function updateHerald({ time }) {
     .addScaledVector(_heraldFwd, 0.92)
     .addScaledVector(_heraldRight, 0.04)
     .addScaledVector(_heraldUp, 0.02);
+
+  /* Remate: en el último tramo la chispa deja de orbitar la lente y se
+     engancha al punto del kicker del Acto IV. Se toma la posición REAL del
+     glifo en pantalla, se desproyecta a la misma distancia (0,92) y se
+     mezcla con el punto de mira. El hook (0,78) es posterior a la entrada
+     del glifo en pantalla (raw ≈ 0,59), así que el destino ya está visible
+     cuando empieza a arrastrar: sin salto. */
+  const dotRect = heraldDotEl ? heraldDotEl.getBoundingClientRect() : null;
+  if (dotRect && dotRect.width > 0 && dotRect.bottom > 0 && dotRect.top < innerHeight) {
+    const dcx = dotRect.left + dotRect.width / 2;
+    const dcy = dotRect.top + dotRect.height / 2;
+    _heraldNdc.set((dcx / innerWidth) * 2 - 1, -(dcy / innerHeight) * 2 + 1, 0.5);
+    _heraldNdc.unproject(camera);
+    _heraldNdc.sub(camera.position).normalize().multiplyScalar(0.92).add(camera.position);
+    _heraldC.lerp(_heraldNdc, THREE.MathUtils.smoothstep(ue, 0.78, 1));
+  }
 
   /* La cabeza se resuelve PRIMERO y en su propio vector: la usan la estela,
      la cámara y el halo. Antes se calculaba al final, así que el halo y la
@@ -5315,40 +5342,28 @@ objTimeline
    ScrollTrigger la deja invisible fuera de su tramo. */
 (function initBridge() {
   const section = document.getElementById('stageBridge');
-  const line = section?.querySelector('[data-bridge]');
-  if (!section || !line) return;
+  if (!section) return;
 
+  /* Sin movimiento: el puente es un respiro y el punto del kicker nace
+     encendido (estado resuelto, sin vuelo que observar). */
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   if (reduced) {
     section.classList.add('is-static');
-    line.style.opacity = '1';
-    line.style.visibility = 'visible';
+    if (heraldDotEl) heraldDotEl.classList.add('is-lit');
     return;
   }
 
-  gsap.set(line, { xPercent: -50 });
-  gsap
-    .timeline({
-      scrollTrigger: {
-        trigger: section,
-        start: 'top 80%',
-        end: 'bottom 30%',
-        scrub: 0.6,
-        /* El mismo progreso mueve la chispa en la escena 3D (updateHerald):
-           una sola fuente de verdad, el scroll. */
-        onUpdate: (self) => { bridgeT = self.progress; },
-        onLeave: () => { bridgeT = 1; },
-        onLeaveBack: () => { bridgeT = 0; },
-      },
-    })
-    /* La línea NO acompaña a la chispa: aparece cuando la chispa ya salió
-       del cuadro (0,78 del recorrido) y se queda mientras se arma el Acto
-       IV. Antes entraba con el vuelo y competían las dos por la mirada. */
-    /* La línea entra con la chispa ya en el aire (0,62) y se apaga antes del
-       aterrizaje: cuando el Acto IV empieza a entrar (0,93) ya no hay nada
-       encima de la tarjeta. */
-    .fromTo(line, { autoAlpha: 0, y: 24 }, { autoAlpha: 1, y: 0, duration: 0.14, ease: 'none' }, 0.62)
-    .to(line, { autoAlpha: 0, y: -18, duration: 0.08, ease: 'none' }, 0.84);
+  /* Sin timeline ni scrub: la chispa se mueve con el progreso crudo del
+     tramo (Lenis ya suaviza el scroll). El aterrizaje se engancha en
+     updateHerald; aquí solo se publica el progreso. */
+  ScrollTrigger.create({
+    trigger: section,
+    start: 'top 80%',
+    end: 'bottom 30%',
+    onUpdate: (self) => { bridgeT = self.progress; },
+    onLeave: () => { bridgeT = 1; },
+    onLeaveBack: () => { bridgeT = 0; },
+  });
 })();
 
 /* ────────────────────────────────

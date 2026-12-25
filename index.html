@@ -76,7 +76,7 @@
        y `npm run check` avisa si quedó viejo. Ver scripts/build-css.mjs y
        css/README.md. Las fuentes siguen siendo self-hosted: sin Google Fonts,
        el render no cambia entre local, CI y producción y funciona offline. -->
-  <link rel="stylesheet" href="css/bundle.css?v=72" />
+  <link rel="stylesheet" href="css/bundle.css?v=73" />
 
   <!-- UNA SOLA ENTRADA DE JS: js/app.js es el bundle de main.js + three.js
        (tree-shaken desde el fuente modular) + addons + core/scene/sections,
@@ -341,13 +341,10 @@
   <!-- Entre el final de La Sala (el texto se va, la estatua queda sola en la
        oscuridad) y la entrada de El Método había ~2 pantallas de vacío: la
        cámara retrocedía y la estatua se hundía en la niebla sin que nada
-       dijera qué estábamos viendo. Este puente nombra el paso: la escena se
-       queda, lo que sale de ella es el acta. Se enciende con scrub sobre su
-       propio tramo y se apaga antes de que entre el titular del Acto IV. -->
+       dijera qué estábamos viendo. El puente ya no lleva texto: es el vuelo
+       de la chispa, que sale de la estatua y aterriza en el punto del kicker
+       del Acto IV, que queda encendido en oro. -->
   <section class="stage-bridge" id="stageBridge" aria-label="De La Sala a El M&eacute;todo">
-    <div class="bridge-hold">
-      <p class="bridge-line" data-bridge>Lo que atraviesa la puerta no es la escena: es el <em>acta</em>.</p>
-    </div>
     <!-- Halo de la chispa: se pega a su posición proyectada mientras cruza
          y es la luz con la que aterriza en el Acto IV. -->
     <div class="herald-bloom" id="heraldBloom" aria-hidden="true"></div>
@@ -386,7 +383,7 @@
       <div class="method-demo" id="methodDemo">
         <div class="demo-stage">
           <header class="pipe-header">
-            <div class="pipe-kicker">Acto IV &middot; El m&eacute;todo</div>
+            <div class="pipe-kicker">Acto IV <span class="herald-dot" id="heraldDot">&middot;</span> El m&eacute;todo</div>
             <h2 id="pipeTitle">El modelo no lee el acta como un documento.<br>La convierte en <em>se&ntilde;ales</em>.</h2>
             <p class="pipe-lead">Dos lecturas, un mismo texto: el modelo no juzga intenciones; ordena lo que se dijo y devuelve una orientaci&oacute;n.</p>
           </header>
