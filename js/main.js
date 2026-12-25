@@ -2493,13 +2493,9 @@ const _heraldNdc = new THREE.Vector3();
 /* La tarjeta de El Método: la chispa da una vuelta por su borde antes de
    subir al punto del kicker. Todo se lee en pantalla cada frame. */
 const heraldCardEl = document.querySelector('#stagePipeline .demo-frame');
-const HERALD_LOOP_IN = 0.45;   /* ue donde la chispa entra al borde de la tarjeta */
-const HERALD_LOOP_OUT = 0.9;  /* ue donde termina la vuelta y sube al kicker */
 const _heraldCardRect = { ok: false, x0: 0, x1: 0, y0: 0, y1: 0 };
 const _heraldDotWorld = new THREE.Vector3();
 let _heraldDotOk = false;
-const _heraldBzTmp = new THREE.Vector3();
-const _heraldLoopTmp = new THREE.Vector3();
 const heraldPoints = new THREE.Points(heraldGeo, heraldMat);
 heraldPoints.frustumCulled = false;
 heraldPoints.visible = false;
@@ -2522,16 +2518,6 @@ const _heraldTailPos = new THREE.Vector3();
 
 /* Punto del trazado para u ∈ [0,1]. Bezier cuadrática: A detrás de la
    estatua, B control a la derecha y más cerca, C delante de la lente. */
-function heraldBezier(u, out) {
-  const t = THREE.MathUtils.clamp(u, 0, 1);
-  const it = 1 - t;
-  out.set(
-    it * it * _heraldA.x + 2 * it * t * _heraldB.x + t * t * _heraldC.x,
-    it * it * _heraldA.y + 2 * it * t * _heraldB.y + t * t * _heraldC.y,
-    it * it * _heraldA.z + 2 * it * t * _heraldB.z + t * t * _heraldC.z
-  );
-  return out;
-}
 
 /* Punto de pantalla → esfera de radio 0,92 delante de la lente. */
 function screenToSphere(px, py, out) {
@@ -2543,126 +2529,29 @@ function screenToSphere(px, py, out) {
 
 /* Recorre el borde de la tarjeta en sentido horario, desde su punto superior
    central (theta 0) hasta volver a él (theta 1). */
-function cardPerimeter(theta, out) {
-  const r = _heraldCardRect;
-  const w = r.x1 - r.x0, h = r.y1 - r.y0;
-  const P = 2 * w + 2 * h;
-  let d = (((theta % 1) + 1) % 1) * P;
-  const cx = (r.x0 + r.x1) / 2;
-  const segs = [
-    [cx, r.y0, r.x1, r.y0, w / 2],
-    [r.x1, r.y0, r.x1, r.y1, h],
-    [r.x1, r.y1, r.x0, r.y1, w],
-    [r.x0, r.y1, r.x0, r.y0, h],
-    [r.x0, r.y0, cx, r.y0, w / 2],
-  ];
-  let px = cx, py = r.y0;
-  for (const g of segs) {
-    if (d <= g[4]) {
-      const f = g[4] > 0 ? d / g[4] : 0;
-      px = g[0] + (g[2] - g[0]) * f;
-      py = g[1] + (g[3] - g[1]) * f;
-      break;
-    }
-    d -= g[4];
-  }
-  return screenToSphere(px, py, out);
-}
 
 /* Trayectoria completa de la cabeza (param = ue):
    1) vuelo de la estatua a la lente (Bézier, igual que antes);
    2) entra al borde de la tarjeta y da UNA vuelta por él;
    3) sube desde el punto superior central al punto del kicker.
    Todo es continuo: las mezclas van por el scroll, nunca por visibilidad. */
-/* Posición de pantalla (px) del borde de la tarjeta para theta 0..1 (sentido
-   horario desde el punto superior central). Igual que cardPerimeter, pero sin
-   pasar a 3D: la trayectoria se mezcla en pantalla. */
-function cardPerimeterPx(theta, o) {
-  const r = _heraldCardRect;
-  const x0 = r.x0, x1 = r.x1, y0 = r.y0, y1 = r.y1;
-  /* Esquinas redondeadas (radio de la tarjeta, 15 px): la chispa cambia de
-     dirección con una curva suave, no de golpe. Recorrido en sentido horario
-     desde el punto superior central, a velocidad uniforme por longitud de arco. */
-  const rad = Math.max(0, Math.min(15, (x1 - x0) / 2, (y1 - y0) / 2));
-  const cx = (x0 + x1) / 2;
-  const segs = [
-    { t: 'l', ax: cx, ay: y0, bx: x1 - rad, by: y0 },
-    { t: 'a', cx: x1 - rad, cy: y0 + rad, rr: rad, a0: -Math.PI / 2, a1: 0 },
-    { t: 'l', ax: x1, ay: y0 + rad, bx: x1, by: y1 - rad },
-    { t: 'a', cx: x1 - rad, cy: y1 - rad, rr: rad, a0: 0, a1: Math.PI / 2 },
-    { t: 'l', ax: x1 - rad, ay: y1, bx: x0 + rad, by: y1 },
-    { t: 'a', cx: x0 + rad, cy: y1 - rad, rr: rad, a0: Math.PI / 2, a1: Math.PI },
-    { t: 'l', ax: x0, ay: y1 - rad, bx: x0, by: y0 + rad },
-    { t: 'a', cx: x0 + rad, cy: y0 + rad, rr: rad, a0: Math.PI, a1: 1.5 * Math.PI },
-    { t: 'l', ax: x0 + rad, ay: y0, bx: cx, by: y0 },
-  ];
-  let total = 0;
-  for (const g of segs) {
-    g.len = g.t === 'l' ? Math.hypot(g.bx - g.ax, g.by - g.ay) : g.rr * Math.abs(g.a1 - g.a0);
-    total += g.len;
-  }
-  let d = (((theta % 1) + 1) % 1) * total;
-  for (const g of segs) {
-    if (d <= g.len) {
-      const f = g.len > 0 ? d / g.len : 0;
-      if (g.t === 'l') {
-        o.x = g.ax + (g.bx - g.ax) * f;
-        o.y = g.ay + (g.by - g.ay) * f;
-      } else {
-        const a = g.a0 + (g.a1 - g.a0) * f;
-        o.x = g.cx + g.rr * Math.cos(a);
-        o.y = g.cy + g.rr * Math.sin(a);
-      }
-      return o;
-    }
-    d -= g.len;
-  }
-  o.x = cx; o.y = y0;
-  return o;
-}
-
-const _heraldPx = { x: 0, y: 0 };
-const _heraldPxB = { x: 0, y: 0 };
-const _heraldProjTmp = new THREE.Vector3();
 const _heraldDotPx = { x: 0, y: 0 };
-const _heraldCoinPx = { x: 0, y: 0 };
-let _heraldCoinOk = false;
+/* Destino fijo de la chispa: la moneda abajo al centro (NDC 0, -0,93). */
+const _heraldCoinPx = { x: innerWidth / 2, y: (1 + 0.93) / 2 * innerHeight };
 
-/* Trayectoria completa de la cabeza (param = ue). Se mezcla EN PANTALLA y
-   solo al final se convierte a un punto 3D: así la cámara (que sigue a la
-   cabeza) no realimenta la trayectoria y no hay saltos.
-   1) vuelo de la estatua a la lente (Bézier);
-   2) entra al borde de la tarjeta (mezcla por el avance, 0→0,5 de v);
-   3) la chispa gira sin fin por el borde de la tarjeta (no sube al kicker). */
+/* Trayectoria de la cabeza (param = ue): recta en pantalla, DIRECTA desde el
+   punto de la estatua hasta la moneda (abajo al centro). Sin giros ni vueltas
+   por el borde de la tarjeta. Se interpola en pantalla con un ease suave al
+   salir y al llegar, y luego se convierte a un punto 3D delante de la lente. */
+const _heraldOrigProj = new THREE.Vector3();
 function heraldPoint(u, out) {
   const t = THREE.MathUtils.clamp(u, 0, 1);
-  heraldBezier(t, out);
-  if (t <= HERALD_LOOP_IN || !_heraldCardRect.ok) return out;
-  const v = (t - HERALD_LOOP_IN) / (1 - HERALD_LOOP_IN);
-  const vLoop = (HERALD_LOOP_OUT - HERALD_LOOP_IN) / (1 - HERALD_LOOP_IN);
-
-  /* Vuelo (Bézier) → pantalla. */
-  _heraldProjTmp.copy(out).project(camera);
-  _heraldPx.x = (_heraldProjTmp.x + 1) / 2 * innerWidth;
-  _heraldPx.y = (1 - _heraldProjTmp.y) / 2 * innerHeight;
-
-  /* Órbita del borde (sigue girando: cardPerimeterPx envuelve en 1). */
-  cardPerimeterPx(v / vLoop, _heraldPxB);
-
-  const entry = THREE.MathUtils.smoothstep(v, 0, 0.5);
-  let x = _heraldPx.x + (_heraldPxB.x - _heraldPx.x) * entry;
-  let y = _heraldPx.y + (_heraldPxB.y - _heraldPx.y) * entry;
-
-  /* Sin aproximación al kicker: la chispa gira sin fin por el borde de la
-     tarjeta; el punto del kicker se enciende aparte (--lit), sin que la chispa
-     salte hacia él. */
-  /* Final: la chispa baja hasta la moneda (abajo al centro) en el último tramo. */
-  if (_heraldCoinOk) {
-    const sA = THREE.MathUtils.clamp((v - 0.7) / 0.3, 0, 1);
-    const approach = sA * sA * sA * (sA * (6 * sA - 15) + 10);
-    x += (_heraldCoinPx.x - x) * approach;
-    y += (_heraldCoinPx.y - y) * approach;
-  }
+  _heraldOrigProj.copy(_heraldA).project(camera);
+  const ax = (_heraldOrigProj.x + 1) / 2 * innerWidth;
+  const ay = (1 - _heraldOrigProj.y) / 2 * innerHeight;
+  const p = 0.5 - 0.5 * Math.cos(Math.PI * t);
+  const x = ax + (_heraldCoinPx.x - ax) * p;
+  const y = ay + (_heraldCoinPx.y - ay) * p;
   return screenToSphere(x, y, out);
 }
 
@@ -2729,7 +2618,7 @@ function syncBridgeCoinMaterials() {
    que la moneda de la portada, con un tamaño fijo en píxeles. */
 function updateBridgeCoin(raw) {
   ensureBridgeCoin();
-  if (!bridgeCoinObj) { _heraldCoinOk = false; return; }
+  if (!bridgeCoinObj) { return; }
   syncBridgeCoinMaterials();
   const cA = reduceMotion ? 1 : THREE.MathUtils.smoothstep(raw, 0.7, 0.88);
   bridgeCoinObj.visible = cA > 0.01;
@@ -2737,7 +2626,7 @@ function updateBridgeCoin(raw) {
     if (!o.isMesh) return;
     (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => { m.opacity = cA; });
   });
-  if (!bridgeCoinObj.visible) { _heraldCoinOk = false; return; }
+  if (!bridgeCoinObj.visible) { return; }
   const D = THREE.MathUtils.clamp(camera.position.distanceTo(coin.getWorldPosition(new THREE.Vector3())), 1.5, 6);
   _heraldNdc.set(0, -0.93, 0.5).unproject(camera);
   _bridgeCoinTarget.copy(_heraldNdc).sub(camera.position).normalize().multiplyScalar(D).add(camera.position);
@@ -2750,7 +2639,6 @@ function updateBridgeCoin(raw) {
   _bridgeCoinProj.copy(_bridgeCoinTarget).project(camera);
   _heraldCoinPx.x = (_bridgeCoinProj.x + 1) / 2 * innerWidth;
   _heraldCoinPx.y = (1 - _bridgeCoinProj.y) / 2 * innerHeight;
-  _heraldCoinOk = true;
 }
 
 /* Progreso del puente suavizado por tiempo (amortiguado): la cabeza no salta
@@ -2770,15 +2658,8 @@ function updateHerald({ time }) {
   /* Moneda de destino: el mismo modelo 3D de la portada (clon con materiales
      propios), abajo al centro. Aparece al llegar la chispa. */
   updateBridgeCoin(raw);
-  /* Hilo del borde: la vuelta de la chispa (u 0,45→0,90) ES el cierre del marco. */
-  if (heraldCardEl) {
-    /* Mismo parámetro que la cabeza (ue = smoothstep(u)), para que el hilo y la
-       chispa vayan en fase: si no, el hilo va por detrás en el tramo medio. */
-    const uP = THREE.MathUtils.clamp(raw / 0.9, 0, 1);
-    const ueP = uP * uP * (3 - 2 * uP);
-    const pLap = reduceMotion ? 1 : THREE.MathUtils.clamp((ueP - HERALD_LOOP_IN) / (HERALD_LOOP_OUT - HERALD_LOOP_IN), 0, 1);
-    heraldCardEl.style.setProperty('--p', pLap.toFixed(4));
-  }
+  /* El hilo del borde ya no se dibuja: la chispa va directa a la moneda. */
+  if (heraldCardEl) heraldCardEl.style.setProperty('--p', '0');
   /* El punto del kicker se enciende cuando la chispa lo alcanza (0,915:
      la cabeza llega a 0,900 y el halo aún no se ha apagado) y se apaga si
      el scroll vuelve atrás. En prefers-reduced-motion nace encendido:
