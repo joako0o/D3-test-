@@ -4925,87 +4925,25 @@ function initActoHold() {
 function initMethodFocus() {
   const frame = document.querySelector('#stagePipeline .demo-frame');
   if (!frame || reduceMotion) return;
-  const narrow = matchMedia('(max-width: 768px)').matches;
-  const from = { opacity: 0, scale: 0.9 };
-  const to = { opacity: 1, scale: 1, ease: 'none' };
-  if (!narrow) { from.filter = 'blur(10px)'; to.filter = 'blur(0px)'; }
-  gsap.fromTo(frame, from, {
-    ...to,
-    /* La aparición termina EXACTAMENTE cuando el escenario se fija (sticky en
-       #methodDemo, top 0). Antes terminaba al final del puente, así que la
-       tarjeta seguía desenfocándose mientras el escenario ya se fijaba o
-       subía con el scroll: la aparición y el fijado se pisaban. */
+  gsap.fromTo(frame, { opacity: 0 }, {
+    opacity: 1, ease: 'none',
     scrollTrigger: { trigger: '#methodDemo', start: 'top 80%', end: 'top 0%', scrub: 0.6 },
   });
 }
 
-/* Parte el texto del titular en palabras (<span class="pipe-word">), sin tocar
-   <br> ni <em>, para revelarlas una a una con el scroll. */
-function splitPipeWords(el) {
-  const walk = (node) => {
-    [...node.childNodes].forEach((child) => {
-      if (child.nodeType === 3) {
-        const frag = document.createDocumentFragment();
-        child.textContent.split(/(\s+)/).forEach((part) => {
-          if (!part) return;
-          if (/^\s+$/.test(part)) {
-            frag.appendChild(document.createTextNode(part));
-          } else {
-            const span = document.createElement('span');
-            span.className = 'pipe-word';
-            span.textContent = part;
-            frag.appendChild(span);
-          }
-        });
-        child.replaceWith(frag);
-      } else if (child.nodeType === 1 && child.tagName !== 'BR') {
-        walk(child);
-      }
-    });
-  };
-  walk(el);
-  return [...el.querySelectorAll('.pipe-word')];
-}
-
+/* Acto IV: entra TODO JUNTO (titular, lectura y tarjeta) con el mismo fundido,
+   sobre el mismo disparador que el fijado del escenario (#methodDemo, de top 80 %
+   a top 0 %). Sin desenfoque, sin escala y sin palabra por palabra: así no hay
+   nada que se mueva mientras el escenario se fija. */
 function initMethodSection() {
   const header = document.querySelector('#stagePipeline .pipe-header');
-  if (!header) return;
-  const title = header.querySelector('h2');
-  const lead = header.querySelector('.pipe-lead');
-  const rows = gsap.utils.toArray(header.querySelectorAll('.signal-card'));
+  if (!header || reduceMotion) return;
   const footnote = header.querySelector('.hook-footnote');
-  const words = title ? splitPipeWords(title) : [];
-
   const tl = gsap.timeline({
-    scrollTrigger: {
-      trigger: '#stageBridge',
-      start: 'top 60%',
-      end: 'bottom 30%',
-      scrub: 0.6,
-    },
+    scrollTrigger: { trigger: '#methodDemo', start: 'top 80%', end: 'top 0%', scrub: 0.6 },
   });
-
-  /* Titular: cada palabra entra de borroso a nítido, en cascada, con el
-     mismo lenguaje de foco que la tarjeta. Sin desenfoque en móvil (costo
-     de render). En prefers-reduced-motion initMethodSection no corre. */
-  /* Cascada en su propio timeline, alineada al progreso del puente (mismo
-     tramo que la chispa): la última palabra termina en 0,85, antes de que
-     la chispa aterrice y encienda "señales" (0,86→0,92). */
-  const narrow = matchMedia('(max-width: 768px)').matches;
-  const wordFrom = { opacity: 0.08 };
-  const wordTo = { opacity: 1, ease: 'none' };
-  if (!narrow) { wordFrom.filter = 'blur(6px)'; wordTo.filter = 'blur(0px)'; }
-  const wordTl = gsap.timeline({
-    scrollTrigger: { trigger: '#stageBridge', start: 'top 80%', end: 'bottom 30%', scrub: 0.6 },
-  });
-  words.forEach((word, i) => {
-    wordTl.fromTo(word, wordFrom, { ...wordTo, duration: 0.6 }, (i / Math.max(1, words.length - 1)) * 0.25);
-  });
-  wordTl.to({}, { duration: 0.15 }, 0.85);
-
-  tl.fromTo(lead, { opacity: 0 }, { opacity: 1, duration: 0.26, ease: 'none' }, 0.10)
-    .fromTo(rows, { opacity: 0 }, { opacity: 1, duration: 0.30, ease: 'none', stagger: 0.10 }, 0.22)
-    .fromTo(footnote, { opacity: 0 }, { opacity: 1, duration: 0.24, ease: 'none' }, 0.50);
+  tl.fromTo(header, { opacity: 0 }, { opacity: 1, ease: 'none' }, 0);
+  if (footnote) tl.fromTo(footnote, { opacity: 0 }, { opacity: 1, ease: 'none' }, 0);
 }
 
 initMethodSection();
