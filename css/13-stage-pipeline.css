@@ -409,7 +409,40 @@
   justify-content: center;
   gap: clamp(12px, 2vh, 22px);
   padding: 0 2%;
+  isolation: isolate;
 }
+/* Fondo atmosférico de la demo, para emparejarla con la retícula de la
+   propuesta limpia. Pura decoración: no captura el puntero y queda por
+   detrás del contenido (la retícula se desvanece arriba/abajo con la mask).
+   Paleta del repo (oro/azul), alphas bajos para no pelear con el fondo de
+   sección. */
+.demo-stage::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 60% 64% at 50% 46%, rgba(46, 60, 92, 0.55) 0%, rgba(12, 18, 32, 0) 68%),
+    linear-gradient(90deg, transparent calc(10% - 0.5px), rgba(220, 227, 240, 0.5) 10%, transparent calc(10% + 0.5px), transparent 89.9%, rgba(220, 227, 240, 0.5) 90%, transparent 90.1%),
+    linear-gradient(0deg, transparent calc(15% - 0.5px), rgba(220, 227, 240, 0.5) 15%, transparent calc(15% + 0.5px), transparent 84.9%, rgba(220, 227, 240, 0.5) 85%, transparent 85.1%);
+  opacity: 0.16;
+  -webkit-mask-image: linear-gradient(transparent, #000 14%, #000 86%, transparent);
+  mask-image: linear-gradient(transparent, #000 14%, #000 86%, transparent);
+}
+.demo-stage::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(1px 1px at 22% 29%, rgba(255, 255, 255, 0.7) 99%, transparent),
+    radial-gradient(1px 1px at 78% 69%, rgba(255, 255, 255, 0.55) 99%, transparent),
+    radial-gradient(1.5px 1.5px at 64% 21%, rgba(255, 215, 106, 0.45) 99%, transparent),
+    radial-gradient(1px 1px at 35% 77%, rgba(138, 180, 248, 0.45) 99%, transparent);
+}
+.demo-stage > * { position: relative; z-index: 1; }
 .demo-frame {
   width: min(1030px, 100%);
   border: 1px solid rgba(255, 255, 255, 0.13);
