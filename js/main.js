@@ -2536,7 +2536,7 @@ function screenToSphere(px, py, out) {
    3) sube desde el punto superior central al punto del kicker.
    Todo es continuo: las mezclas van por el scroll, nunca por visibilidad. */
 const _heraldDotPx = { x: 0, y: 0 };
-/* Destino fijo de la chispa: la moneda abajo al centro (NDC 0, -0,93). */
+/* Destino fijo de la chispa: la moneda abajo al centro (ver BRIDGE_COIN_NDC_Y). */
 
 /* Bézier cuadrática: A detrás de la estatua, B control a la derecha, C delante
    de la lente. Es el vuelo cinematográfico que sale de la figura. */
@@ -2568,14 +2568,18 @@ function heraldPoint(u, out) {
   _heraldFlightPx.y = (1 - _heraldFlightProj.y) / 2 * innerHeight;
   const p = THREE.MathUtils.smoothstep((t - HERALD_FLIGHT) / (1 - HERALD_FLIGHT), 0, 1);
   /* Destino: la moneda abajo al centro (NDC 0, -0,93 → 96,5 % de la altura). */
-  const cx = innerWidth / 2, cy = (1 + 0.93) / 2 * innerHeight;
+  const cx = innerWidth / 2, cy = (1 - BRIDGE_COIN_NDC_Y) / 2 * innerHeight;
   const x = _heraldFlightPx.x + (cx - _heraldFlightPx.x) * p;
   const y = _heraldFlightPx.y + (cy - _heraldFlightPx.y) * p;
   return screenToSphere(x, y, out);
 }
 
+/* Posición vertical de la moneda del puente (NDC): arriba del borde inferior
+   para que no se corte. */
+const BRIDGE_COIN_NDC_Y = -0.8;
 let bridgeCoinObj = null;
 let bridgeCoinCenter = null;
+let bridgeCoinPivot = null;
 let bridgeCoinUnit = 1;
 const _bridgeCoinTarget = new THREE.Vector3();
 /* Materiales de la moneda del puente: clones de los de la portada. Cada frame
@@ -2602,11 +2606,18 @@ function ensureBridgeCoin() {
   bridgeCoinObj.rotation.set(0, 0, 0);
   bridgeCoinObj.scale.set(1, 1, 1);
   bridgeCoinObj.visible = false;
-  scene.add(bridgeCoinObj);
   const box = new THREE.Box3().setFromObject(bridgeCoinObj);
   const size = box.getSize(new THREE.Vector3());
   bridgeCoinUnit = Math.max(size.x, size.y, size.z) || 1;
   bridgeCoinCenter = box.getCenter(new THREE.Vector3());
+  /* Pivote: rota y escala alrededor del CENTRO real de la moneda. Antes se
+     restaba el centro en coordenadas sin rotar y luego se giraba la moneda,
+     así el centro se desplazaba al girar y la moneda "saltaba" de lado. */
+  bridgeCoinObj.position.copy(bridgeCoinCenter).negate();
+  bridgeCoinPivot = new THREE.Group();
+  bridgeCoinPivot.add(bridgeCoinObj);
+  bridgeCoinPivot.visible = false;
+  scene.add(bridgeCoinPivot);
 }
 
 /* Copia el estado vivo de la portada a los clones (sin opacidad: esa la fija
@@ -2640,21 +2651,23 @@ function updateBridgeCoin(raw) {
   syncBridgeCoinMaterials();
   const cA = reduceMotion ? 1 : THREE.MathUtils.smoothstep(raw, 0.8, 0.9);
   bridgeCoinObj.visible = cA > 0.01;
+  if (bridgeCoinPivot) bridgeCoinPivot.visible = bridgeCoinObj.visible;
   bridgeCoinObj.traverse((o) => {
     if (!o.isMesh) return;
     (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => { m.opacity = cA; });
   });
   if (!bridgeCoinObj.visible) { return; }
   const D = THREE.MathUtils.clamp(camera.position.distanceTo(coin.getWorldPosition(new THREE.Vector3())), 1.5, 6);
-  _heraldNdc.set(0, -0.93, 0.5).unproject(camera);
+  _heraldNdc.set(0, BRIDGE_COIN_NDC_Y, 0.5).unproject(camera);
   _bridgeCoinTarget.copy(_heraldNdc).sub(camera.position).normalize().multiplyScalar(D).add(camera.position);
   const worldH = 2 * D * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2);
   const desiredWorld = 40 * worldH / innerHeight;
   /* Entrada: la moneda crece de 0,7× a 1× mientras aparece, al llegar la chispa. */
   const sc = (desiredWorld / bridgeCoinUnit) * (0.7 + 0.3 * cA);
-  bridgeCoinObj.scale.setScalar(sc);
-  bridgeCoinObj.position.copy(_bridgeCoinTarget).addScaledVector(bridgeCoinCenter, -sc);
-  bridgeCoinObj.rotation.copy(coin.rotation);
+  bridgeCoinPivot.visible = true;
+  bridgeCoinPivot.position.copy(_bridgeCoinTarget);
+  bridgeCoinPivot.scale.setScalar(sc);
+  bridgeCoinPivot.rotation.copy(coin.rotation);
 }
 
 /* Progreso del puente suavizado por tiempo (amortiguado): la cabeza no salta
