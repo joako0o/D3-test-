@@ -2613,8 +2613,7 @@ const _heraldDotPx = { x: 0, y: 0 };
    cabeza) no realimenta la trayectoria y no hay saltos.
    1) vuelo de la estatua a la lente (Bézier);
    2) entra al borde de la tarjeta (mezcla por el avance, 0→0,5 de v);
-   3) la chispa SIGUE girando por el borde, y desde la mitad del recorrido
-      se acerca gradualmente al punto del kicker (smootherstep 0,55→1). */
+   3) la chispa gira sin fin por el borde de la tarjeta (no sube al kicker). */
 function heraldPoint(u, out) {
   const t = THREE.MathUtils.clamp(u, 0, 1);
   heraldBezier(t, out);
@@ -2634,12 +2633,9 @@ function heraldPoint(u, out) {
   let x = _heraldPx.x + (_heraldPxB.x - _heraldPx.x) * entry;
   let y = _heraldPx.y + (_heraldPxB.y - _heraldPx.y) * entry;
 
-  if (_heraldDotOk) {
-    const sA = THREE.MathUtils.clamp((v - 0.55) / 0.45, 0, 1);
-    const approach = sA * sA * sA * (sA * (6 * sA - 15) + 10);
-    x += (_heraldDotPx.x - x) * approach;
-    y += (_heraldDotPx.y - y) * approach;
-  }
+  /* Sin aproximación al kicker: la chispa gira sin fin por el borde de la
+     tarjeta; el punto del kicker se enciende aparte (--lit), sin que la chispa
+     salte hacia él. */
   return screenToSphere(x, y, out);
 }
 
