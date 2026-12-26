@@ -38,7 +38,7 @@ import {
   particleRandom, getQuoteAxisSentiment, frameDamp, frameDampT,
   wrapQuote, isComunicado, corpusSummary,
 } from './core/utils.js';
-import { getBridgeReveal, getCameraOrbitOffset, getCompanionOffset, getCompanionProgress, getHeraldPathProgress, getOrbitOffset, getQuadraticPoint3D, getTrailProgress, getViewportTarget } from './core/transition-geometry.js';
+import { getBridgeReveal, getCameraOrbitOffset, getCompanionOffset, getCompanionProgress, getDoorwayFunnelMix, getDoorwaySwarmPhase, getHeraldPathProgress, getOrbitOffset, getQuadraticPoint3D, getTrailProgress, getViewportTarget } from './core/transition-geometry.js';
 import { PERIOD_START, PERIOD_END, PERIOD_YEARS, PERIOD_SPAN } from './core/period.js';
 
 /* D3 a pedido.
@@ -4089,11 +4089,11 @@ if (doorGroup.children.length > 0) {
 
 
 function updateSwarm({ roomPresence, time }) {
-/* enjambre: orbita y se dispersa por la pantalla al hacer scroll.
-   En La Sala la nube se recoloca delante de la cámara y se comprime;
-   de lo contrario el giro continuo la pasa detrás de la cámara en
-   ciertos ángulos y la sección queda sin partículas. */
-const roomSwarmCfg = CONFIG.door?.roomSwarm ?? { x: 0, y: 0.55, lead: 2.0, leadOut: 1.2, scale: 0.35 };
+/* El enjambre es un viaje corto junto al lector: recoge la nube de la
+   dispersión del hero, avanza con la cámara al atravesar el vano y recupera
+   el espacio interior cuando ya pasó el plano de la puerta. Los tres estados
+   se derivan del mismo crossT reversible. */
+const roomSwarmCfg = CONFIG.door?.roomSwarm ?? { x: 0, y: 0.55, lead: 2.0, leadOut: 1.2, transitLead: 0.8, scale: 0.35 };
 const roomSwarmT = (DOOR_MODE === 'doorway' && roomPresence > 0)
   ? THREE.MathUtils.smoothstep((roomPresence - 0.25) / 0.5, 0, 1)
   : 0;
@@ -4104,7 +4104,11 @@ const roomSwarmScale = THREE.MathUtils.lerp(1, roomSwarmCfg.scale ?? 0.35, roomS
    todavía estaba en +5, así que la nube se adelantaba SOLA: llegaba al
    umbral en crossT ≈ 0,36, con la cámara a 5,9 de distancia. Con el
    centro atado a la cámara, entran juntas. */
-const roomSwarmLead = THREE.MathUtils.lerp(roomSwarmCfg.leadOut ?? 1.2, roomSwarmCfg.lead ?? 2.0, roomSwarmT);
+const roomSwarmLeadBase = THREE.MathUtils.lerp(roomSwarmCfg.leadOut ?? 1.2, roomSwarmCfg.lead ?? 2.0, roomSwarmT);
+const doorwayPhase = DOOR_MODE === 'doorway' ? getDoorwaySwarmPhase(crossT) : null;
+const roomSwarmLead = doorwayPhase
+  ? THREE.MathUtils.lerp(roomSwarmLeadBase, roomSwarmCfg.transitLead ?? 0.8, doorwayPhase.leadMix)
+  : roomSwarmLeadBase;
 /* La Z se fija DESPUÉS de colocar la cámara (bloque «la z del enjambre»
    más abajo): depende de la cámara de ESTE frame. Calculada aquí, con la
    del frame anterior, la nube se quedaba detrás en cuanto el dolly corría
@@ -4244,15 +4248,12 @@ const timelineMix = particleTargetsReady ? particleStoryMix.timeline : 0;
    297 (99 × 3). Con reduceMotion salta directo al objetivo. */
 const particleT = frameDampT(reduceMotion ? 1 : 0.16, frameDt);
 const ambientLock = Math.max(timelineMix, voiceStageMix, actStageMix);
-/* Embudo del umbral: solo vive en la ventana de cruce (entra y sale con
-   suavidad, así la nube no se estruja en el hero ni dentro de la sala).
-   El hueco de la puerta está en el MUNDO, pero las posiciones de la nube
-   son locales al grupo, así que se pasa a mundo, se estruja y se vuelve. */
-const FN_W = FN?.window ?? null;
-const funnelMix = FN_W
-  ? THREE.MathUtils.smoothstep(crossT, FN_W[0], FN_W[1]) *
-    (1 - THREE.MathUtils.smoothstep(crossT, FN_W[2], FN_W[3]))
-  : 0;
+/* Embudo del umbral: el mismo estado de acompañamiento que sigue al lector
+   abre y cierra los carriles. Así el enjambre se reúne durante la apertura,
+   cruza distribuido por el vano y solo recupera su forma interior una vez
+   que la cámara dejó atrás el plano de las hojas. */
+const doorwayPhase = DOOR_MODE === 'doorway' ? getDoorwaySwarmPhase(crossT) : null;
+const funnelMix = FN && doorwayPhase ? getDoorwayFunnelMix(crossT, doorwayPhase.escort) : 0;
 if (funnelMix > 0) {
   swarm.updateMatrixWorld(true);
   funnelInv.copy(swarm.matrixWorld).invert();

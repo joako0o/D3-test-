@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { getQuadraticPoint, getBridgeReveal, getQuadraticPoint3D, getTrailProgress, getOrbitOffset, getCameraOrbitOffset, getCompanionOffset, getHeraldPathProgress, getCompanionProgress } from '../js/core/transition-geometry.js';
+import { getQuadraticPoint, getBridgeReveal, getQuadraticPoint3D, getTrailProgress, getOrbitOffset, getCameraOrbitOffset, getCompanionOffset, getHeraldPathProgress, getCompanionProgress, getDoorwaySwarmPhase, getDoorwayFunnelMix } from '../js/core/transition-geometry.js';
 
 test('the transition curve begins at the statue and lands on the signal', () => {
   const start = { x: 80, y: 360 };
@@ -74,6 +74,39 @@ test('the companions keep formation through the landing and finish before the Ac
   assert.ok(getCompanionOffset(landing, 0).opacity > 0.9, 'pair remains visible at spark landing');
   assert.equal(getCompanionProgress(0.95), 1, 'companions fade before the bridge fully hands off');
   assert.equal(getCompanionOffset(getCompanionProgress(0.95), 1).opacity, 0);
+});
+
+test('doorway swarm gathers, travels with the camera, then releases inside', () => {
+  const before = getDoorwaySwarmPhase(0.02);
+  const gather = getDoorwaySwarmPhase(0.22);
+  const transit = getDoorwaySwarmPhase(0.58);
+  const release = getDoorwaySwarmPhase(0.9);
+  const inside = getDoorwaySwarmPhase(0.995);
+
+  assert.equal(before.escort, 0);
+  assert.ok(gather.escort > 0.8, 'gathered as the leaves open');
+  assert.equal(transit.escort, 1, 'holds a visible current through the threshold');
+  assert.ok(transit.leadMix > 0.9, 'the group stays close to the camera during passage');
+  assert.ok(release.escort > 0 && release.escort < 1, 'releases gradually after crossing');
+  assert.equal(inside.escort, 0);
+  assert.equal(inside.leadMix, 0, 'settles into the interior swarm spacing');
+  assert.equal(getDoorwaySwarmPhase(0.58).escort, transit.escort, 'reverse scroll maps to the same phase');
+  assert.equal(getDoorwayFunnelMix(0.08, before.escort), 0);
+  assert.ok(getDoorwayFunnelMix(0.5, transit.escort) > 0.9, 'funnels the group at the threshold crossing');
+  assert.equal(getDoorwayFunnelMix(0.995, inside.escort), 0, 'releases the lanes after the crossing');
+  let previousEscort = 0;
+  for (let step = 1; step <= 34; step++) {
+    const phase = getDoorwaySwarmPhase(step / 100).escort;
+    assert.ok(phase + 1e-12 >= previousEscort, 'escort gathers monotonically as the door opens');
+    previousEscort = phase;
+  }
+  assert.equal(getDoorwaySwarmPhase(0.6).escort, 1, 'holds the full gathered group through the central transit');
+  previousEscort = 1;
+  for (let step = 80; step <= 100; step++) {
+    const phase = getDoorwaySwarmPhase(step / 100).escort;
+    assert.ok(phase <= previousEscort + 1e-12, 'escort releases monotonically after the threshold');
+    previousEscort = phase;
+  }
 });
 
 test('two companions enter in staggered positions, orbit the leader, and settle reversibly', () => {

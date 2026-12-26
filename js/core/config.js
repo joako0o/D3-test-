@@ -237,20 +237,19 @@ export const CONFIG = {
     exitFog: 0.16,     // pico de niebla al salir de la sala: la estatua se hunde en vez de apagarse
     exitFogSink: 0.14, // espesor extra al final de la salida (0,55→0,90): la estatua termina de hundirse ANTES de apagarse
     fovKick: 4,        // grados extra de FOV durante el dolly (0 → 1 → 0)
-    /* Nube de voces dentro de la sala: el enjambre se comprime y su centro
-       viaja CON la cámara, `lead` unidades por DELANTE de ella, así la nube
-       cruza la puerta a la vez que el lector en vez de adelantarse sola.
-       `leadOut` es el adelanto al empezar el cruce y `lead` el de dentro de
-       la sala: la nube se va abriendo paso a medida que entra. La escala
-       comprime el conjunto para que el giro en Y no la barra fuera del
-       encuadre y la sala no se quede sin partículas. */
-    roomSwarm: { x: 0, y: 0.55, leadOut: 1.2, lead: 2.0, scale: 0.35 },
-    /* Embudo del umbral: las partículas cruzan la puerta CONTIGO. Cada una
-       tiene un carril dentro del hueco (medido del GLB: 1,24 de ancho ×
-       2,66 de alto en el plano z ≈ −0,89) y su lateral se estruja hacia él
-       justo al pasar el plano, abriéndose después dentro de la sala.
-         window:  ventana de crossT en la que el embudo existe (entra y sale
-                  con suavidad; fuera de ella la nube nunca se estruja).
+    /* Nube de voces dentro de la sala: al abrirse las hojas, los carriles
+       comienzan a reunirse y el centro del enjambre acompaña a la cámara.
+       `transitLead` acorta el adelanto justo al cruzar el umbral; después
+       `lead` lo devuelve gradualmente a la separación interior. La escala
+       comprime el conjunto para que el giro en Y no lo saque del encuadre. */
+    roomSwarm: { x: 0, y: 0.55, leadOut: 1.2, transitLead: 0.8, lead: 2.0, scale: 0.35 },
+    /* Carriles del umbral: el grupo reúne sus posiciones durante la apertura,
+       fluye junto a la cámara dentro del volumen de la puerta y se abre otra
+       vez ya al interior. El trigger de cruce mide 250vh; la envolvente de
+       scroll compartida con getDoorwaySwarmPhase libera cada punto después
+       de cruzar, sin un temporizador independiente.
+       Cada partícula tiene un carril dentro del hueco medido del GLB
+       (1,24 × 2,66 en el plano z ≈ −0,89).
          depth:   grosor en z de la zona de estrujamiento.
          squeeze: cuánto se acerca cada punto a su carril (1 = colapsa en él).
          zSqueeze: el umbral ATRAE en z a las que todavía no han cruzado, así
@@ -258,7 +257,7 @@ export const CONFIG = {
                    la cámara (que es de dónde salían las manchas enormes). */
     funnel: {
       z: -0.89, cx: 0, cy: 1.3, halfW: 0.42, halfH: 0.85,
-      window: [0.30, 0.52, 0.86, 0.98], depth: 1.5, squeeze: 0.75, zSqueeze: 0.6,
+      depth: 1.5, squeeze: 0.78, zSqueeze: 0.68,
     },
     /* Encuadre del acercamiento (ventanas de crossT en las que la mira viaja):
        aimDoorT: mira neutra de "La Reunión" → centro VISUAL de la puerta.

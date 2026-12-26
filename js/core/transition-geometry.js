@@ -39,6 +39,34 @@ export const getHeraldPathProgress = (bridgeProgress) => {
    5% of the bridge so the Act IV handoff is clear and unhurried. */
 export const getCompanionProgress = (bridgeProgress) => Math.max(0, Math.min(1, bridgeProgress / 0.95));
 
+const smoothstep = (edge0, edge1, value) => {
+  const t = Math.max(0, Math.min(1, (value - edge0) / (edge1 - edge0)));
+  return t * t * (3 - 2 * t);
+};
+
+export const getDoorwaySwarmPhase = (crossProgress) => {
+  const value = Math.max(0, Math.min(1, crossProgress));
+  const gather = smoothstep(0.04, 0.22, value);
+  const release = smoothstep(0.82, 0.98, value);
+  const transit = smoothstep(0.28, 0.44, value);
+  return {
+    gather,
+    transit,
+    release,
+    escort: gather * (1 - release),
+    leadMix: transit * (1 - release),
+  };
+};
+
+/* Scroll intervals are normalized to the owning 250vh doorway trigger.
+   Gather overlaps the leaf-opening beat; escort holds through the camera
+   passage; release begins only after the threshold is behind the reader. */
+export const getDoorwayFunnelMix = (crossProgress, escort) => {
+  const value = Math.max(0, Math.min(1, crossProgress));
+  const envelope = smoothstep(0.12, 0.28, value) * (1 - smoothstep(0.86, 0.98, value));
+  return Math.max(0, Math.min(1, escort)) * envelope;
+};
+
 export const getOrbitOffset = (progress, out = {}) => {
   const value = Math.max(0, Math.min(1, progress));
   const smoothstep = (edge0, edge1, x) => {
