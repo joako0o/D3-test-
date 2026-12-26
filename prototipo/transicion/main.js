@@ -588,7 +588,7 @@ function applyProgress(value) {
 
   // 3. Revelación del destino.
 
-  const reveal = smooth(q, 0.62, 0.94);
+  const reveal = smooth(q, 0.7, 0.96);
 
   destinationPlane.material.opacity = 0.68 * reveal;
   destinationRing.material.opacity = 0.85 * reveal;
