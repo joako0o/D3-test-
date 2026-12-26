@@ -4879,30 +4879,6 @@ if (window.visualViewport) {
    sección es una sola en flujo normal: el reveal va atado a la altura real
    del encabezado, no al progreso total de la sección. Los tres pasos se
    revelan cada uno por su cuenta en initPipeline(). */
-/* Acto IV precargado: desde que empieza el puente, el encabezado y el marco
-   quedan fijos en pantalla en la posición que tendrán en la demo, y la chispa
-   vuela y aterriza sobre ellos. Es exactamente el estado del sticky de la
-   demo: cuando el bloque llega arriba, el sticky toma el relevo sin salto.
-   Se resuelve con un transform (no cambia el layout ni la altura de la demo). */
-function initActoHold() {
-  const bridge = document.getElementById('stageBridge');
-  const wrap = document.getElementById('methodDemo');
-  const stage = wrap ? wrap.querySelector('.demo-stage') : null;
-  if (!bridge || !stage || reduceMotion) return;
-  const hold = ScrollTrigger.create({
-    trigger: bridge,
-    start: 'top 80%',
-    end: () => wrap.getBoundingClientRect().top + window.scrollY,
-    invalidateOnRefresh: true,
-  });
-  /* Por frame y no por onUpdate: así la posición sigue al scroll suavizado de
-     Lenis sin un paso de retraso (el retraso se veía como saltos de ~80 px). */
-  gsap.ticker.add(() => {
-    const y = hold.isActive ? -Math.max(0, wrap.getBoundingClientRect().top) : 0;
-    gsap.set(stage, { y });
-  });
-}
-
 /* Foco de cámara sobre la tarjeta de El Método (rack focus): la tarjeta ya
    está en su lugar y entra por profundidad —borrosa y un poco más chica se
    enfoca y crece— en vez de subir desde abajo. Scroll-driven (scrub), sin
@@ -4934,7 +4910,6 @@ function initMethodSection() {
 
 initMethodSection();
 initMethodFocus();
-initActoHold();
 
 /* Los estados posteriores a los ejes reutilizan la misma nube como una
    capa de profundidad. El texto y los gráficos HTML/SVG siguen encima; la
