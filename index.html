@@ -76,7 +76,7 @@
        y `npm run check` avisa si quedó viejo. Ver scripts/build-css.mjs y
        css/README.md. Las fuentes siguen siendo self-hosted: sin Google Fonts,
        el render no cambia entre local, CI y producción y funciona offline. -->
-  <link rel="stylesheet" href="css/bundle.css?v=89" />
+  <link rel="stylesheet" href="css/bundle.css?v=93" />
 
   <!-- UNA SOLA ENTRADA DE JS: js/app.js es el bundle de main.js + three.js
        (tree-shaken desde el fuente modular) + addons + core/scene/sections,
@@ -392,7 +392,7 @@
           <div class="demo-frame s0" id="demoFrame">
             <header class="demo-head">
               <span>Una intervenci&oacute;n &middot; Texto real del corpus</span>
-              <span class="demo-tag">Lectura del modelo</span>
+              <span class="demo-tag">Lectura del fragmento</span>
             </header>
 
             <div class="demo-grid">
@@ -424,71 +424,77 @@
               <p class="demo-caption" id="demoCaption" aria-live="polite">El mismo fragmento puede contener se&ntilde;ales que empujan la decisi&oacute;n en direcciones distintas.</p>
               <nav class="demo-steps" id="demoSteps" aria-label="Etapas de la lectura">
                 <button type="button" aria-label="Etapa 1: el fragmento" aria-current="step">01</button>
-                <button type="button" aria-label="Etapa 2: la se&ntilde;al hawkish">02</button>
-                <button type="button" aria-label="Etapa 3: la se&ntilde;al dovish">03</button>
-                <button type="button" aria-label="Etapa 4: las dos se&ntilde;ales">04</button>
+                <button type="button" aria-label="Etapa 2: la señal hawkish">02</button>
+                <button type="button" aria-label="Etapa 3: la señal dovish">03</button>
+                <button type="button" aria-label="Etapa 4: las dos señales">04</button>
               </nav>
             </footer>
           </div>
+          <p class="method-demo-note">Demostración conceptual: el resaltado ayuda a leer el fragmento; no es el proceso interno ni la salida de una corrida de inferencia en vivo.</p>
         </div>
       </div>
 
-      <ol class="pipe-steps">
-        <!-- 01 · Fuente -->
+      <ol class="pipe-steps" aria-label="Método y evaluación">
         <li class="pipe-step" data-pipe-step="1">
           <span class="pipe-index" aria-hidden="true">01</span>
           <div class="pipe-body">
-            <div class="pipe-label">Fuente</div>
-            <h3>Las actas, tal como fueron registradas</h3>
-            <p class="pipe-p">El corpus reúne 9.725 intervenciones en 132 reuniones; cada fragmento de la pieza conserva fecha, participante, texto y acta para volver a la fuente.</p>
-            <div class="doc-card">
-              <div class="doc-head"><span>Acta &middot; Sesi&oacute;n de Pol&iacute;tica Monetaria</span><span>2007</span></div>
-              <span class="doc-line"><span>&hellip;el alza del IPC sorprendi&oacute; al alza y la lectura de</span></span>
-              <span class="doc-line"><span>inflaci&oacute;n subyacente se mantiene elevada. El riesgo de</span></span>
-              <span class="doc-line"><span>inflaci&oacute;n domina el panorama&hellip;</span></span>
+            <div class="pipe-label">Universo y unidad</div>
+            <h3>Una unidad: la intervención completa</h3>
+            <p class="pipe-p">Se analizan las actas de las Reuniones de Política Monetaria del Banco Central de Chile entre 2005 y 2015. El corpus contiene 9.725 intervenciones de 132 reuniones. La etiqueta describe la dirección monetaria doméstica respaldada por el texto; no mide sentimiento ni el resultado económico posterior.</p>
+            <div class="method-flow" id="methodDataFlow" aria-label="Procedencia de las 9.725 intervenciones">
+              <div><strong>7.829</strong><span>predicciones W+C+600</span></div>
+              <div><strong>1.596</strong><span>intervenciones en entrenamiento</span></div>
+              <div><strong>299</strong><span>casos evaluables en el conjunto ciego</span></div>
+              <div><strong>1</strong><span>caso no decidible, excluido de la evaluación</span></div>
             </div>
-            <div class="word-meter">
-              <strong id="wordCount">0</strong>
-              <span>palabras en los fragmentos de ejemplo</span>
-            </div>
+            <p class="method-footnote">Estas categorías describen la procedencia de los registros; no son cuatro etapas del algoritmo. <a href="https://github.com/joako0o/FASE_2/blob/main/data/README.md" target="_blank" rel="noopener noreferrer">Ver inventario de datos</a>.</p>
           </div>
         </li>
 
-        <!-- 02 · Criterio y ejemplos -->
         <li class="pipe-step" data-pipe-step="2">
           <span class="pipe-index" aria-hidden="true">02</span>
           <div class="pipe-body">
-            <div class="pipe-label">Criterio / ejemplos</div>
-            <h3>Ejemplos que orientan la lectura</h3>
-            <p class="pipe-p">Cada registro ya lleva una etiqueta observable: hawkish, dovish o neutral. La gu&iacute;a few-shot usa ejemplos para la consulta; no entrena un modelo general.</p>
-            <div class="seed-grid" id="seedGrid" aria-hidden="true"></div>
-            <div class="word-meter" style="margin-top:14px">
-              <strong id="seedCount">0</strong>
-              <span>fragmentos citados que orientan la lectura</span>
+            <div class="pipe-label">Criterio y entrenamiento</div>
+            <h3>La dirección se define por lo que el texto respalda</h3>
+            <p class="pipe-p">Hawkish: subir la tasa, retirar estímulo o respaldar una orientación restrictiva; dovish: bajar la tasa, ampliar el impulso o respaldar una orientación expansiva; neutral: texto evaluable sin dirección respaldada. Un diagnóstico, una comparación con otra opción o una mantención sin sesgo no bastan por sí solos para asignar H o D.</p>
+            <div class="method-class-grid" id="methodMatrix" aria-label="Criterios de etiquetado">
+              <div class="hawkish"><strong>H · Hawkish</strong><span>Subir la tasa, retirar estímulo o respaldar una orientación restrictiva.</span></div>
+              <div class="dovish"><strong>D · Dovish</strong><span>Bajar la tasa, ampliar estímulo o respaldar una orientación expansiva.</span></div>
+              <div class="neutral"><strong>N · Neutral</strong><span>Contenido evaluable sin dirección monetaria respaldada.</span></div>
             </div>
+            <p class="pipe-p method-detail">El modelo se entrenó con 1.596 intervenciones etiquetadas. Las filas de entrenamiento se distribuyen entre cinco miembros; referencias adicionales asistidas por IA fueron validadas por personas. El conjunto evaluado se mantuvo fuera del entrenamiento. <a href="https://github.com/joako0o/FASE_2/blob/main/docs/CODEBOOK.md" target="_blank" rel="noopener noreferrer">Consultar codebook y reglas de decisión</a>.</p>
           </div>
         </li>
 
-        <!-- 03 · Clasificación guiada -->
         <li class="pipe-step" data-pipe-step="3">
           <span class="pipe-index" aria-hidden="true">03</span>
           <div class="pipe-body">
-            <div class="pipe-label">Clasificaci&oacute;n guiada</div>
-            <h3>Cada fragmento recibe una se&ntilde;al exploratoria</h3>
-            <p class="pipe-p">El modelo compara un fragmento nuevo con el criterio de referencia y devuelve una orientaci&oacute;n y un <em>score</em> continuo entre &minus;1 y +1. Ese <em>score</em> no est&aacute; calibrado: no es una probabilidad ni una medida de acierto.</p>
-            <div class="frag">&laquo;el riesgo de inflaci&oacute;n domina el panorama&raquo;</div>
-            <div class="verdict-row">
-              <span class="verdict" id="verdictStamp">Hawkish</span>
-              <div class="confidence">
-                <div class="bar"><i id="confBar"></i></div>
-                <div class="cap">score del ejemplo <span id="confVal">0.00</span></div>
-              </div>
+            <div class="pipe-label">Clasificador W+C+600</div>
+            <h3>Dos decisiones de texto; una señal por intervención</h3>
+            <p class="pipe-p">No es una consulta <em>few-shot</em>: W+C+600 es un ensamble de cinco miembros de regresión logística con características TF‑IDF de palabras y caracteres. Primero estima si la intervención aporta contenido monetario o contexto sustantivo evaluable; luego clasifica su postura.</p>
+            <div class="method-model-flow">
+              <div><span>Etapa A</span><strong>¿Es relevante?</strong><small>Contenido monetario o contexto evaluable</small></div>
+              <span class="method-arrow" aria-hidden="true">→</span>
+              <div><span>Etapa B</span><strong>¿Qué postura respalda?</strong><small>Hawkish · Dovish · Neutral</small></div>
             </div>
-            <div class="pipe-meta">
-              <span class="data-tag hawkish">Hawkish</span>
-              <span class="data-tag dovish">Dovish</span>
-              <span class="data-tag neutral">Neutral</span>
+            <p class="pipe-p method-detail">Si la primera etapa marca una intervención como irrelevante, la salida final es neutral. Cada miembro combina sus dos etapas; las cinco salidas se agregan por voto de pluralidad, con desempate fijo H, D, N. “Irrelevante” es una decisión del filtro de contenido, no una afirmación de neutralidad económica: una intervención neutral sí puede ser relevante.</p>
+            <p class="method-footnote">Las probabilidades internas y el <em>score</em> continuo no están calibrados: sirven como señal descriptiva, no como probabilidad de que el Consejo cambie la TPM. <a href="https://github.com/joako0o/FASE_2/blob/main/docs/METODOLOGIA_Y_BENCHMARK.md#arquitectura-wc600" target="_blank" rel="noopener noreferrer">Especificación técnica y prevención de contaminación</a>.</p>
+          </div>
+        </li>
+
+        <li class="pipe-step" data-pipe-step="4">
+          <span class="pipe-index" aria-hidden="true">04</span>
+          <div class="pipe-body">
+            <div class="pipe-label">Evaluación ciega</div>
+            <h3>¿Qué tan bien reproduce las etiquetas de referencia?</h3>
+            <p class="pipe-p">El artefacto de evaluación reporta 299 intervenciones evaluables de reuniones no vistas durante el entrenamiento. En ese conjunto, W+C+600 obtuvo 85,6&nbsp;% de exactitud, 0,746 de Macro‑F1 y 0,663 de F1 para las clases direccionales H/D.</p>
+            <div class="method-eval-grid" id="methodEvaluation" aria-label="Métricas de evaluación ciega">
+              <div><strong>85,6&nbsp;%</strong><span>exactitud</span></div>
+              <div><strong>0,746</strong><span>Macro‑F1 · promedio de las tres clases</span></div>
+              <div><strong>0,663</strong><span>F1 H/D · promedio de las clases direccionales</span></div>
             </div>
+            <p class="method-warning"><strong>Límite importante:</strong> el conjunto contiene 234 neutrales, 44 hawkish y solo 21 dovish. El Macro‑F1 da igual peso a cada clase, pero las métricas —en especial la de dovish— tienen una base pequeña. Evalúan concordancia con esas etiquetas de referencia; no prueban que el modelo mida preferencias privadas, causalidad o decisiones futuras. Es un resultado histórico del gold v2; no mide el desempeño de una revisión v3 del criterio de etiquetado. La documentación indica que el test se cerró tras una apertura; no debe tratarse como evaluación externa intacta para ajustar una nueva versión.</p>
+            <p class="method-footnote">Resultados transcritos del artefacto de evaluación ciega del proyecto. <a href="https://github.com/joako0o/FASE_2/blob/main/data/resultados_evaluacion_ciega.json" target="_blank" rel="noopener noreferrer">Ver métricas, soportes y matriz de confusión</a>.</p>
           </div>
         </li>
       </ol>

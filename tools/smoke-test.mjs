@@ -330,6 +330,9 @@ checks.push([
 
 checks.push(['skip link', !!$('.skip-link')]);
 checks.push(['canvas con texto alternativo', !!$('#canvas[aria-label]')]);
+const methodSteps = w.document.querySelectorAll('#stagePipeline .pipe-step[data-pipe-step]').length;
+checks.push([`Acto IV: ${methodSteps} pasos metodológicos`, methodSteps === 4]);
+checks.push(['evaluación y advertencia presentes en Acto IV', !!$('#methodEvaluation') && !!$('#stagePipeline .method-warning')]);
 /* jsdom, con los scripts activos, deja el contenido de <noscript> como texto
    plano: hay que mirar el texto, no consultarlo con querySelector. */
 const noscript = [...w.document.querySelectorAll('noscript')].map((n) => n.textContent).join(' ');
