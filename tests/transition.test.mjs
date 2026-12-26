@@ -13,25 +13,27 @@ test('the transition curve begins at the statue and lands on the signal', () => 
   assert.deepEqual(getQuadraticPoint(1, start, control, end), end);
 });
 
-test('the method header is revealed before the evidence card, both fully visible at handoff', () => {
+test('the title and evidence arrive late in the extended bridge and stay readable at handoff', () => {
   assert.deepEqual(getBridgeReveal(0), { header: 0, evidence: 0, camera: 0, zoom: 0 });
-  assert.ok(getBridgeReveal(0.38).header > 0.99);
-  assert.ok(getBridgeReveal(0.5).evidence > 0);
-  assert.equal(getBridgeReveal(0.86).header, 1);
-  assert.equal(getBridgeReveal(0.86).evidence, 1);
+  assert.ok(getBridgeReveal(0.56).header > 0.99);
+  assert.equal(getBridgeReveal(0.56).evidence, 0);
+  assert.ok(getBridgeReveal(0.66).evidence > 0);
+  assert.equal(getBridgeReveal(0.94).header, 1);
+  assert.equal(getBridgeReveal(0.94).evidence, 1);
 });
+
 test('the camera follows the particle through its flight, then hands the frame to the evidence', () => {
   assert.equal(getBridgeReveal(0).camera, 0);
-  assert.ok(getBridgeReveal(0.35).camera > 0.95);
-  assert.ok(getBridgeReveal(0.86).camera > 0.3);
+  assert.ok(getBridgeReveal(0.48).camera > 0.95);
+  assert.ok(getBridgeReveal(0.82).camera > 0.3);
   assert.equal(getBridgeReveal(1).camera, 0);
   assert.equal(getBridgeReveal(1).evidence, 1);
 });
 
 test('the transition pushes in on the particle, then widens to the full method act', () => {
   assert.equal(getBridgeReveal(0).zoom, 0);
-  assert.ok(getBridgeReveal(0.5).zoom > 0.9);
-  assert.ok(getBridgeReveal(0.82).zoom > 0.7);
+  assert.ok(getBridgeReveal(0.6).zoom > 0.9);
+  assert.ok(getBridgeReveal(0.88).zoom > 0.7);
   assert.ok(getBridgeReveal(0.98).zoom < 0.01);
 });
 
@@ -167,4 +169,14 @@ test('the transition curve clamps scroll progress to its endpoints', () => {
 
   assert.deepEqual(getQuadraticPoint(-1, start, control, end), start);
   assert.deepEqual(getQuadraticPoint(2, start, control, end), end);
+});
+
+test('the Sala-to-Método bridge reserves a longer scroll runway for the particle travel', () => {
+  const css = readFileSync(resolve('css/13-stage-pipeline.css'), 'utf8');
+  const desktop = css.match(/\.stage-bridge\s*\{[^}]*height:\s*(\d+)vh/s);
+  const mobile = css.match(/@media \(max-width: 768px\)\s*\{\s*\.stage-bridge\s*\{\s*height:\s*(\d+)vh/s);
+  const shortDesktop = css.match(/@media \(min-width: 769px\) and \(max-height: 760px\)\s*\{\s*\.stage-bridge\s*\{\s*height:\s*(\d+)vh/s);
+  assert.ok(desktop && Number(desktop[1]) >= 350, 'desktop should budget at least 350vh to the passage');
+  assert.ok(mobile && Number(mobile[1]) >= 310, 'mobile should budget at least 310vh to the passage');
+  assert.ok(shortDesktop && Number(shortDesktop[1]) >= 300, 'short desktop should budget at least 300vh to the passage');
 });

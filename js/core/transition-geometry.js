@@ -23,10 +23,10 @@ export const getBridgeReveal = (progress) => {
     return phase * phase * (3 - 2 * phase);
   };
   return {
-    header: reveal(0.06, 0.38),
-    evidence: reveal(0.4, 0.78),
-    camera: reveal(0.08, 0.32) * (1 - reveal(0.78, 0.98)),
-    zoom: reveal(0.16, 0.42) * (1 - reveal(0.74, 0.99)),
+    header: reveal(0.16, 0.52),
+    evidence: reveal(0.58, 0.88),
+    camera: reveal(0.12, 0.52) * (1 - reveal(0.82, 0.98)),
+    zoom: reveal(0.22, 0.5) * (1 - reveal(0.84, 0.96)),
   };
 };
 
