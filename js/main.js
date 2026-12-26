@@ -2543,9 +2543,16 @@ const _heraldDotPx = { x: 0, y: 0 };
    la tarjeta (radio de la moneda 20 px + 6 px de aire), sin salirse de la pantalla.
    Se recalcula cada frame desde la tarjeta. */
 let _bridgeCoinScreenY = 0;
+/* false cuando la tarjeta ya salió por ARRIBA de la pantalla (scroll en reversa):
+   la moneda se oculta en vez de quedarse arriba. */
+let _bridgeCoinAnchored = true;
 function bridgeCoinTargetY() {
-  const r = _heraldCardRect;
-  const base = r.ok ? r.y1 + 2 + 26 : innerHeight * 0.9;
+  /* Lectura fresca de la tarjeta cada frame (no el rectángulo de updateHerald,
+     que puede ir por detrás del scroll y dejaba la moneda en una posición vieja). */
+  const cr = heraldCardEl ? heraldCardEl.getBoundingClientRect() : null;
+  const ok = !!(cr && cr.width > 0);
+  _bridgeCoinAnchored = !ok || cr.bottom >= 0;
+  const base = ok ? cr.bottom + 26 : innerHeight * 0.9;
   _bridgeCoinScreenY = THREE.MathUtils.clamp(base, 0, innerHeight - 22);
   return _bridgeCoinScreenY;
 }
@@ -2645,7 +2652,8 @@ function updateBridgeCoin(raw) {
   if (!bridgeCoinObj) { return; }
   syncBridgeCoinMaterials();
   const cIn = reduceMotion ? 1 : THREE.MathUtils.smoothstep(raw, 0.8, 0.9);
-  const cA = cIn * bridgeCoinOut;
+  const yTarget = bridgeCoinTargetY();
+  const cA = cIn * bridgeCoinOut * (_bridgeCoinAnchored ? 1 : 0);
   bridgeCoinObj.visible = cA > 0.01;
   if (bridgeCoinPivot) bridgeCoinPivot.visible = bridgeCoinObj.visible;
   bridgeCoinObj.traverse((o) => {
@@ -2659,7 +2667,7 @@ function updateBridgeCoin(raw) {
   camera.updateMatrixWorld();
   const D = THREE.MathUtils.clamp(camera.position.distanceTo(coin.getWorldPosition(new THREE.Vector3())), 1.5, 6);
   const halfH = D * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2);
-  const ndcY = 1 - 2 * bridgeCoinTargetY() / innerHeight;
+  const ndcY = 1 - 2 * yTarget / innerHeight;
   _bridgeCoinTarget.set(0, ndcY * halfH, -D).applyMatrix4(camera.matrixWorld);
   /* Tamaño de 40 px en pantalla a esa distancia. */
   const worldH = 2 * halfH;
