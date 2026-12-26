@@ -5548,10 +5548,12 @@ objTimeline
   const section = document.getElementById('stageBridge');
   if (!section) return;
 
-  /* La moneda se desvanece al salir del puente (no se queda fija abajo al centro
-     mientras avanza el Acto IV). Va también con movimiento reducido. */
+  /* La moneda se queda durante todo el Acto IV y se desvanece al salir de la
+     demostración (#methodDemo), al pasar al siguiente acto. Va también con
+     movimiento reducido. */
+  const methodDemo = document.getElementById('methodDemo');
   ScrollTrigger.create({
-    trigger: section,
+    trigger: methodDemo || section,
     start: 'bottom 55%',
     end: 'bottom 20%',
     onUpdate: (self) => { bridgeCoinOut = 1 - self.progress; },
