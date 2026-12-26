@@ -460,78 +460,6 @@ function buildPaths() {
   );
 
   destination.position.copy(destinationPosition);
-
-  buildWarpTable();
-}
-
-/* ── Ritmo: reparametrización por velocidad aparente ──────── */
-
-/*
-   getPointAt() reparte el progreso por longitud 3D, pero en pantalla un mismo
-   tramo se ve más rápido cuando está cerca de la cámara. Aquí cada tramo se
-   pesa por 1/profundidad, así el progreso del slider avanza a ritmo visual
-   constante. Se calcula una vez tras cargar la estatua.
-*/
-const WARP_SAMPLES = 400;
-let warpU = null;   // warpU[i]: parámetro de la curva para el progreso i/N
-let warpTable = null;
-
-function buildWarpTable() {
-  const cumulative = new Float64Array(WARP_SAMPLES + 1);
-  const probe = new THREE.PerspectiveCamera(
-    CONFIG.cameraFov,
-    window.innerWidth / window.innerHeight,
-    CONFIG.cameraNear,
-    CONFIG.cameraFar
-  );
-  const lookOffset = statueSize.y * 0.14;
-  let prevScreen = null;
-
-  for (let i = 0; i <= WARP_SAMPLES; i++) {
-    const t = i / WARP_SAMPLES;
-    const q = smooth(t, 0.02, 0.98);
-
-    /* Misma pose de cámara que en apply(): así la proyección coincide con la real. */
-    probe.position.copy(cameraPath.getPointAt(smooth(t, 0.02, 0.98)));
-    const target = lookPath.getPointAt(smooth(t, 0.02, 0.96)).clone();
-    target.y -= lookOffset;
-    probe.lookAt(target);
-    probe.updateMatrixWorld(true);
-
-    /* Proyección a coordenadas de pantalla (en píxeles de referencia). */
-    const ndc = particlePath.getPointAt(t).clone().project(probe);
-    const screen = { x: ndc.x * probe.aspect, y: ndc.y };
-
-    if (prevScreen) {
-      cumulative[i] = cumulative[i - 1] + Math.hypot(
-        screen.x - prevScreen.x,
-        screen.y - prevScreen.y
-      );
-    }
-    prevScreen = screen;
-  }
-
-  const total = cumulative[WARP_SAMPLES] || 1;
-  warpTable = Float64Array.from(cumulative, (value) => value / total);
-}
-
-/* Progreso visual q (0..1) → parámetro de la curva u (0..1). */
-function warpProgress(q) {
-  if (!warpTable) return q;
-
-  let lo = 0;
-  let hi = WARP_SAMPLES;
-
-  while (hi - lo > 1) {
-    const mid = (lo + hi) >> 1;
-    if (warpTable[mid] < q) lo = mid;
-    else hi = mid;
-  }
-
-  const span = warpTable[hi] - warpTable[lo] || 1;
-  const local = (q - warpTable[lo]) / span;
-
-  return (lo + local) / WARP_SAMPLES;
 }
 
 /* ── Aplicación del progreso ─────────────────────────────── */
@@ -558,7 +486,7 @@ function applyProgress(value) {
 
   // 1. Trayectoria de la partícula.
 
-  const particlePosition = particlePath.getPointAt(warpProgress(q));
+  const particlePosition = particlePath.getPointAt(q);
 
   particle.position.copy(particlePosition);
 
