@@ -113,17 +113,20 @@ function buildPaths() {
     at(P(0.30, 0.25, -3.40)),   // se adentra en el fondo
     at(P(0.00, 0.10, -6.00)),   // llega al espacio del siguiente acto
   ], false, 'centripetal');
+  /* Cámara: lateral corto y se acerca poco; siempre a distancia de encuadre. */
   cameraPath = new THREE.CatmullRomCurve3([
     at(P(0.00, 0.20, 3.00)),
-    at(P(0.55, 0.35, 2.40)),
-    at(P(0.70, 0.40, 1.60)),
-    at(P(0.40, 0.30, 0.90)),
+    at(P(0.30, 0.25, 2.80)),
+    at(P(0.35, 0.28, 2.60)),
+    at(P(0.25, 0.25, 2.40)),
   ], false, 'centripetal');
+  /* La mirada se queda en la estatua y solo se desliza hacia el fondo al final,
+     para que la estatua no salga del encuadre. */
   lookPath = new THREE.CatmullRomCurve3([
-    at(P(0, 0, 0)),
-    at(P(0.05, 0.05, -1.2)),
-    at(P(0.10, 0.10, -3.2)),
-    at(P(0.00, 0.10, -5.6)),
+    at(P(0, 0.0, 0)),
+    at(P(0.00, 0.02, 0)),
+    at(P(0.02, 0.05, -0.8)),
+    at(P(0.05, 0.10, -2.4)),
   ], false, 'centripetal');
   nextSpace.position.copy(at(P(0.0, 0.1, -6.2)));
   nextRing.position.copy(nextSpace.position).add(P(0, 0, 0.02));
