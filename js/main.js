@@ -2508,12 +2508,7 @@ let bridgeT = 0;
 /* A dónde mira la cámara cuando la chispa manda (ver updateCamera). */
 let heraldFollow = 0;
 const _heraldA = new THREE.Vector3();
-const _heraldB = new THREE.Vector3();
-const _heraldC = new THREE.Vector3();
 const _heraldWorld = new THREE.Vector3();
-const _heraldFwd = new THREE.Vector3();
-const _heraldRight = new THREE.Vector3();
-const _heraldUp = new THREE.Vector3();
 const _heraldTailPos = new THREE.Vector3();
 
 /* Punto del trazado para u ∈ [0,1]. Bezier cuadrática: A detrás de la
@@ -2537,42 +2532,10 @@ function screenToSphere(px, py, out) {
    Todo es continuo: las mezclas van por el scroll, nunca por visibilidad. */
 const _heraldDotPx = { x: 0, y: 0 };
 
-/* Bézier cuadrática: A detrás de la estatua, B control a la derecha, C delante
-   de la lente. Es el vuelo cinematográfico que sale de la figura. */
-function heraldBezier(u, out) {
-  const t = THREE.MathUtils.clamp(u, 0, 1);
-  const it = 1 - t;
-  out.set(
-    it * it * _heraldA.x + 2 * it * t * _heraldB.x + t * t * _heraldC.x,
-    it * it * _heraldA.y + 2 * it * t * _heraldB.y + t * t * _heraldC.y,
-    it * it * _heraldA.z + 2 * it * t * _heraldB.z + t * t * _heraldC.z
-  );
-  return out;
-}
-
-/* Trayectoria de la cabeza (param = ue):
-   1) vuelo cinematográfico desde detrás de la estatua por la Bézier (0 → HERALD_FLIGHT);
-   2) desde el punto donde termina el vuelo, recta en pantalla DIRECTA a la
-      moneda abajo al centro, con un ease suave. Sin giros por el borde. */
-const HERALD_FLIGHT = 0.6;
-const _heraldFlightPx = { x: 0, y: 0 };
-const _heraldFlightProj = new THREE.Vector3();
-function heraldPoint(u, out) {
-  const t = THREE.MathUtils.clamp(u, 0, 1);
-  if (t <= HERALD_FLIGHT) return heraldBezier(t / HERALD_FLIGHT, out);
-  /* Punto de salida del vuelo, proyectado a pantalla. */
-  heraldBezier(1, _heraldFlightProj);
-  _heraldFlightProj.project(camera);
-  _heraldFlightPx.x = (_heraldFlightProj.x + 1) / 2 * innerWidth;
-  _heraldFlightPx.y = (1 - _heraldFlightProj.y) / 2 * innerHeight;
-  const p = THREE.MathUtils.smoothstep((t - HERALD_FLIGHT) / (1 - HERALD_FLIGHT), 0, 1);
-  /* Destino: la moneda abajo al centro, bajo la tarjeta. */
-  const cx = innerWidth / 2, cy = _bridgeCoinScreenY || innerHeight * 0.9;
-  const x = _heraldFlightPx.x + (cx - _heraldFlightPx.x) * p;
-  const y = _heraldFlightPx.y + (cy - _heraldFlightPx.y) * p;
-  return screenToSphere(x, y, out);
-}
-
+/* Trayectoria única y continua de la chispa, en pantalla: una curva cuadrática
+   desde el punto de la estatua hasta la moneda, con un arco suave hacia la
+   derecha. No hay tramos ni cambios bruscos de dirección: la velocidad y la
+   dirección varían de forma continua. */
 /* Altura de pantalla de la moneda del puente: justo debajo del borde inferior de
    la tarjeta (radio de la moneda 20 px + 6 px de aire), sin salirse de la pantalla.
    Se recalcula cada frame desde la tarjeta. */
@@ -2583,6 +2546,28 @@ function bridgeCoinTargetY() {
   _bridgeCoinScreenY = THREE.MathUtils.clamp(base, 0, innerHeight - 22);
   return _bridgeCoinScreenY;
 }
+
+const _heraldOrigProj = new THREE.Vector3();
+function heraldPoint(u, out) {
+  const t = THREE.MathUtils.clamp(u, 0, 1);
+  _heraldOrigProj.copy(_heraldA).project(camera);
+  const ax = (_heraldOrigProj.x + 1) / 2 * innerWidth;
+  const ay = (1 - _heraldOrigProj.y) / 2 * innerHeight;
+  const bx = innerWidth / 2;
+  const by = _bridgeCoinScreenY || innerHeight * 0.9;
+  const dx = bx - ax, dy = by - ay;
+  const len = Math.hypot(dx, dy) || 1;
+  /* Normal al trazo, orientada hacia la derecha: el arco se abomba hacia fuera. */
+  let nx = -dy / len, ny = dx / len;
+  if (nx < 0) { nx = -nx; ny = -ny; }
+  const cx = (ax + bx) / 2 + nx * len * 0.22;
+  const cy = (ay + by) / 2 + ny * len * 0.22;
+  const it = 1 - t;
+  const x = it * it * ax + 2 * it * t * cx + t * t * bx;
+  const y = it * it * ay + 2 * it * t * cy + t * t * by;
+  return screenToSphere(x, y, out);
+}
+
 let bridgeCoinObj = null;
 let bridgeCoinCenter = null;
 let bridgeCoinPivot = null;
@@ -2675,8 +2660,9 @@ function updateBridgeCoin(raw) {
   /* Tamaño de 40 px en pantalla a esa distancia. */
   const worldH = 2 * halfH;
   const desiredWorld = 40 * worldH / innerHeight;
-  /* Entrada: la moneda crece de 0,7× a 1× mientras aparece, al llegar la chispa. */
-  const sc = (desiredWorld / bridgeCoinUnit) * (0.7 + 0.3 * cA);
+  /* La moneda llega frenando (ease-out): crece con un asentamiento suave, sin golpe. */
+  const eA = 1 - Math.pow(1 - cA, 3);
+  const sc = (desiredWorld / bridgeCoinUnit) * (0.55 + 0.45 * eA);
   bridgeCoinPivot.visible = true;
   bridgeCoinPivot.position.copy(_bridgeCoinTarget);
   bridgeCoinPivot.scale.setScalar(sc);
@@ -2688,13 +2674,21 @@ function updateBridgeCoin(raw) {
    aunque el scroll llegue en pasos grandes; sigue al scroll con un leve retraso.
    En prefers-reduced-motion no se suaviza (estado final directo). */
 let bridgeTSm = 0;
+let bridgeTV = 0;
 let heraldLastT = null;
 function updateHerald({ time }) {
+  /* Muelle críticamente amortiguado (sin rebote): la chispa tiene masa. Arranca
+     con suavidad, acelera con el scroll y frena poco a poco al parar, sin
+     detenerse en seco ni rebotar. No usa duración fija: sigue al scroll. */
   if (reduceMotion || heraldLastT === null) {
     bridgeTSm = bridgeT;
+    bridgeTV = 0;
   } else {
-    const dt = THREE.MathUtils.clamp(time - heraldLastT, 0, 0.1);
-    bridgeTSm += (bridgeT - bridgeTSm) * (1 - Math.exp(-dt * 9));
+    const dt = THREE.MathUtils.clamp(time - heraldLastT, 0, 0.05);
+    const w = 7;
+    const acc = w * w * (bridgeT - bridgeTSm) - 2 * w * bridgeTV;
+    bridgeTV += acc * dt;
+    bridgeTSm += bridgeTV * dt;
   }
   heraldLastT = time;
   const raw = bridgeTSm;
@@ -2736,20 +2730,11 @@ function updateHerald({ time }) {
   /* A: detrás de la estatua, a la altura de la balanza. */
   _heraldA.set(sx + 0.16, sy, sz - 0.42);
   /* B: el hombro derecho de la figura, ya despegada de ella. */
-  _heraldB.set(sx + 0.92, sy + 0.62, sz + 1.15);
 
   /* C: delante de la lente. Se recalcula cada frame desde la cámara. La
      matriz se refresca AQUÍ: updateCamera acaba de mover el encuadre y, sin
      esto, la dirección y la proyección venían del frame anterior y el
      aterrizaje caía desplazado del centro. */
-  camera.updateMatrixWorld();
-  camera.getWorldDirection(_heraldFwd);
-  _heraldRight.crossVectors(_heraldFwd, camera.up).normalize();
-  _heraldUp.crossVectors(_heraldRight, _heraldFwd).normalize();
-  _heraldC.copy(camera.position)
-    .addScaledVector(_heraldFwd, 0.92)
-    .addScaledVector(_heraldRight, 0.04)
-    .addScaledVector(_heraldUp, 0.02);
 
   /* Destinos en pantalla, leídos cada frame (el scroll los mueve): el punto
      del kicker y el borde de la tarjeta. */
