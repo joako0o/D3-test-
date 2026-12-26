@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { getQuadraticPoint, getBridgeReveal, getQuadraticPoint3D, getTrailProgress, getOrbitOffset, getCameraOrbitOffset, getCompanionOffset } from '../js/core/transition-geometry.js';
+import { getQuadraticPoint, getBridgeReveal, getQuadraticPoint3D, getTrailProgress, getOrbitOffset, getCameraOrbitOffset, getCompanionOffset, getHeraldPathProgress, getCompanionProgress } from '../js/core/transition-geometry.js';
 
 test('the transition curve begins at the statue and lands on the signal', () => {
   const start = { x: 80, y: 360 };
@@ -59,6 +59,23 @@ test('the particle trail stays behind the particle when scroll direction reverse
   assert.equal(getTrailProgress(0.98, 0.08, -1), 1);
 });
 
+test('companion timing follows the leader easing, not raw bridge scroll', () => {
+  assert.equal(getHeraldPathProgress(0), 0);
+  assert.ok(getHeraldPathProgress(0.66) > 0.8, 'leader eases ahead by two thirds of the bridge');
+  assert.ok(getHeraldPathProgress(0.66) < 0.9, 'companions still have orbital time before handoff');
+  assert.equal(getHeraldPathProgress(1), 1);
+  assert.equal(getHeraldPathProgress(-1), 0);
+});
+
+test('the companions keep formation through the landing and finish before the Act IV handoff', () => {
+  const midBridge = getCompanionProgress(0.66);
+  const landing = getCompanionProgress(0.9);
+  assert.ok(midBridge > 0.65 && midBridge < 0.75, 'companions are in their orbit through the bridge middle');
+  assert.ok(getCompanionOffset(landing, 0).opacity > 0.9, 'pair remains visible at spark landing');
+  assert.equal(getCompanionProgress(0.95), 1, 'companions fade before the bridge fully hands off');
+  assert.equal(getCompanionOffset(getCompanionProgress(0.95), 1).opacity, 0);
+});
+
 test('two companions enter in staggered positions, orbit the leader, and settle reversibly', () => {
   const hidden = getCompanionOffset(0.25, 0);
   const joiningNeutral = getCompanionOffset(0.43, 0);
@@ -74,6 +91,9 @@ test('two companions enter in staggered positions, orbit the leader, and settle 
   assert.ok(Math.abs(joiningNeutral.x) > 0.4, 'the pair first joins from a visibly spread formation');
   assert.ok(Math.hypot(joiningNeutral.x - joiningDovish.x, joiningNeutral.y - joiningDovish.y) > 0.5);
   assert.ok(Math.hypot(orbitNeutral.x - joiningNeutral.x, orbitNeutral.y - joiningNeutral.y) > 0.12);
+  assert.ok(Math.abs(orbitNeutral.x + orbitDovish.x) < 1e-10, 'the orbital pair mirrors on the horizontal axis');
+  assert.ok(Math.abs(orbitNeutral.y + orbitDovish.y) < 1e-10, 'the orbital pair mirrors on the vertical axis');
+  assert.ok(Math.abs(orbitNeutral.z + orbitDovish.z + 0.12) < 1e-10, 'depth offsets stay balanced around the leader');
   assert.ok(orbitNeutral.x * orbitDovish.x < 0, 'neutral and dovish remain on opposite sides during the orbit');
   assert.ok(Math.hypot(settledNeutral.x, settledNeutral.y) < 0.3);
   assert.ok(Math.hypot(settledDovish.x, settledDovish.y) < 0.3);

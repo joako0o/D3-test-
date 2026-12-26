@@ -38,7 +38,7 @@ import {
   particleRandom, getQuoteAxisSentiment, frameDamp, frameDampT,
   wrapQuote, isComunicado, corpusSummary,
 } from './core/utils.js';
-import { getBridgeReveal, getCameraOrbitOffset, getCompanionOffset, getOrbitOffset, getQuadraticPoint3D, getTrailProgress, getViewportTarget } from './core/transition-geometry.js';
+import { getBridgeReveal, getCameraOrbitOffset, getCompanionOffset, getCompanionProgress, getHeraldPathProgress, getOrbitOffset, getQuadraticPoint3D, getTrailProgress, getViewportTarget } from './core/transition-geometry.js';
 import { PERIOD_START, PERIOD_END, PERIOD_YEARS, PERIOD_SPAN } from './core/period.js';
 
 /* D3 a pedido.
@@ -2620,10 +2620,10 @@ function updateHeraldCompanions(progress, opacity) {
       .addScaledVector(_heraldCameraUp, offset.y)
       .addScaledVector(_heraldCameraForward, offset.z);
     for (let i = 1; i < HERALD_COMPANION_TRAIL; i++) {
-      const trailProgress = getTrailProgress(progress, i * 0.0015, heraldTravelDirection);
-      const trailPathProgress = THREE.MathUtils.smoothstep(trailProgress / 0.9, 0, 1);
+      const trailFormationProgress = getTrailProgress(progress, i * 0.0015, heraldTravelDirection);
+      const trailPathProgress = getHeraldPathProgress(trailFormationProgress * 0.95);
       heraldPoint(trailPathProgress, companion.trail);
-      const trailOffset = getCompanionOffset(trailProgress, companionIndex, companion.trailOffset);
+      const trailOffset = getCompanionOffset(trailFormationProgress, companionIndex, companion.trailOffset);
       companion.trail.addScaledVector(_heraldCameraRight, trailOffset.x)
         .addScaledVector(_heraldCameraUp, trailOffset.y)
         .addScaledVector(_heraldCameraForward, trailOffset.z);
@@ -2691,7 +2691,7 @@ function updateHerald({ time }) {
   /* Suave al salir y suave al llegar: la chispa se despega de la órbita, se
      acelera al cruzar el plano de la estatua y FRENA al aterrizar en el
      Acto IV. Sin esa frenada el último tramo pasa como un latigazo. */
-  const ue = u * u * (3 - 2 * u);
+  const ue = getHeraldPathProgress(raw);
 
   /* Source sits behind the statue in world space; depth testing hides it until
      the spark clears the marble at the shoulder. Cache DOM anchors once per frame. */
@@ -2736,7 +2736,7 @@ function updateHerald({ time }) {
   const fadeOut = 1 - THREE.MathUtils.smoothstep(raw, 0.95, 1.0);
   heraldMat.uniforms.uOpacity.value = fadeIn * fadeOut;
   heraldPoints.visible = fadeIn * fadeOut > 0.01;
-  updateHeraldCompanions(raw, fadeIn * fadeOut);
+  updateHeraldCompanions(getCompanionProgress(raw), fadeIn * fadeOut);
   /* La cabeza se encoge al aterrizar en la marca de evidencia; el acercamiento
      óptico de cámara se ocupa del énfasis durante el vuelo. */
   const sizeEmerge = THREE.MathUtils.lerp(0.6, 1, THREE.MathUtils.smoothstep(u, 0, 0.2));

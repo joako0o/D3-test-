@@ -327,9 +327,9 @@
   position: fixed;
   left: 0;
   top: 0;
-  width: 112px;
-  height: 112px;
-  margin: -56px 0 0 -56px;
+  width: 88px;
+  height: 88px;
+  margin: -44px 0 0 -44px;
   border-radius: 50%;
   opacity: 0;
   pointer-events: none;
