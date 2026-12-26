@@ -76,7 +76,7 @@
        y `npm run check` avisa si quedó viejo. Ver scripts/build-css.mjs y
        css/README.md. Las fuentes siguen siendo self-hosted: sin Google Fonts,
        el render no cambia entre local, CI y producción y funciona offline. -->
-  <link rel="stylesheet" href="css/bundle.css?v=55" />
+  <link rel="stylesheet" href="css/bundle.css?v=87" />
 
   <!-- UNA SOLA ENTRADA DE JS: js/app.js es el bundle de main.js + three.js
        (tree-shaken desde el fuente modular) + addons + core/scene/sections,
@@ -92,7 +92,7 @@
        El <script type=module> real vive al final del <body> (el bundle
        depende de los vendor con `defer`, que se ejecutan en orden de
        documento); aquí solo se ADELANTA la descarga. -->
-  <link rel="modulepreload" href="js/app.js?v=11" />
+  <link rel="modulepreload" href="js/app.js?v=84" />
 
   <!-- Los dos GLB que siempre se usan (moneda y puerta): se empiezan a bajar
        mientras el JS aún se está parseando, no después. La URL (query
@@ -337,49 +337,101 @@
     </nav>
   </section>
 
+  <!-- ═══════ Puente — de La Sala a El Método ═══════ -->
+  <!-- Entre el final de La Sala (el texto se va, la estatua queda sola en la
+       oscuridad) y la entrada de El Método había ~2 pantallas de vacío: la
+       cámara retrocedía y la estatua se hundía en la niebla sin que nada
+       dijera qué estábamos viendo. El puente ya no lleva texto: es el vuelo
+       de la chispa, que sale de la estatua y aterriza en el punto del kicker
+       del Acto IV, que queda encendido en oro. -->
+  <section class="stage-bridge" id="stageBridge" aria-label="De La Sala a El M&eacute;todo">
+    <!-- Halo de la chispa: se pega a su posición proyectada mientras cruza
+         y es la luz con la que aterriza en el Acto IV. -->
+    <div class="herald-bloom" id="heraldBloom" aria-hidden="true"></div>
+    <!-- Moneda de origen de la chispa: pequeña, abajo al centro; de aquí parte el punto. -->
+  </section>
+
   <!-- ═══════ Stage — El método (Acto IV) ═══════ -->
   <!-- Antes eran DOS bloques que decían lo mismo: el hook «El método»
        (200vh con pin: título + dos tarjetas de señal) y el pipeline
        horizontal de cuatro paneles. El carrusel obligaba a leer dentro de
        un pin, cortaba los paneles vecinos a media palabra en móvil y
        repetía en el paso 04 lo que ya demuestra el navegador de actas.
-       Ahora es una sola sección en flujo normal: la idea en el encabezado
-       y tres pasos verticales (fuente → criterio → clasificación). -->
+       Después quedó en flujo normal (idea + tres pasos verticales) y las
+       dos tarjetas del encabezado anunciaban sin demostrar.
+       Ahora la sección ABRE con la demostración, siguiendo la maqueta de
+       referencia: titular y subtítulo dentro del bloque que se fija, cita
+       con dos marcas (dorado hawkish, azul dovish), panel con las dos
+       señales, pie con caption y cuatro etapas. La cita es una intervención
+       REAL del corpus que contiene las dos señales —RPM-2015-11-12, Alberto
+       Naudon Dell'Oro, score −0,002, neutral—, no un ejemplo ilustrativo.
+       Los tres pasos con evidencia (acta, muestra de referencia,
+       clasificación) siguen debajo, intactos: la demo enseña el mecanismo,
+       los pasos prueban la escala. -->
   <section class="stage-pipeline" id="stagePipeline" aria-labelledby="pipeTitle">
     <div class="pipe-shell">
-      <header class="pipe-header">
-        <div class="pipe-kicker">Acto IV &middot; El m&eacute;todo</div>
-        <h2 id="pipeTitle">El modelo no lee el acta como un documento.<br>La convierte en <em>se&ntilde;ales</em>.</h2>
-        <p class="pipe-lead">Dos lecturas, un mismo texto: el modelo no juzga intenciones; ordena lo que se dijo y devuelve una orientaci&oacute;n.</p>
 
-        <div class="signal-list">
-          <article class="signal-card signal-card--hawkish">
-            <span class="signal-num">01</span>
-            <div class="signal-text">
-              <span class="signal-caption">Mencionar un</span>
-              <span class="signal-phrase"><strong>riesgo de inflaci&oacute;n</strong></span>
-            </div>
-            <div class="signal-result">
-              <span class="signal-tag">Hawkish</span>
-              <span class="signal-note">alerta restrictiva</span>
-            </div>
-          </article>
+      <!-- Demostración: de la frase a la señal. Misma estructura que la
+           maqueta de referencia (escenario acotado, cita con DOS marcas,
+           panel de dos señales, pie con caption y cuatro etapas), con una
+           diferencia de fondo: la cita es una intervención REAL del corpus
+           que sí contiene las dos señales a la vez —RPM-2015-11-12, Alberto
+           Naudon Dell'Oro, score −0,002, etiqueta neutral—, no un ejemplo
+           ilustrativo. El escenario es `sticky` y el progreso lo mide un
+           ScrollTrigger con scrub (sin pin: no altera la altura del
+           documento ni entra en la re-medición de los pins vecinos). Con
+           prefers-reduced-motion se muestran los cuatro estados resueltos. -->
+      <div class="method-demo" id="methodDemo">
+        <div class="demo-stage">
+          <header class="pipe-header">
+            <div class="pipe-kicker">Acto IV <span class="herald-dot" id="heraldDot">&middot;</span> El m&eacute;todo</div>
+            <h2 id="pipeTitle">El modelo no lee el acta como un documento.<br>La convierte en <em>se&ntilde;ales</em>.</h2>
+            <p class="pipe-lead">Dos lecturas, un mismo texto: el modelo no juzga intenciones; ordena lo que se dijo y devuelve una orientaci&oacute;n.</p>
+          </header>
 
-          <article class="signal-card signal-card--dovish">
-            <span class="signal-num">02</span>
-            <div class="signal-text">
-              <span class="signal-caption">Preocuparse por la</span>
-              <span class="signal-phrase"><strong>holgura econ&oacute;mica</strong></span>
+          <div class="demo-frame s0" id="demoFrame">
+            <header class="demo-head">
+              <span>Una intervenci&oacute;n &middot; Texto real del corpus</span>
+              <span class="demo-tag">Lectura del modelo</span>
+            </header>
+
+            <div class="demo-grid">
+              <article class="demo-quote">
+                <p class="demo-quote-label">Fragmento de acta</p>
+                <p class="demo-text">El Gerente de la Divisi&oacute;n Estudios se&ntilde;or Alberto Naudon destaca que, independiente de la mayor o menor estabilidad de las distintas medidas, el mensaje a transmitir es que <mark class="demo-mark demo-mark--hawk">las holguras se han estrechado respecto de dos a&ntilde;os atr&aacute;s</mark> debido a un crecimiento del PIB bajo su potencial, y que el tama&ntilde;o de dichas holguras <mark class="demo-mark demo-mark--dove">no es lo suficientemente grande para generar futuras presiones inflacionarias de importancia</mark>.</p>
+                <p class="demo-quote-note">Intervenci&oacute;n real &middot; Acta RPM-2015-11-12 &middot; score &minus;0,002 &middot; neutral &middot; <a href="https://www.bcentral.cl/areas/politica-monetaria/reunion-de-politica-monetaria-rpm#RPM-2015-11-12" target="_blank" rel="noopener noreferrer">ver acta en bcentral.cl <span aria-hidden="true">&nearr;</span></a></p>
+              </article>
+
+              <aside class="demo-signals" aria-label="Se&ntilde;ales de la lectura">
+                <div class="demo-signal demo-signal--hawk">
+                  <span class="demo-symbol" aria-hidden="true">&uarr;</span>
+                  <div>
+                    <h3>Holgura que se agota</h3>
+                    <p>Hawkish &middot; presi&oacute;n restrictiva</p>
+                  </div>
+                </div>
+                <div class="demo-signal demo-signal--dove">
+                  <span class="demo-symbol" aria-hidden="true">&darr;</span>
+                  <div>
+                    <h3>Presi&oacute;n contenida</h3>
+                    <p>Dovish &middot; lectura expansiva</p>
+                  </div>
+                </div>
+              </aside>
             </div>
-            <div class="signal-result">
-              <span class="signal-tag">Dovish</span>
-              <span class="signal-note">lectura expansiva</span>
-            </div>
-          </article>
+
+            <footer class="demo-foot">
+              <p class="demo-caption" id="demoCaption" aria-live="polite">El mismo fragmento puede contener se&ntilde;ales que empujan la decisi&oacute;n en direcciones distintas.</p>
+              <nav class="demo-steps" id="demoSteps" aria-label="Etapas de la lectura">
+                <button type="button" aria-label="Etapa 1: el fragmento" aria-current="step">01</button>
+                <button type="button" aria-label="Etapa 2: la se&ntilde;al hawkish">02</button>
+                <button type="button" aria-label="Etapa 3: la se&ntilde;al dovish">03</button>
+                <button type="button" aria-label="Etapa 4: las dos se&ntilde;ales">04</button>
+              </nav>
+            </footer>
+          </div>
         </div>
-
-        <p class="hook-footnote">El mismo acta puede contener elementos hawkish y dovish. El an&aacute;lisis determina cu&aacute;l orientaci&oacute;n domina la decisi&oacute;n de pol&iacute;tica monetaria.</p>
-      </header>
+      </div>
 
       <ol class="pipe-steps">
         <!-- 01 · Fuente -->
@@ -685,7 +737,7 @@
   <!-- quotes.min.js es DERIVADO de js/data/quotes.js (script clásico, define
        window.QUOTES): lo regenera `npm run build:js` y `npm run check` avisa
        si quedó viejo. En el repo se edita siempre el .js. -->
-  <script type="module" src="js/app.js?v=11"></script>
+  <script type="module" src="js/app.js?v=84"></script>
 
 
 </body>
