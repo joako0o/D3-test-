@@ -72,6 +72,26 @@ export const getCameraOrbitOffset = (progress, out = {}) => {
   return out;
 };
 
+export const getCompanionOffset = (progress, companionIndex, out = {}) => {
+  const value = Math.max(0, Math.min(1, progress));
+  const index = companionIndex === 1 ? 1 : 0;
+  const side = index === 0 ? -1 : 1;
+  const smoothstep = (edge0, edge1, x) => {
+    const t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)));
+    return t * t * (3 - 2 * t);
+  };
+  const join = smoothstep(0.34, 0.56, value);
+  const orbit = smoothstep(0.52, 0.58, value) * (1 - smoothstep(0.78, 0.86, value));
+  const angle = ((value - 0.52) / 0.34) * Math.PI * 2 + index * Math.PI;
+  const fadeOut = 1 - smoothstep(0.93, 1, value);
+
+  out.x = side * (0.7 + (0.2 - 0.7) * join) + Math.cos(angle) * 0.16 * orbit;
+  out.y = -side * (0.42 + (0.08 - 0.42) * join) + Math.sin(angle) * 0.13 * orbit;
+  out.z = -0.24 + 0.18 * join + Math.sin(angle * 0.5) * 0.12 * orbit;
+  out.opacity = join * fadeOut;
+  return out;
+};
+
 
 export const getTrailProgress = (progress, offset, direction) => {
   const signedOffset = direction < 0 ? Math.abs(offset) : -Math.abs(offset);

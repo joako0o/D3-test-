@@ -323,6 +323,25 @@
   pointer-events: none;
   will-change: transform, opacity;
 }
+.herald-companion-bloom {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 112px;
+  height: 112px;
+  margin: -56px 0 0 -56px;
+  border-radius: 50%;
+  opacity: 0;
+  pointer-events: none;
+  mix-blend-mode: screen;
+  will-change: transform, opacity;
+}
+.herald-companion-bloom--neutral {
+  background: radial-gradient(circle, rgba(232, 238, 248, 0.58) 0%, rgba(207, 214, 228, 0.24) 24%, rgba(207, 214, 228, 0) 68%);
+}
+.herald-companion-bloom--dovish {
+  background: radial-gradient(circle, rgba(138, 180, 248, 0.62) 0%, rgba(102, 157, 235, 0.27) 24%, rgba(102, 157, 235, 0) 68%);
+}
 
 /* Sin movimiento no hay recorrido que medir: el puente se reduce a un
    respiro entre actos (la chispa no vuela; el punto del kicker nace

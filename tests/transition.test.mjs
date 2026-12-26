@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { getQuadraticPoint, getBridgeReveal, getQuadraticPoint3D, getTrailProgress, getOrbitOffset, getCameraOrbitOffset } from '../js/core/transition-geometry.js';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { getQuadraticPoint, getBridgeReveal, getQuadraticPoint3D, getTrailProgress, getOrbitOffset, getCameraOrbitOffset, getCompanionOffset } from '../js/core/transition-geometry.js';
 
 test('the transition curve begins at the statue and lands on the signal', () => {
   const start = { x: 80, y: 360 };
@@ -55,6 +57,34 @@ test('the particle trail stays behind the particle when scroll direction reverse
   assert.ok(getTrailProgress(0.6, 0.08, -1) > 0.6);
   assert.equal(getTrailProgress(0.02, 0.08, 1), 0);
   assert.equal(getTrailProgress(0.98, 0.08, -1), 1);
+});
+
+test('two companions enter in staggered positions, orbit the leader, and settle reversibly', () => {
+  const hidden = getCompanionOffset(0.25, 0);
+  const joiningNeutral = getCompanionOffset(0.43, 0);
+  const joiningDovish = getCompanionOffset(0.43, 1);
+  const orbitNeutral = getCompanionOffset(0.66, 0);
+  const orbitDovish = getCompanionOffset(0.66, 1);
+  const settledNeutral = getCompanionOffset(0.9, 0);
+  const settledDovish = getCompanionOffset(0.9, 1);
+
+  assert.equal(hidden.opacity, 0);
+  assert.ok(joiningNeutral.opacity > 0 && joiningNeutral.opacity < 1);
+  assert.ok(joiningDovish.opacity > 0 && joiningDovish.opacity < 1);
+  assert.ok(Math.abs(joiningNeutral.x) > 0.4, 'the pair first joins from a visibly spread formation');
+  assert.ok(Math.hypot(joiningNeutral.x - joiningDovish.x, joiningNeutral.y - joiningDovish.y) > 0.5);
+  assert.ok(Math.hypot(orbitNeutral.x - joiningNeutral.x, orbitNeutral.y - joiningNeutral.y) > 0.12);
+  assert.ok(orbitNeutral.x * orbitDovish.x < 0, 'neutral and dovish remain on opposite sides during the orbit');
+  assert.ok(Math.hypot(settledNeutral.x, settledNeutral.y) < 0.3);
+  assert.ok(Math.hypot(settledDovish.x, settledDovish.y) < 0.3);
+  assert.equal(getCompanionOffset(0.66, 0).x, orbitNeutral.x, 'scroll reverse reuses the exact same orbit position');
+  assert.equal(getCompanionOffset(1, 1).opacity, 0);
+});
+
+test('neutral and dovish companion heads have separate DOM glow anchors for screen-space visibility', () => {
+  const html = readFileSync(resolve('index.html'), 'utf8');
+  assert.match(html, /id="heraldCompanionNeutral"/);
+  assert.match(html, /id="heraldCompanionDovish"/);
 });
 
 test('the world-space departure curve begins behind the statue and reaches its clear shoulder point', () => {

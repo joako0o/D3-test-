@@ -38,7 +38,7 @@ import {
   particleRandom, getQuoteAxisSentiment, frameDamp, frameDampT,
   wrapQuote, isComunicado, corpusSummary,
 } from './core/utils.js';
-import { getBridgeReveal, getCameraOrbitOffset, getOrbitOffset, getQuadraticPoint3D, getTrailProgress, getViewportTarget } from './core/transition-geometry.js';
+import { getBridgeReveal, getCameraOrbitOffset, getCompanionOffset, getOrbitOffset, getQuadraticPoint3D, getTrailProgress, getViewportTarget } from './core/transition-geometry.js';
 import { PERIOD_START, PERIOD_END, PERIOD_YEARS, PERIOD_SPAN } from './core/period.js';
 
 /* D3 a pedido.
@@ -2478,6 +2478,8 @@ heraldMat.uniforms.uMap.value = getParticleTexture();
 heraldMat.uniforms.uOpacity.value = 0;
 heraldMat.uniforms.uFocus.value = -1;
 const heraldBloomEl = document.getElementById('heraldBloom');
+const heraldCompanionNeutralBloom = document.getElementById('heraldCompanionNeutral');
+const heraldCompanionDovishBloom = document.getElementById('heraldCompanionDovish');
 const heraldProjectedHead = new THREE.Vector3();
 const heraldEmEl = document.querySelector('#stagePipeline .pipe-header h2 em');
 const heraldMarkEl = document.querySelector('#stagePipeline .demo-mark--hawk');
@@ -2486,6 +2488,55 @@ const heraldPoints = new THREE.Points(heraldGeo, heraldMat);
 heraldPoints.frustumCulled = false;
 heraldPoints.visible = false;
 scene.add(heraldPoints);
+
+const HERALD_COMPANION_TRAIL = 28;
+function createHeraldCompanion(color, bloomEl) {
+  const geometry = new THREE.BufferGeometry();
+  const positions = new Float32Array(HERALD_COMPANION_TRAIL * 3);
+  const colors = new Float32Array(HERALD_COMPANION_TRAIL * 3);
+  const sizes = new Float32Array(HERALD_COMPANION_TRAIL);
+  const fades = new Float32Array(HERALD_COMPANION_TRAIL);
+  const owners = new Float32Array(HERALD_COMPANION_TRAIL).fill(-99);
+  for (let i = 0; i < HERALD_COMPANION_TRAIL; i++) {
+    const progress = 1 - i / Math.max(1, HERALD_COMPANION_TRAIL - 1);
+    const offset = i * 3;
+    colors[offset] = color.r;
+    colors[offset + 1] = color.g;
+    colors[offset + 2] = color.b;
+    sizes[i] = i === 0 ? 0.23 : 0.085 * (0.35 + 0.65 * progress);
+    fades[i] = i === 0 ? 1.2 : Math.pow(progress, 1.6) * 0.78;
+  }
+  geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  geometry.setAttribute('aColor', new THREE.BufferAttribute(colors, 3));
+  geometry.setAttribute('aSize', new THREE.BufferAttribute(sizes, 1));
+  geometry.setAttribute('aFade', new THREE.BufferAttribute(fades, 1));
+  geometry.setAttribute('aOwner', new THREE.BufferAttribute(owners, 1));
+  geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 16);
+
+  const material = orbitMat.clone();
+  material.uniforms.uMap.value = getParticleTexture();
+  material.uniforms.uOpacity.value = 0;
+  material.uniforms.uFocus.value = -1;
+  const points = new THREE.Points(geometry, material);
+  points.frustumCulled = false;
+  points.visible = false;
+  scene.add(points);
+  return {
+    geometry,
+    material,
+    points,
+    positions,
+    head: new THREE.Vector3(),
+    trail: new THREE.Vector3(),
+    bloomEl,
+    offset: { x: 0, y: 0, z: 0, opacity: 0 },
+    trailOffset: { x: 0, y: 0, z: 0, opacity: 0 },
+  };
+}
+const heraldCompanions = [
+  createHeraldCompanion(colorNeutral, heraldCompanionNeutralBloom),
+  createHeraldCompanion(colorDovish, heraldCompanionDovishBloom),
+];
 
 /* Progreso de la transición: la partícula sigue el scroll del puente sin secuencia bloqueante. */
 let bridgeT = 0;
@@ -2555,6 +2606,49 @@ function heraldPoint(progress, out) {
   return out.copy(_heraldPathPoint);
 }
 
+function updateHeraldCompanions(progress, opacity) {
+  heraldCompanions.forEach((companion, companionIndex) => {
+    const offset = getCompanionOffset(progress, companionIndex, companion.offset);
+    if (offset.opacity <= 0.005 || opacity <= 0.005) {
+      companion.points.visible = false;
+      companion.material.uniforms.uOpacity.value = 0;
+      if (companion.bloomEl) companion.bloomEl.style.opacity = '0';
+      return;
+    }
+
+    companion.head.copy(_heraldWorld).addScaledVector(_heraldCameraRight, offset.x)
+      .addScaledVector(_heraldCameraUp, offset.y)
+      .addScaledVector(_heraldCameraForward, offset.z);
+    for (let i = 1; i < HERALD_COMPANION_TRAIL; i++) {
+      const trailProgress = getTrailProgress(progress, i * 0.0015, heraldTravelDirection);
+      const trailPathProgress = THREE.MathUtils.smoothstep(trailProgress / 0.9, 0, 1);
+      heraldPoint(trailPathProgress, companion.trail);
+      const trailOffset = getCompanionOffset(trailProgress, companionIndex, companion.trailOffset);
+      companion.trail.addScaledVector(_heraldCameraRight, trailOffset.x)
+        .addScaledVector(_heraldCameraUp, trailOffset.y)
+        .addScaledVector(_heraldCameraForward, trailOffset.z);
+      const index = i * 3;
+      companion.positions[index] = companion.trail.x;
+      companion.positions[index + 1] = companion.trail.y;
+      companion.positions[index + 2] = companion.trail.z;
+    }
+    companion.positions[0] = companion.head.x;
+    companion.positions[1] = companion.head.y;
+    companion.positions[2] = companion.head.z;
+    companion.geometry.attributes.position.needsUpdate = true;
+    companion.material.uniforms.uOpacity.value = opacity * offset.opacity;
+    companion.material.uniforms.uScale.value = heraldMat.uniforms.uScale.value;
+    companion.points.visible = companion.material.uniforms.uOpacity.value > 0.01;
+    if (companion.bloomEl) {
+      heraldProjectedHead.copy(companion.head).project(camera);
+      const px = (heraldProjectedHead.x * 0.5 + 0.5) * innerWidth;
+      const py = (0.5 - heraldProjectedHead.y * 0.5) * innerHeight;
+      companion.bloomEl.style.transform = `translate3d(${px.toFixed(1)}px, ${py.toFixed(1)}px, 0) scale(${(0.78 + offset.opacity * 0.22).toFixed(3)})`;
+      companion.bloomEl.style.opacity = (opacity * offset.opacity * 0.72).toFixed(3);
+    }
+  });
+}
+
 let bridgeTSm = 0;
 let bridgeTV = 0;
 let bridgeDirection = 1;
@@ -2588,6 +2682,7 @@ function updateHerald({ time }) {
     heraldMat.uniforms.uOpacity.value = 0;
     if (heraldBloomEl) heraldBloomEl.style.opacity = '0';
     heraldHeadReady = false;
+    updateHeraldCompanions(0, 0);
     return;
   }
   /* La chispa cruza en el primer 78% del puente; el resto es el aterrizaje
@@ -2616,6 +2711,9 @@ function updateHerald({ time }) {
   prepareHeraldPath(ue);
   heraldPoint(ue, _heraldWorld);
   heraldProjectedHead.copy(_heraldWorld).project(camera);
+  _heraldCameraForward.copy(camera.getWorldDirection(_heraldCameraForward)).normalize();
+  _heraldCameraRight.setFromMatrixColumn(camera.matrixWorld, 0).normalize();
+  _heraldCameraUp.setFromMatrixColumn(camera.matrixWorld, 1).normalize();
   _heraldFollowDelta.subVectors(_heraldWorld, _heraldA);
   heraldHeadReady = true;
   for (let k = 1; k < HERALD_TRAIL; k++) {
@@ -2638,6 +2736,7 @@ function updateHerald({ time }) {
   const fadeOut = 1 - THREE.MathUtils.smoothstep(raw, 0.95, 1.0);
   heraldMat.uniforms.uOpacity.value = fadeIn * fadeOut;
   heraldPoints.visible = fadeIn * fadeOut > 0.01;
+  updateHeraldCompanions(raw, fadeIn * fadeOut);
   /* La cabeza se encoge al aterrizar en la marca de evidencia; el acercamiento
      óptico de cámara se ocupa del énfasis durante el vuelo. */
   const sizeEmerge = THREE.MathUtils.lerp(0.6, 1, THREE.MathUtils.smoothstep(u, 0, 0.2));
