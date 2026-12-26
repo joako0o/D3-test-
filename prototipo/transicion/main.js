@@ -531,6 +531,9 @@ function applyProgress(value) {
     slider.value = String(q);
     lastDisplayedProgress = q;
   }
+
+  // 5. Render bajo demanda: solo cuando cambia algo.
+  requestRender();
 }
 
 /* ── Controles ───────────────────────────────────────────── */
@@ -580,13 +583,24 @@ function resize() {
   renderer.setSize(width, height);
 }
 
-window.addEventListener('resize', resize);
+window.addEventListener('resize', () => {
+  resize();
+  requestRender();
+});
 
 /* ── Render ──────────────────────────────────────────────── */
 
-renderer.setAnimationLoop(() => {
-  renderer.render(scene, camera);
-});
+/* Sin bucle continuo: el prototipo solo redibuja cuando cambia el progreso o el
+   tamaño de ventana. Evita gastar GPU con el slider detenido. */
+let renderQueued = false;
+function requestRender() {
+  if (renderQueued || !ready) return;
+  renderQueued = true;
+  requestAnimationFrame(() => {
+    renderQueued = false;
+    renderer.render(scene, camera);
+  });
+}
 
 /* ── Inicio ──────────────────────────────────────────────── */
 
