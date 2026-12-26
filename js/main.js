@@ -4629,11 +4629,12 @@ function updateFigures({ roomExitT, time }) {
 const figureReveal = DOOR_MODE === 'doorway'
   ? THREE.MathUtils.smoothstep((crossT - 0.04) / 0.30, 0, 1)
   : (currentStage !== 1 ? 1 : 0);
-/* La estatua se disuelve al inicio del puente (0,12→0,35), antes de que el
-   titular y la tarjeta tomen el encuadre: así no queda encima del texto. */
+/* La estatua se disuelve en la segunda mitad del puente (0,42→0,78): sigue
+   visible mientras la chispa sale de ella y se apaga antes de que el titular
+   y la tarjeta tomen el encuadre. */
 const exitHide = Math.max(
   DOOR_MODE === 'doorway' ? THREE.MathUtils.smoothstep(roomExitT, 0.85, 0.95) : 0,
-  THREE.MathUtils.smoothstep(bridgeT, 0.12, 0.35)
+  THREE.MathUtils.smoothstep(bridgeT, 0.42, 0.78)
 );
 /* Luces de museo y órbitas durante la salida: se apagan con la niebla
    (0,25→0,85), no de golpe con el reveal. Las órbitas no reciben niebla,
