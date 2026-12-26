@@ -508,6 +508,9 @@ function applyProgress(value) {
   );
 
   const lookTarget = lookPath.getPointAt(lookT);
+  /* Encuadre: mirar un poco más abajo sube la estatua en pantalla y deja libre
+     el pedestal bajo la barra de control. */
+  lookTarget.y -= statueSize.y * 0.14;
 
   camera.lookAt(lookTarget);
 
