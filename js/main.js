@@ -4605,6 +4605,30 @@ pMat.opacity = ambientMin * (1 - 0.5 * veilShape) * stageAlpha * figureClear;
 }
 
 
+/* Desvanecido real de las figuras (malla, no solo luces). Antes la estatua
+   se apagaba con `group.visible = exitHide < 0.99`: quedaba opaca durante el
+   puente y desaparecía de golpe. Ahora `exitHide` baja la opacidad de cada
+   material y el grupo solo se oculta cuando ya es invisible. Los materiales
+   se clonan una vez por malla para no tocar los compartidos. */
+function setFigureFade(alpha) {
+  if (!figureSystem) return;
+  figureSystem.group.traverse((obj) => {
+    if (!obj.isMesh || !obj.material) return;
+    if (!obj.userData.fadeOwned) {
+      obj.material = Array.isArray(obj.material)
+        ? obj.material.map((m) => m.clone())
+        : obj.material.clone();
+      obj.userData.fadeOwned = true;
+    }
+    const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+    mats.forEach((m) => {
+      if (m.opacity === undefined) return;
+      if (!m.transparent) { m.transparent = true; m.needsUpdate = true; }
+      m.opacity = alpha * (m.userData.baseOpacity ?? (m.userData.baseOpacity = m.opacity));
+    });
+  });
+}
+
 function updateFigures({ roomExitT, time }) {
 /* Figuras de la sala: se muestran recién al cruzar el umbral, nunca en
    el hero (en la captura anterior los placeholders saturaban la portada).
@@ -4641,7 +4665,8 @@ if (figureSystem) {
   /* El bbox solo es válido cuando los GLB han cargado; por eso se resuelve
      aquí (una vez por resize) y no en syncViewportAndObjects(). */
   if (roomAimDirty) refreshRoomAim();
-  figureSystem.group.visible = figureReveal > 0.01 && exitHide < 0.99;
+  figureSystem.group.visible = figureReveal > 0.01 && exitHide < 0.999;
+  if (figureSystem.group.visible) setFigureFade(1 - exitHide);
   if (!figureSystem.group.visible) {
     figureAccent.intensity = 0;
     figureFill.intensity = 0;
