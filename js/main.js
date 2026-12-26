@@ -5315,20 +5315,23 @@ objTimeline
    ScrollTrigger la deja invisible fuera de su tramo. */
 (function initBridge() {
   const section = document.getElementById('stageBridge');
-  const line = section?.querySelector('[data-bridge]');
-  if (!section || !line) return;
+  if (!section) return;
+  /* La frase del puente ya no existe: el progreso del scroll sigue moviendo la
+     chispa (bridgeT) aunque no haya texto que animar. */
+  const line = section.querySelector('[data-bridge]');
 
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   if (reduced) {
     section.classList.add('is-static');
-    line.style.opacity = '1';
-    line.style.visibility = 'visible';
+    if (line) {
+      line.style.opacity = '1';
+      line.style.visibility = 'visible';
+    }
     return;
   }
 
-  gsap.set(line, { xPercent: -50 });
-  gsap
-    .timeline({
+  if (line) gsap.set(line, { xPercent: -50 });
+  const bridgeTl = gsap.timeline({
       scrollTrigger: {
         trigger: section,
         start: 'top 80%',
@@ -5340,15 +5343,21 @@ objTimeline
         onLeave: () => { bridgeT = 1; },
         onLeaveBack: () => { bridgeT = 0; },
       },
-    })
+    });
     /* La línea NO acompaña a la chispa: aparece cuando la chispa ya salió
        del cuadro (0,78 del recorrido) y se queda mientras se arma el Acto
        IV. Antes entraba con el vuelo y competían las dos por la mirada. */
     /* La línea entra con la chispa ya en el aire (0,62) y se apaga antes del
        aterrizaje: cuando el Acto IV empieza a entrar (0,93) ya no hay nada
        encima de la tarjeta. */
-    .fromTo(line, { autoAlpha: 0, y: 24 }, { autoAlpha: 1, y: 0, duration: 0.14, ease: 'none' }, 0.62)
-    .to(line, { autoAlpha: 0, y: -18, duration: 0.08, ease: 'none' }, 0.84);
+  if (line) {
+    bridgeTl
+      .fromTo(line, { autoAlpha: 0, y: 24 }, { autoAlpha: 1, y: 0, duration: 0.14, ease: 'none' }, 0.62)
+      .to(line, { autoAlpha: 0, y: -18, duration: 0.08, ease: 'none' }, 0.84);
+  } else {
+    /* Sin texto: la línea de tiempo solo necesita duración para que el scrub publique el progreso. */
+    bridgeTl.to({}, { duration: 1 }, 0);
+  }
 })();
 
 /* ────────────────────────────────
