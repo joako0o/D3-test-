@@ -50,10 +50,13 @@
   color: var(--color-text-primary);
   text-wrap: balance;
 }
+/* "señales" nace en color de texto y se enciende en oro cuando la chispa
+   aterriza (--sig, escrito por updateHerald). Sin JS queda en oro. */
 .pipe-header h2 em {
   font-style: italic;
-  color: var(--color-gold);
+  color: color-mix(in srgb, var(--color-text-primary) calc((1 - var(--sig, 1)) * 100%), var(--color-gold));
 }
+
 .pipe-lead {
   max-width: 560px;
   margin: 18px auto 0;
@@ -151,7 +154,7 @@
   margin-bottom: 14px; /* AA */
 }
 .doc-line { display: block; overflow: hidden; }
-.doc-line > span { display: inline-block; transform: translateY(110%); }
+.doc-line > span { display: inline-block; opacity: 0; }
 .word-meter { display: flex; align-items: baseline; gap: 10px; margin-top: 18px; }
 .word-meter strong {
   font-family: var(--font-display);
@@ -313,37 +316,11 @@
 .stage-bridge {
   position: relative;
   z-index: 5;
-  /* La altura solo marca la DURACIÓN del beat; la línea no depende de ella
-     (va fija al viewport, ver abajo). 120vh ≈ una pantalla larga de relato. */
-  height: 120vh;
+  /* La altura solo marca la DURACIÓN del beat: 180vh da más scroll al vuelo
+     de la chispa, así que va más despacio (antes 120vh, demasiado rápido). */
+  height: 180vh;
   pointer-events: none;
 }
-.bridge-hold { position: relative; height: 0; }
-
-/* La línea se ancla al viewport, no a la sección: con `sticky` se soltaba a
-   media sección y subía visiblemente encima del titular del Acto IV (pasó con
-   110vh, 150vh y 170vh, siempre dependiendo de la altura del viewport). Fija,
-   la posición es la misma en cualquier pantalla; quien la enciende y la apaga
-   es el ScrollTrigger, con autoAlpha. */
-.bridge-line {
-  position: fixed;
-  left: 50%;
-  bottom: 8vh;
-  z-index: 6;
-  width: min(620px, calc(100vw - 48px));
-  margin: 0;
-  text-align: center;
-  font-family: var(--font-display);
-  font-style: italic;
-  font-size: clamp(19px, 2.05vw, 29px);
-  line-height: 1.5;
-  color: var(--color-text-secondary);
-  text-wrap: balance;
-  opacity: 0;
-  visibility: hidden;
-  will-change: opacity, transform;
-}
-.bridge-line em { color: var(--color-gold); }
 
 /* Halo de la chispa (ver updateHerald): una mancha de luz que sigue su
    posición proyectada. Es DOM porque el resplandor tiene que pasar POR
@@ -368,23 +345,27 @@
   will-change: transform, opacity;
 }
 
-/* Sin movimiento no hay recorrido que medir: la línea vuelve al flujo. */
+/* Sin movimiento no hay recorrido que medir: el puente se reduce a un
+   respiro entre actos (la chispa no vuela; el punto del kicker nace
+   encendido, ver updateHerald). */
 .stage-bridge.is-static { height: auto; padding: 14vh 0; }
-.stage-bridge.is-static .bridge-line {
-  position: static;
-  width: auto;
-  margin: 0 auto;
-  padding: 0 22px;
-  transform: none;
-}
 
 @media (max-width: 768px) {
-  .stage-bridge { height: 105vh; }
-  .bridge-line { bottom: 10vh; font-size: clamp(18px, 5vw, 24px); line-height: 1.45; }
+  .stage-bridge { height: 160vh; }
 }
 @media (min-width: 769px) and (max-height: 760px) {
-  .stage-bridge { height: 115vh; }
-  .bridge-line { bottom: 6vh; font-size: clamp(18px, 1.8vw, 24px); }
+  .stage-bridge { height: 170vh; }
+}
+
+/* Punto del kicker «Acto IV · El método»: destino del aterrizaje de la
+   chispa. Se enciende en oro cuando la chispa llega (updateHerald) y se
+   apaga si el scroll vuelve atrás. Sin transición: el cambio lo gobierna
+   el scroll, no un temporizador. */
+.herald-dot {
+  /* --lit (0→1) lo escribe updateHerald según el scroll: el punto pasa de
+     la tinta del kicker al oro y gana halo sin ningún temporizador. */
+  color: color-mix(in srgb, var(--color-text-muted) calc((1 - var(--lit, 0)) * 100%), var(--color-gold));
+  text-shadow: 0 0 calc(var(--lit, 0) * 10px) rgba(255, 215, 106, calc(var(--lit, 0) * 0.85));
 }
 
 /* La sección entera es `pointer-events: none` en 00-tokens-base.css (los
@@ -409,16 +390,73 @@
   justify-content: center;
   gap: clamp(12px, 2vh, 22px);
   padding: 0 2%;
+  isolation: isolate;
 }
+/* Fondo atmosférico de la demo, para emparejarla con la retícula de la
+   propuesta limpia. Pura decoración: no captura el puntero y queda por
+   detrás del contenido (la retícula se desvanece arriba/abajo con la mask).
+   Paleta del repo (oro/azul), alphas bajos para no pelear con el fondo de
+   sección. */
+.demo-stage::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 60% 64% at 50% 46%, rgba(46, 60, 92, 0.55) 0%, rgba(12, 18, 32, 0) 68%),
+    linear-gradient(90deg, transparent calc(10% - 0.5px), rgba(220, 227, 240, 0.5) 10%, transparent calc(10% + 0.5px), transparent 89.9%, rgba(220, 227, 240, 0.5) 90%, transparent 90.1%),
+    linear-gradient(0deg, transparent calc(15% - 0.5px), rgba(220, 227, 240, 0.5) 15%, transparent calc(15% + 0.5px), transparent 84.9%, rgba(220, 227, 240, 0.5) 85%, transparent 85.1%);
+  opacity: 0.16;
+  -webkit-mask-image: linear-gradient(transparent, #000 14%, #000 86%, transparent);
+  mask-image: linear-gradient(transparent, #000 14%, #000 86%, transparent);
+}
+.demo-stage::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(1px 1px at 22% 29%, rgba(255, 255, 255, 0.7) 99%, transparent),
+    radial-gradient(1px 1px at 78% 69%, rgba(255, 255, 255, 0.55) 99%, transparent),
+    radial-gradient(1.5px 1.5px at 64% 21%, rgba(255, 215, 106, 0.45) 99%, transparent),
+    radial-gradient(1px 1px at 35% 77%, rgba(138, 180, 248, 0.45) 99%, transparent);
+}
+.demo-stage > * { position: relative; z-index: 1; }
 .demo-frame {
   width: min(1030px, 100%);
   border: 1px solid rgba(255, 255, 255, 0.13);
   border-radius: 15px;
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.045), rgba(255, 255, 255, 0.016));
+  /* Sin backdrop-filter: desenfocar lo que hay detrás obliga a recalcular el
+     fondo (la escena 3D) en cada frame mientras el escenario se mueve, y eso
+     tiembla. El fondo oscuro sólido da el mismo aspecto sin el costo. */
+  background:
+    linear-gradient(135deg, rgba(255, 255, 255, 0.045), rgba(255, 255, 255, 0.016)),
+    rgba(10, 14, 28, 0.62);
   box-shadow: 0 24px 80px rgba(0, 0, 0, 0.35);
   overflow: hidden;
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
+}
+/* Hilo dorado del borde: lo va dejando la chispa al girar. --p (0→1) lo cierra
+   en sentido horario desde arriba, igual que la órbita (cardPerimeterPx), y
+   queda como marco fino al completar la vuelta. Lo escribe updateHerald. */
+.demo-frame { position: relative; }
+.demo-frame::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1.25px;
+  /* Hilo fino y sobrio: dorado pleno en el frente, más tenue en la cola. */
+  background: conic-gradient(from 0deg,
+    rgba(255, 215, 106, 0.55) 0deg,
+    rgba(255, 215, 106, 0.95) calc(var(--p, 0) * 360deg - 10deg),
+    transparent calc(var(--p, 0) * 360deg));
+  opacity: 0.9;
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  pointer-events: none;
 }
 
 /* El titular de la sección vive DENTRO del escenario (como en la maqueta),
@@ -683,4 +721,14 @@
   .demo-signal h3 { font-size: 15px; }
   .demo-foot { min-height: 44px; padding: 8px 14px; }
   .demo-caption { font-size: 11px; }
+}
+
+/* Desvanecido de entrada del Acto IV (opacidad 0 → 1, ligada al scroll): se
+   pide una capa propia para el titular y la tarjeta. Así el navegador compone
+   la opacidad sin volver a rasterizar el texto en cada cuadro, que es lo que
+   se veía como temblor en el tramo inicial del desvanecido. */
+.demo-stage .pipe-header,
+.demo-frame {
+  will-change: opacity;
+  backface-visibility: hidden;
 }
