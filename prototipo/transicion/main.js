@@ -105,11 +105,13 @@ const P = (dx, dy, dz) => new THREE.Vector3(dx, dy, dz);
 let particlePath, cameraPath, lookPath;
 function buildPaths() {
   const at = (v) => v.clone().add(C);
+  /* El tramo central cruza la silueta de la estatua POR DETRÁS (x≈0, z<0),
+     así la estatua tapa la partícula en pantalla durante ese paso. */
   particlePath = new THREE.CatmullRomCurve3([
-    at(P(-0.10, 0.10, 0.20)),   // desprendimiento desde la estatua
-    at(P(-0.55, 0.45, 0.35)),   // se aleja hacia la izquierda y adelante
-    at(P(-0.20, 0.55, -0.45)),  // pasa DETRÁS de la estatua
-    at(P(0.40, 0.45, -1.30)),   // emerge a la derecha
+    at(P(-0.12, 0.12, 0.20)),   // desprendimiento desde la estatua
+    at(P(-0.45, 0.35, 0.35)),   // se aleja hacia la izquierda y adelante
+    at(P(0.00, 0.40, -0.50)),   // pasa DETRÁS del cuerpo (oclusión)
+    at(P(0.25, 0.35, -1.20)),   // emerge por la derecha
     at(P(0.30, 0.25, -3.40)),   // se adentra en el fondo
     at(P(0.00, 0.10, -6.00)),   // llega al espacio del siguiente acto
   ], false, 'centripetal');
