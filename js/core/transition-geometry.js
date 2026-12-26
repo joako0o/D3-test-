@@ -1,0 +1,84 @@
+export const getQuadraticPoint = (t, start, control, end) => {
+  const progress = Math.max(0, Math.min(1, t));
+  const inverse = 1 - progress;
+  return {
+    x: inverse * inverse * start.x + 2 * inverse * progress * control.x + progress * progress * end.x,
+    y: inverse * inverse * start.y + 2 * inverse * progress * control.y + progress * progress * end.y,
+  };
+};
+
+export const getQuadraticPoint3D = (t, start, control, end) => {
+  const progress = Math.max(0, Math.min(1, t));
+  const inverse = 1 - progress;
+  return {
+    x: inverse * inverse * start.x + 2 * inverse * progress * control.x + progress * progress * end.x,
+    y: inverse * inverse * start.y + 2 * inverse * progress * control.y + progress * progress * end.y,
+    z: inverse * inverse * start.z + 2 * inverse * progress * control.z + progress * progress * end.z,
+  };
+};
+export const getBridgeReveal = (progress) => {
+  const value = Math.max(0, Math.min(1, progress));
+  const reveal = (start, end) => {
+    const phase = Math.max(0, Math.min(1, (value - start) / (end - start)));
+    return phase * phase * (3 - 2 * phase);
+  };
+  return {
+    header: reveal(0.06, 0.38),
+    evidence: reveal(0.4, 0.78),
+    camera: reveal(0.08, 0.32) * (1 - reveal(0.78, 0.98)),
+    zoom: reveal(0.16, 0.42) * (1 - reveal(0.74, 0.99)),
+  };
+};
+
+export const getOrbitOffset = (progress, out = {}) => {
+  const value = Math.max(0, Math.min(1, progress));
+  const smoothstep = (edge0, edge1, x) => {
+    const t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)));
+    return t * t * (3 - 2 * t);
+  };
+  const orbitIn = smoothstep(0.25, 0.3, value);
+  const orbitOut = 1 - smoothstep(0.46, 0.52, value);
+  const envelope = orbitIn * orbitOut;
+  if (envelope < 1e-6) {
+    out.x = 0;
+    out.y = 0;
+    out.z = 0;
+    return out;
+  }
+  const angle = ((value - 0.25) / 0.25) * Math.PI * 2;
+  out.x = Math.sin(angle) * 0.34 * envelope;
+  out.y = Math.sin(angle * 0.5) * 0.1 * envelope;
+  out.z = (Math.cos(angle) - 1) * 0.22 * envelope;
+  return out;
+};
+
+export const getCameraOrbitOffset = (progress, out = {}) => {
+  const value = Math.max(0, Math.min(1, progress));
+  const smoothstep = (edge0, edge1, x) => {
+    const t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)));
+    return t * t * (3 - 2 * t);
+  };
+  const weight = smoothstep(0.2, 0.42, value) * (1 - smoothstep(0.72, 0.94, value));
+  if (weight < 1e-6) {
+    out.x = 0;
+    out.y = 0;
+    out.weight = 0;
+    return out;
+  }
+  const angle = ((value - 0.2) / 0.74) * Math.PI;
+  out.x = Math.sin(angle) * 0.28 * weight;
+  out.y = (1 - Math.cos(angle)) * 0.12 * weight;
+  out.weight = weight;
+  return out;
+};
+
+
+export const getTrailProgress = (progress, offset, direction) => {
+  const signedOffset = direction < 0 ? Math.abs(offset) : -Math.abs(offset);
+  return Math.max(0, Math.min(1, progress + signedOffset));
+};
+
+export const getViewportTarget = (rect, fallback) => {
+  if (!rect || rect.width <= 0 || rect.height <= 0) return fallback;
+  return { x: (rect.left + rect.right) * 0.5, y: (rect.top + rect.bottom) * 0.5 };
+};

@@ -38,6 +38,7 @@ import {
   particleRandom, getQuoteAxisSentiment, frameDamp, frameDampT,
   wrapQuote, isComunicado, corpusSummary,
 } from './core/utils.js';
+import { getBridgeReveal, getCameraOrbitOffset, getOrbitOffset, getQuadraticPoint3D, getTrailProgress, getViewportTarget } from './core/transition-geometry.js';
 import { PERIOD_START, PERIOD_END, PERIOD_YEARS, PERIOD_SPAN } from './core/period.js';
 
 /* D3 a pedido.
@@ -2441,15 +2442,10 @@ orbitGroup.add(orbitPoints);
 ────────────────────────────────────────────────────────────────
    Un fragmento de la órbita se suelta y cruza el plano de la estatua
    rumbo a la lente. No es un adorno en DOM: es geometría de la escena, con
-   `depthTest`, así que la figura la TAPA cuando pasa por detrás y el cruce
-   tiene profundidad de verdad. El trazado se compone de tres piezas:
-     A  nace DETRÁS de la estatua (z más negativo que la figura),
-     B  se abre hacia el hombro derecho, ya en el aire de la sala,
-     C  termina delante de la lente, en coordenadas de CÁMARA —la cámara
-        retrocede hacia El Método mientras la chispa avanza, así que el
-        encuentro es rápido y se sale del cuadro por el borde superior—.
-   A y B son fijos en el mundo; C se recalcula cada frame, por eso la
-   chispa nunca se queda corta ni se pasa cuando el encuadre cambia. */
+   `depthTest`, así la figura la TAPA cuando pasa por detrás y el cruce
+   tiene profundidad real. Primero emerge desde la espalda de la estatua
+   hacia su hombro; después la cámara acompaña el vuelo y entrega el encuadre
+   a un punto de destino en la tipografía/evidencia del acto siguiente. */
 const HERALD_TRAIL = 110;
 const heraldGeo = new THREE.BufferGeometry();
 const heraldPos = new Float32Array(HERALD_TRAIL * 3);
@@ -2482,211 +2478,87 @@ heraldMat.uniforms.uMap.value = getParticleTexture();
 heraldMat.uniforms.uOpacity.value = 0;
 heraldMat.uniforms.uFocus.value = -1;
 const heraldBloomEl = document.getElementById('heraldBloom');
-/* Destino del aterrizaje: el punto del kicker del Acto IV («Acto IV · El
-   método»). La chispa no se apaga en el aire: su trazado final se engancha
-   a este glifo y, al llegar, el punto queda encendido en oro — la clase la
-   alterna el scroll, ida y vuelta, nada de temporizadores. */
-const heraldDotEl = document.getElementById('heraldDot');
+const heraldProjectedHead = new THREE.Vector3();
 const heraldEmEl = document.querySelector('#stagePipeline .pipe-header h2 em');
-const _heraldProj = new THREE.Vector3();
+const heraldMarkEl = document.querySelector('#stagePipeline .demo-mark--hawk');
 const _heraldNdc = new THREE.Vector3();
-/* La tarjeta de El Método: la chispa da una vuelta por su borde antes de
-   subir al punto del kicker. Todo se lee en pantalla cada frame. */
-const heraldCardEl = document.querySelector('#stagePipeline .demo-frame');
-const _heraldCardRect = { ok: false, x0: 0, x1: 0, y0: 0, y1: 0 };
-const _heraldDotWorld = new THREE.Vector3();
-let _heraldDotOk = false;
 const heraldPoints = new THREE.Points(heraldGeo, heraldMat);
 heraldPoints.frustumCulled = false;
 heraldPoints.visible = false;
 scene.add(heraldPoints);
 
-/* Progreso del puente, 0..1, escrito por el ScrollTrigger de #stageBridge.
-   La escena lo lee en cada frame: el recorrido de la chispa ES el scroll,
-   no un temporizador propio (nada de scrolljacking). */
+/* Progreso de la transición: la partícula sigue el scroll del puente sin secuencia bloqueante. */
 let bridgeT = 0;
-/* 1 mientras la moneda del puente está en pantalla; baja a 0 al salir de la
-   sección del puente (se desvanece, no corta). */
-let bridgeCoinOut = 1;
-/* A dónde mira la cámara cuando la chispa manda (ver updateCamera). */
-let heraldFollow = 0;
 const _heraldA = new THREE.Vector3();
-const _heraldWorld = new THREE.Vector3();
 const _heraldTailPos = new THREE.Vector3();
+const _heraldWorld = new THREE.Vector3();
+/* Camera displacement/aim weight follows the same scroll clock as the spark. */
+const _heraldFollowDelta = new THREE.Vector3();
 
 /* Punto del trazado para u ∈ [0,1]. Bezier cuadrática: A detrás de la
    estatua, B control a la derecha y más cerca, C delante de la lente. */
 
-/* Punto de pantalla → esfera de radio 0,92 delante de la lente. */
-function screenToSphere(px, py, out) {
-  _heraldNdc.set((px / innerWidth) * 2 - 1, -(py / innerHeight) * 2 + 1, 0.5);
-  _heraldNdc.unproject(camera);
-  _heraldNdc.sub(camera.position).normalize().multiplyScalar(0.92).add(camera.position);
-  return out.copy(_heraldNdc);
+/* Screen projection is derived after the 3D head is updated; depth-tested trails stay in the scene. */
+const _heraldTargetPx = { x: 0, y: 0 };
+const _heraldControlWorld = new THREE.Vector3();
+const _heraldDepartureControl = new THREE.Vector3();
+const _heraldDepartureEnd = new THREE.Vector3();
+const _heraldPathPoint = new THREE.Vector3();
+const _heraldDestination = new THREE.Vector3();
+const _heraldScreenRay = new THREE.Vector3();
+const _heraldCameraOffset = new THREE.Vector3();
+const _heraldCameraForward = new THREE.Vector3();
+const _heraldCameraRight = new THREE.Vector3();
+const _heraldCameraUp = new THREE.Vector3();
+const _heraldOrbitOffset = { x: 0, y: 0, z: 0 };
+const _heraldScreenTargets = {
+  title: { x: 0, y: 0 },
+  evidence: { x: 0, y: 0 },
+};
+const HERALD_DEPARTURE_END = 0.25;
+const HERALD_SCREEN_DEPTH = 3.6;
+let heraldHeadReady = false;
+function heraldWorldAtScreen(px, py, out) {
+  _heraldNdc.set((px / innerWidth) * 2 - 1, -(py / innerHeight) * 2 + 1, 0.5).unproject(camera);
+  _heraldScreenRay.copy(_heraldNdc).sub(camera.position).normalize();
+  return out.copy(camera.position).addScaledVector(_heraldScreenRay, HERALD_SCREEN_DEPTH);
 }
 
-/* Recorre el borde de la tarjeta en sentido horario, desde su punto superior
-   central (theta 0) hasta volver a él (theta 1). */
-
-/* Trayectoria completa de la cabeza (param = ue):
-   1) vuelo de la estatua a la lente (Bézier, igual que antes);
-   2) entra al borde de la tarjeta y da UNA vuelta por él;
-   3) sube desde el punto superior central al punto del kicker.
-   Todo es continuo: las mezclas van por el scroll, nunca por visibilidad. */
-const _heraldDotPx = { x: 0, y: 0 };
-
-/* Trayectoria única y continua de la chispa, en pantalla: una curva cuadrática
-   desde el punto de la estatua hasta la moneda, con un arco suave hacia la
-   derecha. No hay tramos ni cambios bruscos de dirección: la velocidad y la
-   dirección varían de forma continua. */
-/* Altura de pantalla de la moneda del puente: justo debajo del borde inferior de
-   la tarjeta (radio de la moneda 20 px + 6 px de aire), sin salirse de la pantalla.
-   Se recalcula cada frame desde la tarjeta. */
-let _bridgeCoinScreenY = 0;
-/* false cuando la tarjeta ya salió por ARRIBA de la pantalla (scroll en reversa):
-   la moneda se oculta en vez de quedarse arriba. */
-let _bridgeCoinAnchored = true;
-function bridgeCoinTargetY() {
-  /* Lectura fresca de la tarjeta cada frame (no el rectángulo de updateHerald,
-     que puede ir por detrás del scroll y dejaba la moneda en una posición vieja). */
-  const cr = heraldCardEl ? heraldCardEl.getBoundingClientRect() : null;
-  const ok = !!(cr && cr.width > 0);
-  _bridgeCoinAnchored = !ok || cr.bottom >= 0;
-  const base = ok ? cr.bottom + 26 : innerHeight * 0.9;
-  _bridgeCoinScreenY = THREE.MathUtils.clamp(base, 0, innerHeight - 22);
-  return _bridgeCoinScreenY;
+function prepareHeraldPath(progress) {
+  const titleTarget = getViewportTarget(heraldEmEl?.getBoundingClientRect(), { x: innerWidth / 2, y: innerHeight * 0.62 });
+  const evidenceTarget = getViewportTarget(heraldMarkEl?.getBoundingClientRect(), titleTarget);
+  Object.assign(_heraldScreenTargets.title, titleTarget);
+  Object.assign(_heraldScreenTargets.evidence, evidenceTarget);
+  const targetMix = THREE.MathUtils.smoothstep(progress, 0.46, 0.76);
+  _heraldTargetPx.x = THREE.MathUtils.lerp(titleTarget.x, evidenceTarget.x, targetMix);
+  _heraldTargetPx.y = THREE.MathUtils.lerp(titleTarget.y, evidenceTarget.y, targetMix);
+  heraldWorldAtScreen(_heraldTargetPx.x, _heraldTargetPx.y, _heraldDestination);
+  _heraldControlWorld.copy(_heraldDepartureEnd).lerp(_heraldDestination, 0.5);
+  const arc = Math.min(_heraldDepartureEnd.distanceTo(_heraldDestination) * 0.16, 0.55);
+  _heraldControlWorld.addScaledVector(camera.up, arc);
 }
 
-const _heraldOrigProj = new THREE.Vector3();
-function heraldPoint(u, out) {
-  const t = THREE.MathUtils.clamp(u, 0, 1);
-  _heraldOrigProj.copy(_heraldA).project(camera);
-  const ax = (_heraldOrigProj.x + 1) / 2 * innerWidth;
-  const ay = (1 - _heraldOrigProj.y) / 2 * innerHeight;
-  const bx = innerWidth / 2;
-  const by = _bridgeCoinScreenY || innerHeight * 0.9;
-  const dx = bx - ax, dy = by - ay;
-  const len = Math.hypot(dx, dy) || 1;
-  /* Normal al trazo, orientada hacia la derecha: el arco se abomba hacia fuera. */
-  let nx = -dy / len, ny = dx / len;
-  if (nx < 0) { nx = -nx; ny = -ny; }
-  const cx = (ax + bx) / 2 + nx * len * 0.22;
-  const cy = (ay + by) / 2 + ny * len * 0.22;
-  const it = 1 - t;
-  const x = it * it * ax + 2 * it * t * cx + t * t * bx;
-  const y = it * it * ay + 2 * it * t * cy + t * t * by;
-  return screenToSphere(x, y, out);
-}
-
-let bridgeCoinObj = null;
-let bridgeCoinCenter = null;
-let bridgeCoinPivot = null;
-let bridgeCoinUnit = 1;
-const _bridgeCoinTarget = new THREE.Vector3();
-const _bridgeCoinQuat = new THREE.Quaternion();
-/* Materiales de la moneda del puente: clones de los de la portada. Cada frame
-   se copian sus propiedades vivas (color, mapas, metalness, rugosidad, entorno
-   y emisivo) desde la moneda de portada, así la copia tiene el mismo aspecto
-   que la original en vez de un estado congelado al crearla. */
-const bridgeCoinPairs = [];
-function ensureBridgeCoin() {
-  if (bridgeCoinObj || coin.children.length === 0) return;
-  bridgeCoinObj = coin.clone(true);
-  bridgeCoinObj.traverse((o) => {
-    if (!o.isMesh) return;
-    const srcMats = Array.isArray(o.material) ? o.material : [o.material];
-    const cloned = srcMats.map((src) => {
-      const c = src.clone();
-      c.transparent = true;
-      c.opacity = 0;
-      bridgeCoinPairs.push({ src, dst: c });
-      return c;
-    });
-    o.material = Array.isArray(o.material) ? cloned : cloned[0];
-  });
-  bridgeCoinObj.position.set(0, 0, 0);
-  bridgeCoinObj.rotation.set(0, 0, 0);
-  bridgeCoinObj.scale.set(1, 1, 1);
-  bridgeCoinObj.visible = false;
-  const box = new THREE.Box3().setFromObject(bridgeCoinObj);
-  const size = box.getSize(new THREE.Vector3());
-  bridgeCoinUnit = Math.max(size.x, size.y, size.z) || 1;
-  bridgeCoinCenter = box.getCenter(new THREE.Vector3());
-  /* Pivote: rota y escala alrededor del CENTRO real de la moneda. Antes se
-     restaba el centro en coordenadas sin rotar y luego se giraba la moneda,
-     así el centro se desplazaba al girar y la moneda "saltaba" de lado. */
-  bridgeCoinObj.position.copy(bridgeCoinCenter).negate();
-  bridgeCoinPivot = new THREE.Group();
-  bridgeCoinPivot.add(bridgeCoinObj);
-  bridgeCoinPivot.visible = false;
-  scene.add(bridgeCoinPivot);
-}
-
-/* Copia el estado vivo de la portada a los clones (sin opacidad: esa la fija
-   updateBridgeCoin). */
-function syncBridgeCoinMaterials() {
-  for (let i = 0; i < bridgeCoinPairs.length; i++) {
-    const { src, dst } = bridgeCoinPairs[i];
-    dst.color.copy(src.color);
-    dst.map = src.map;
-    dst.normalMap = src.normalMap;
-    dst.roughnessMap = src.roughnessMap;
-    dst.metalnessMap = src.metalnessMap;
-    dst.metalness = src.metalness;
-    dst.roughness = src.roughness;
-    dst.envMap = src.envMap;
-    dst.envMapIntensity = src.envMapIntensity;
-    if (dst.emissive && src.emissive) {
-      dst.emissive.copy(src.emissive);
-      dst.emissiveIntensity = src.emissiveIntensity;
-      dst.emissiveMap = src.emissiveMap;
-    }
-    dst.side = src.side;
+function heraldPoint(progress, out) {
+  const t = THREE.MathUtils.clamp(progress, 0, 1);
+  if (t <= HERALD_DEPARTURE_END) {
+    const depart = THREE.MathUtils.smoothstep(t / HERALD_DEPARTURE_END, 0, 1);
+    const point = getQuadraticPoint3D(depart, _heraldA, _heraldDepartureControl, _heraldDepartureEnd);
+    _heraldPathPoint.set(point.x, point.y, point.z);
+  } else {
+    const flight = THREE.MathUtils.smoothstep(
+      (t - HERALD_DEPARTURE_END) / (1 - HERALD_DEPARTURE_END), 0, 1
+    );
+    const point = getQuadraticPoint3D(flight, _heraldDepartureEnd, _heraldControlWorld, _heraldDestination);
+    _heraldPathPoint.set(point.x, point.y, point.z);
   }
+  _heraldPathPoint.add(getOrbitOffset(t, _heraldOrbitOffset));
+  return out.copy(_heraldPathPoint);
 }
 
-/* Posiciona la moneda abajo al centro de la pantalla, a la misma distancia
-   que la moneda de la portada, con un tamaño fijo en píxeles. */
-function updateBridgeCoin(raw) {
-  ensureBridgeCoin();
-  if (!bridgeCoinObj) { return; }
-  syncBridgeCoinMaterials();
-  const cIn = reduceMotion ? 1 : THREE.MathUtils.smoothstep(raw, 0.8, 0.9);
-  const yTarget = bridgeCoinTargetY();
-  const cA = cIn * bridgeCoinOut * (_bridgeCoinAnchored ? 1 : 0);
-  bridgeCoinObj.visible = cA > 0.01;
-  if (bridgeCoinPivot) bridgeCoinPivot.visible = bridgeCoinObj.visible;
-  bridgeCoinObj.traverse((o) => {
-    if (!o.isMesh) return;
-    (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => { m.opacity = cA; });
-  });
-  if (!bridgeCoinObj.visible) { return; }
-  /* Posición calculada en el espacio de la CÁMARA (altura de pantalla + distancia),
-     no desproyectando cada frame con una cámara que se mueve: así la moneda no se
-     corre de lado al seguir la chispa. Orientación = la de la moneda de portada. */
-  camera.updateMatrixWorld();
-  const D = THREE.MathUtils.clamp(camera.position.distanceTo(coin.getWorldPosition(new THREE.Vector3())), 1.5, 6);
-  const halfH = D * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2);
-  const ndcY = 1 - 2 * yTarget / innerHeight;
-  _bridgeCoinTarget.set(0, ndcY * halfH, -D).applyMatrix4(camera.matrixWorld);
-  /* Tamaño de 40 px en pantalla a esa distancia. */
-  const worldH = 2 * halfH;
-  const desiredWorld = 40 * worldH / innerHeight;
-  /* La moneda llega frenando (ease-out): crece con un asentamiento suave, sin golpe. */
-  const eA = 1 - Math.pow(1 - cIn, 3);
-  const sc = (desiredWorld / bridgeCoinUnit) * (0.55 + 0.45 * eA);
-  bridgeCoinPivot.visible = true;
-  bridgeCoinPivot.position.copy(_bridgeCoinTarget);
-  bridgeCoinPivot.scale.setScalar(sc);
-  coin.getWorldQuaternion(_bridgeCoinQuat);
-  bridgeCoinPivot.quaternion.copy(_bridgeCoinQuat);
-}
-
-/* Progreso del puente suavizado por tiempo (amortiguado): la cabeza no salta
-   aunque el scroll llegue en pasos grandes; sigue al scroll con un leve retraso.
-   En prefers-reduced-motion no se suaviza (estado final directo). */
 let bridgeTSm = 0;
 let bridgeTV = 0;
+let bridgeDirection = 1;
+let heraldTravelDirection = 1;
 let heraldLastT = null;
 function updateHerald({ time }) {
   /* Muelle críticamente amortiguado (sin rebote): la chispa tiene masa. Arranca
@@ -2702,28 +2574,20 @@ function updateHerald({ time }) {
     bridgeTV += acc * dt;
     bridgeTSm += bridgeTV * dt;
   }
+  if (bridgeTV < -0.001) bridgeDirection = heraldTravelDirection = -1;
+  else if (bridgeTV > 0.001) bridgeDirection = heraldTravelDirection = 1;
   heraldLastT = time;
   const raw = bridgeTSm;
-  /* Moneda de destino: el mismo modelo 3D de la portada (clon con materiales
-     propios), abajo al centro. Aparece al llegar la chispa. */
-  updateBridgeCoin(raw);
-  /* El hilo del borde ya no se dibuja: la chispa va directa a la moneda. */
-  if (heraldCardEl) heraldCardEl.style.setProperty('--p', '0');
-  /* El punto del kicker se enciende cuando la chispa lo alcanza (0,915:
-     la cabeza llega a 0,900 y el halo aún no se ha apagado) y se apaga si
-     el scroll vuelve atrás. En prefers-reduced-motion nace encendido:
-     estado resuelto, sin vuelo que observar. */
-  /* Encendido CONTINUO del punto (0→1, scroll-driven): sube mientras la
-     chispa se funde con él y llega a 1 justo al aterrizar. */
-  const landed = reduceMotion ? 1 : THREE.MathUtils.smoothstep(raw, 0.86, 0.92).toFixed(3);
-  if (heraldDotEl) heraldDotEl.style.setProperty('--lit', landed);
-  /* "señales" en el titular se enciende en oro con el mismo aterrizaje. */
-  if (heraldEmEl) heraldEmEl.style.setProperty('--sig', landed);
+  if (bridgeDirection < 0) heraldTravelDirection = -1;
+  else heraldTravelDirection = 1;
+  const reveal = reduceMotion ? { header: 1, evidence: 1, camera: 0, zoom: 0 } : getBridgeReveal(raw);
+  if (heraldEmEl) heraldEmEl.style.setProperty('--sig', reveal.header.toFixed(3));
+  if (heraldMarkEl) heraldMarkEl.style.setProperty('--herald-lit', reveal.evidence.toFixed(3));
   if (reduceMotion || raw <= 0.0005 || raw >= 0.9995) {
     heraldPoints.visible = false;
     heraldMat.uniforms.uOpacity.value = 0;
-    heraldFollow = 0;
     if (heraldBloomEl) heraldBloomEl.style.opacity = '0';
+    heraldHeadReady = false;
     return;
   }
   /* La chispa cruza en el primer 78% del puente; el resto es el aterrizaje
@@ -2734,45 +2598,29 @@ function updateHerald({ time }) {
      Acto IV. Sin esa frenada el último tramo pasa como un latigazo. */
   const ue = u * u * (3 - 2 * u);
 
-  /* A: detrás de la estatua, a la altura de la balanza. */
+  /* Source sits behind the statue in world space; depth testing hides it until
+     the spark clears the marble at the shoulder. Cache DOM anchors once per frame. */
   const statue = figureSystem ? figureSystem.group.position : null;
   const sx = (CONFIG.room?.figure?.x ?? 0) + (statue ? statue.x : 0);
   const sy = 0.78 + (statue ? statue.y : 0);
   const sz = CONFIG.room?.figure?.z ?? -4.8;
-  /* A: detrás de la estatua, a la altura de la balanza. */
   _heraldA.set(sx + 0.16, sy, sz - 0.42);
-  /* B: el hombro derecho de la figura, ya despegada de ella. */
+  _heraldDepartureControl.set(sx + 0.28, sy + 0.38, sz - 0.24);
+  _heraldDepartureEnd.set(sx + 0.82, sy + 0.16, sz + 0.34);
+  const titleFallback = { x: innerWidth / 2, y: innerHeight * 0.62 };
+  const titleRect = heraldEmEl?.getBoundingClientRect();
+  const evidenceRect = heraldMarkEl?.getBoundingClientRect();
+  Object.assign(_heraldScreenTargets.title, getViewportTarget(titleRect, titleFallback));
+  Object.assign(_heraldScreenTargets.evidence, getViewportTarget(evidenceRect, _heraldScreenTargets.title));
 
-  /* C: delante de la lente. Se recalcula cada frame desde la cámara. La
-     matriz se refresca AQUÍ: updateCamera acaba de mover el encuadre y, sin
-     esto, la dirección y la proyección venían del frame anterior y el
-     aterrizaje caía desplazado del centro. */
-
-  /* Destinos en pantalla, leídos cada frame (el scroll los mueve): el punto
-     del kicker y el borde de la tarjeta. */
-  const dotRect = heraldDotEl ? heraldDotEl.getBoundingClientRect() : null;
-  _heraldDotOk = !!(dotRect && dotRect.width > 0);
-  if (_heraldDotOk) {
-    _heraldDotPx.x = dotRect.left + dotRect.width / 2;
-    _heraldDotPx.y = dotRect.top + dotRect.height / 2;
-    screenToSphere(_heraldDotPx.x, _heraldDotPx.y, _heraldDotWorld);
-  }
-  const cr = heraldCardEl ? heraldCardEl.getBoundingClientRect() : null;
-  _heraldCardRect.ok = !!(cr && cr.width > 0);
-  if (_heraldCardRect.ok) {
-    /* Inset de 2 px: el hilo dorado va dentro del borde (ver .demo-frame::after),
-       así la estela y el hilo quedan sobre la misma línea. */
-    _heraldCardRect.x0 = cr.left + 2; _heraldCardRect.x1 = cr.right - 2;
-    _heraldCardRect.y0 = cr.top + 2; _heraldCardRect.y1 = cr.bottom - 2;
-  }
-
-  /* La cabeza se resuelve PRIMERO y en su propio vector: la usan la estela,
-     la cámara y el halo. Antes se calculaba al final, así que el halo y la
-     mira iban colgados del ÚLTIMO punto de la estela — medio trazado por
-     detrás — y el aterrizaje salía descolocado. */
+  prepareHeraldPath(ue);
   heraldPoint(ue, _heraldWorld);
+  heraldProjectedHead.copy(_heraldWorld).project(camera);
+  _heraldFollowDelta.subVectors(_heraldWorld, _heraldA);
+  heraldHeadReady = true;
   for (let k = 1; k < HERALD_TRAIL; k++) {
-    heraldPoint(ue - k * 0.0031, _heraldTailPos);
+    const trailProgress = getTrailProgress(ue, k * 0.0017, heraldTravelDirection);
+    heraldPoint(trailProgress, _heraldTailPos);
     const n = k * 3;
     heraldPos[n] = _heraldTailPos.x;
     heraldPos[n + 1] = _heraldTailPos.y;
@@ -2782,55 +2630,36 @@ function updateHerald({ time }) {
   heraldPos[1] = _heraldWorld.y;
   heraldPos[2] = _heraldWorld.z;
   heraldGeo.attributes.position.needsUpdate = true;
+  /* Trails have depth; keep their world points untouched and project only the head. */
 
-  /* Parpadeo mínimo, para que no parezca un punto pegado a la pantalla. */
-  const flicker = 0.86 + 0.14 * Math.sin(time * 9.5);
   const fadeIn = THREE.MathUtils.smoothstep(u, 0, 0.06);
   /* Se retira con el Acto IV ya entrando (0,93), no al llegar: el fogonazo
      de la llegada ES el plano que revela la sección. */
   const fadeOut = 1 - THREE.MathUtils.smoothstep(raw, 0.95, 1.0);
-  heraldMat.uniforms.uOpacity.value = fadeIn * fadeOut * flicker;
+  heraldMat.uniforms.uOpacity.value = fadeIn * fadeOut;
   heraldPoints.visible = fadeIn * fadeOut > 0.01;
-  /* La cabeza se encoge hacia el tamaño del punto del kicker en el remate:
-     la chispa termina como un punto, no como una mancha de 340 px. */
-  /* Tamaño de la cabeza: nace algo menor al salir de detrás de la estatua,
-     crece con suavidad al despegar y se encoge de forma progresiva hasta ser un
-     punto al llegar a la moneda. Todo con la misma curva ue, sin saltos. */
+  /* La cabeza se encoge al aterrizar en la marca de evidencia; el acercamiento
+     óptico de cámara se ocupa del énfasis durante el vuelo. */
   const sizeEmerge = THREE.MathUtils.lerp(0.6, 1, THREE.MathUtils.smoothstep(u, 0, 0.2));
   const sizeLand = 1 - 0.8 * THREE.MathUtils.smoothstep(ue, 0.55, 1);
   heraldMat.uniforms.uScale.value = orbitMat.uniforms.uScale.value * sizeEmerge * sizeLand;
 
-  /* Halo en DOM pegado a la cabeza de la chispa: se proyecta el punto del
-     mundo a píxeles y ahí se pinta. Crece cuando la chispa se acerca a la
-     lente (que es cuando de verdad ilumina) y sobrevive un pelo al apagado
-     de la geometría: es la luz que queda cuando la partícula ya pasó. */
+  /* Halo acompaña el único núcleo de la chispa, con expansión orbital sutil. */
   if (heraldBloomEl) {
-    _heraldProj.copy(_heraldWorld).project(camera);
-    if (_heraldProj.z < 1) {
-      const px = (_heraldProj.x * 0.5 + 0.5) * window.innerWidth;
-      const py = (-_heraldProj.y * 0.5 + 0.5) * window.innerHeight;
-      const bloomS = 1 - 0.88 * THREE.MathUtils.smoothstep(raw, 0.84, 0.92);
-      heraldBloomEl.style.transform = `translate3d(${px.toFixed(1)}px, ${py.toFixed(1)}px, 0) scale(${bloomS.toFixed(3)})`;
-      /* Pico en el aterrizaje y apagado cuando el Acto IV ya está entrando
-         (su fundido arranca al 93% del puente): el halo entrega la luz y se
-         retira para no quedar flotando encima de la tarjeta. */
-      const glow = Math.pow(THREE.MathUtils.smoothstep(u, 0.45, 1), 1.3)
-        * (1 - THREE.MathUtils.smoothstep(raw, 0.95, 1.0)) * (1 - 0.85 * THREE.MathUtils.smoothstep(raw, 0.84, 0.92));
-      heraldBloomEl.style.opacity = (glow * 0.62 * flicker).toFixed(3);
-    } else {
-      heraldBloomEl.style.opacity = '0';
-    }
+    heraldProjectedHead.copy(_heraldWorld).project(camera);
+    const px = (heraldProjectedHead.x * 0.5 + 0.5) * innerWidth;
+    const py = (0.5 - heraldProjectedHead.y * 0.5) * innerHeight;
+    const orbitBloom = getOrbitOffset(raw, _heraldOrbitOffset);
+    const bloomS = (1 - 0.88 * THREE.MathUtils.smoothstep(raw, 0.84, 0.92))
+      * (1 + Math.hypot(orbitBloom.x, orbitBloom.z) * 0.55);
+    heraldBloomEl.style.transform = `translate3d(${px.toFixed(1)}px, ${py.toFixed(1)}px, 0) scale(${bloomS.toFixed(3)})`;
+    const glow = Math.pow(THREE.MathUtils.smoothstep(u, 0.45, 1), 1.3)
+      * (1 - THREE.MathUtils.smoothstep(raw, 0.95, 1.0))
+      * (1 - 0.85 * THREE.MathUtils.smoothstep(raw, 0.84, 0.92));
+    heraldBloomEl.style.opacity = (glow * 0.3).toFixed(3);
   }
 
-  /* La cámara la sigue SOLO mientras la chispa está lejos. Su destino va
-     definido en coordenadas de cámara (para que siempre aterrice delante de
-     la lente), así que seguirla con la mira cuando ya está encima era un
-     bucle: la mira movía el punto que definía la mira. */
-  /* El seguimiento de cámara se apaga al llegar la chispa al borde (u 0,42→0,5):
-     así no desplaza la cabeza fuera del marco durante la vuelta. */
-  heraldFollow = THREE.MathUtils.smoothstep(u, 0.04, 0.3)
-    * (1 - THREE.MathUtils.smoothstep(u, 0.42, 0.5))
-    * (1 - THREE.MathUtils.smoothstep(u, 0.5, 0.78));
+  /* El seguimiento de cámara termina cuando la chispa empieza a escribir la palabra. */
 }
 
 function syncOrbitPointScale() {
@@ -4488,10 +4317,21 @@ if (DOOR_MODE === 'doorway' && crossEff > 0.001) {
   );
   _roomLook.copy(_lookBase).lerp(_doorLook, aimDoor).lerp(_roomLookTarget, aimRoom);
   if (roomExitT > 0.001) _roomLook.lerp(choreo.look, roomExitT);
-  /* La chispa del puente tira de la mira mientras cruza (ver updateHerald).
-     Peso bajo y con rampa a los dos lados: si la cámara se girase de golpe
-     hacia ella, el plano dejaría de ser un retroceso y sería un latigazo. */
-  if (heraldFollow > 0.001) _roomLook.lerp(_heraldWorld, heraldFollow * 0.2);
+  const cameraWeight = heraldHeadReady ? getBridgeReveal(bridgeTSm).camera : 0;
+  if (cameraWeight > 0.001) {
+    /* Push in and move with the guide, then make a small half-orbit around it.
+       The base aim is the subject; only the camera position takes the arc, so
+       parallax sells gravity without spinning or disorienting the whole scene. */
+    _heraldCameraOffset.copy(_heraldFollowDelta).multiplyScalar(cameraWeight * 0.28);
+    camera.position.add(_heraldCameraOffset);
+    _roomLook.lerp(_heraldWorld, cameraWeight * 0.78);
+    const orbit = getCameraOrbitOffset(bridgeTSm);
+    _heraldCameraForward.subVectors(_roomLook, camera.position).normalize();
+    _heraldCameraRight.crossVectors(_heraldCameraForward, camera.up).normalize();
+    _heraldCameraUp.crossVectors(_heraldCameraRight, _heraldCameraForward).normalize();
+    camera.position.addScaledVector(_heraldCameraRight, orbit.x);
+    camera.position.addScaledVector(_heraldCameraUp, orbit.y);
+  }
   camera.lookAt(_roomLook);
 } else {
   /* Coreografía: la cámara viaja por los capítulos en vez de quedarse
@@ -4518,14 +4358,13 @@ if (roomLight) {
 
 
 function updateFov(crossEff) {
-/* La Sala (b1): la cámara cruza el plano de la puerta. El FOV hace un
-   push breve 0 → 1 → 0 para vender la aceleración sin dejar un zoom
-   permanente al terminar el dolly. */
-const targetFov = CONFIG.camera.fov + (
-  DOOR_MODE === 'doorway'
-    ? Math.sin(Math.PI * THREE.MathUtils.clamp(crossEff, 0, 1)) * (CONFIG.door?.fovKick ?? 4)
-    : 0
-);
+/* La Sala usa un impulso breve; el puente añade un acercamiento al guía que
+   devuelve el FOV base al aterrizar, revelando completo el Acto IV. */
+const doorKick = DOOR_MODE === 'doorway'
+  ? Math.sin(Math.PI * THREE.MathUtils.clamp(crossEff, 0, 1)) * (CONFIG.door?.fovKick ?? 4)
+  : 0;
+const transitionZoom = heraldHeadReady ? getBridgeReveal(bridgeTSm).zoom : 0;
+const targetFov = CONFIG.camera.fov + doorKick - CONFIG.camera.fov * 0.28 * transitionZoom;
 if (Math.abs(camera.fov - targetFov) > 0.01) {
   camera.fov = targetFov;
   camera.updateProjectionMatrix();
@@ -4891,38 +4730,9 @@ if (window.visualViewport) {
    sección es una sola en flujo normal: el reveal va atado a la altura real
    del encabezado, no al progreso total de la sección. Los tres pasos se
    revelan cada uno por su cuenta en initPipeline(). */
-/* Foco de cámara sobre la tarjeta de El Método (rack focus): la tarjeta ya
-   está en su lugar y entra por profundidad —borrosa y un poco más chica se
-   enfoca y crece— en vez de subir desde abajo. Scroll-driven (scrub), sin
-   duraciones fijas. En móvil se quita el desenfoque (costo del render) y en
-   prefers-reduced-motion la tarjeta queda en su estado final. */
-function initMethodFocus() {
-  const frame = document.querySelector('#stagePipeline .demo-frame');
-  if (!frame || reduceMotion) return;
-  gsap.fromTo(frame, { opacity: 0 }, {
-    opacity: 1, ease: 'none',
-    scrollTrigger: { trigger: '#methodDemo', start: 'top 80%', end: 'top 0%', scrub: 0.6 },
-  });
-}
-
-/* Acto IV: entra TODO JUNTO (titular, lectura y tarjeta) con el mismo fundido,
-   sobre el mismo disparador que el fijado del escenario (#methodDemo, de top 80 %
-   a top 0 %). Sin desenfoque, sin escala y sin palabra por palabra: así no hay
-   nada que se mueva mientras el escenario se fija. */
-function initMethodSection() {
-  const header = document.querySelector('#stagePipeline .pipe-header');
-  if (!header || reduceMotion) return;
-  const footnote = header.querySelector('.hook-footnote');
-  const tl = gsap.timeline({
-    scrollTrigger: { trigger: '#methodDemo', start: 'top 80%', end: 'top 0%', scrub: 0.6 },
-  });
-  tl.fromTo(header, { opacity: 0 }, { opacity: 1, ease: 'none' }, 0);
-  if (footnote) tl.fromTo(footnote, { opacity: 0 }, { opacity: 1, ease: 'none' }, 0);
-}
-
-initMethodSection();
-initMethodFocus();
-
+/* El método comparte el mismo tramo de scroll que el vuelo de la chispa.
+   Primero se lee el titular; luego entra la cita con la marca que recibe la luz.
+   Así texto, partícula y evidencia llegan al puente antes de abandonar La Sala. */
 /* Los estados posteriores a los ejes reutilizan la misma nube como una
    capa de profundidad. El texto y los gráficos HTML/SVG siguen encima; la
    escena solo cambia de disposición al entrar en cada acto. */
@@ -5556,39 +5366,46 @@ objTimeline
   const section = document.getElementById('stageBridge');
   if (!section) return;
 
-  /* La moneda se queda durante todo el Acto IV y se desvanece al salir de la
-     demostración (#methodDemo), al pasar al siguiente acto. Va también con
-     movimiento reducido. */
-  const methodDemo = document.getElementById('methodDemo');
-  ScrollTrigger.create({
-    trigger: methodDemo || section,
-    start: 'bottom 55%',
-    end: 'bottom 20%',
-    onUpdate: (self) => { bridgeCoinOut = 1 - self.progress; },
-  });
-
-  /* Sin movimiento: el puente es un respiro y el punto del kicker nace
-     encendido (estado resuelto, sin vuelo que observar). */
+  /* Sin movimiento: el puente es un respiro y el método queda legible. */
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   if (reduced) {
     section.classList.add('is-static');
-    if (heraldDotEl) heraldDotEl.style.setProperty('--lit', '1');
-    if (heraldEmEl) heraldEmEl.style.setProperty('--sig', '1');
     return;
   }
 
-  /* Sin timeline ni scrub: la chispa se mueve con el progreso crudo del
-     tramo (Lenis ya suaviza el scroll). El aterrizaje se engancha en
-     updateHerald; aquí solo se publica el progreso. */
-  if (reduced) return;
   ScrollTrigger.create({
     trigger: section,
     start: 'top 80%',
     end: 'bottom 30%',
-    onUpdate: (self) => { bridgeT = self.progress; },
-    onLeave: () => { bridgeT = 1; },
-    onLeaveBack: () => { bridgeT = 0; },
+    onUpdate: (self) => {
+      bridgeT = self.progress;
+      if (self.getVelocity() < -1) bridgeDirection = -1;
+      else if (self.getVelocity() > 1) bridgeDirection = 1;
+    },
+    onLeave: () => { bridgeT = 1; bridgeDirection = 1; },
+    onLeaveBack: () => { bridgeT = 0; bridgeDirection = 1; },
   });
+
+  gsap.fromTo('#stagePipeline .pipe-header',
+    { autoAlpha: 0, y: 14 },
+    {
+      autoAlpha: 1,
+      y: 0,
+      ease: 'none',
+      scrollTrigger: { trigger: section, start: 'top 80%', end: 'top 25%', scrub: 0.45 },
+    }
+  );
+
+  gsap.fromTo('#demoFrame',
+    { autoAlpha: 0, y: 18, scale: 0.985 },
+    {
+      autoAlpha: 1,
+      y: 0,
+      scale: 1,
+      ease: 'none',
+      scrollTrigger: { trigger: section, start: 'top 20%', end: 'bottom 35%', scrub: 0.55 },
+    }
+  );
 })();
 
 /* ────────────────────────────────
@@ -5661,24 +5478,6 @@ objTimeline
       }
     });
   });
-
-  /* El titular del Acto IV entra DESPUÉS del puente: si aparece con la línea
-     todavía en pantalla, las dos se cruzan (la línea va fija al pie y el
-     titular sube justo por ahí). Con este fundido el relevo es limpio: se va
-     la línea, sube el titular, y el marco con la cita ya está en su sitio. */
-  const demoStage = wrap.querySelector('.demo-stage');
-  if (demoStage && !reduced.matches) {
-    gsap.fromTo(
-      demoStage,
-      { autoAlpha: 0, scale: 0.965 },
-      {
-        autoAlpha: 1,
-        scale: 1,
-        ease: 'none',
-        scrollTrigger: { trigger: '#stageBridge', start: 'top 60%', end: 'bottom 30%', scrub: 0.5 },
-      }
-    );
-  }
 
   render(0);
   if (reduced.matches) {
