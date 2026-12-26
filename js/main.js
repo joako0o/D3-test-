@@ -2505,6 +2505,9 @@ scene.add(heraldPoints);
    La escena lo lee en cada frame: el recorrido de la chispa ES el scroll,
    no un temporizador propio (nada de scrolljacking). */
 let bridgeT = 0;
+/* 1 mientras la moneda del puente está en pantalla; baja a 0 al salir de la
+   sección del puente (se desvanece, no corta). */
+let bridgeCoinOut = 1;
 /* A dónde mira la cámara cuando la chispa manda (ver updateCamera). */
 let heraldFollow = 0;
 const _heraldA = new THREE.Vector3();
@@ -2641,7 +2644,8 @@ function updateBridgeCoin(raw) {
   ensureBridgeCoin();
   if (!bridgeCoinObj) { return; }
   syncBridgeCoinMaterials();
-  const cA = reduceMotion ? 1 : THREE.MathUtils.smoothstep(raw, 0.8, 0.9);
+  const cIn = reduceMotion ? 1 : THREE.MathUtils.smoothstep(raw, 0.8, 0.9);
+  const cA = cIn * bridgeCoinOut;
   bridgeCoinObj.visible = cA > 0.01;
   if (bridgeCoinPivot) bridgeCoinPivot.visible = bridgeCoinObj.visible;
   bridgeCoinObj.traverse((o) => {
@@ -2661,7 +2665,7 @@ function updateBridgeCoin(raw) {
   const worldH = 2 * halfH;
   const desiredWorld = 40 * worldH / innerHeight;
   /* La moneda llega frenando (ease-out): crece con un asentamiento suave, sin golpe. */
-  const eA = 1 - Math.pow(1 - cA, 3);
+  const eA = 1 - Math.pow(1 - cIn, 3);
   const sc = (desiredWorld / bridgeCoinUnit) * (0.55 + 0.45 * eA);
   bridgeCoinPivot.visible = true;
   bridgeCoinPivot.position.copy(_bridgeCoinTarget);
@@ -5544,6 +5548,15 @@ objTimeline
   const section = document.getElementById('stageBridge');
   if (!section) return;
 
+  /* La moneda se desvanece al salir del puente (no se queda fija abajo al centro
+     mientras avanza el Acto IV). Va también con movimiento reducido. */
+  ScrollTrigger.create({
+    trigger: section,
+    start: 'bottom 55%',
+    end: 'bottom 20%',
+    onUpdate: (self) => { bridgeCoinOut = 1 - self.progress; },
+  });
+
   /* Sin movimiento: el puente es un respiro y el punto del kicker nace
      encendido (estado resuelto, sin vuelo que observar). */
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -5557,6 +5570,7 @@ objTimeline
   /* Sin timeline ni scrub: la chispa se mueve con el progreso crudo del
      tramo (Lenis ya suaviza el scroll). El aterrizaje se engancha en
      updateHerald; aquí solo se publica el progreso. */
+  if (reduced) return;
   ScrollTrigger.create({
     trigger: section,
     start: 'top 80%',
