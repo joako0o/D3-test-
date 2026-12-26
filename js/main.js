@@ -38,7 +38,7 @@ import {
   particleRandom, getQuoteAxisSentiment, frameDamp, frameDampT,
   wrapQuote, isComunicado, corpusSummary,
 } from './core/utils.js';
-import { getBridgeReveal, getCameraOrbitOffset, getCompanionOffset, getCompanionProgress, getDoorwayFunnelMix, getDoorwaySwarmPhase, getHeraldPathProgress, getOrbitOffset, getQuadraticPoint3D, getTrailProgress, getViewportTarget } from './core/transition-geometry.js';
+import { getBridgeReveal, getCameraOrbitOffset, getCompanionOffset, getCompanionProgress, getDoorwayFunnelMix, getDoorwaySwarmLead, getDoorwaySwarmPhase, getHeraldPathProgress, getOrbitOffset, getQuadraticPoint3D, getTrailProgress, getViewportTarget } from './core/transition-geometry.js';
 import { PERIOD_START, PERIOD_END, PERIOD_YEARS, PERIOD_SPAN } from './core/period.js';
 
 /* D3 a pedido.
@@ -4104,11 +4104,15 @@ const roomSwarmScale = THREE.MathUtils.lerp(1, roomSwarmCfg.scale ?? 0.35, roomS
    todavía estaba en +5, así que la nube se adelantaba SOLA: llegaba al
    umbral en crossT ≈ 0,36, con la cámara a 5,9 de distancia. Con el
    centro atado a la cámara, entran juntas. */
-const roomSwarmLeadBase = THREE.MathUtils.lerp(roomSwarmCfg.leadOut ?? 1.2, roomSwarmCfg.lead ?? 2.0, roomSwarmT);
-const doorwayPhase = DOOR_MODE === 'doorway' ? getDoorwaySwarmPhase(crossT) : null;
-const roomSwarmLead = doorwayPhase
-  ? THREE.MathUtils.lerp(roomSwarmLeadBase, roomSwarmCfg.transitLead ?? 0.8, doorwayPhase.leadMix)
-  : roomSwarmLeadBase;
+const roomSwarmLead = DOOR_MODE === 'doorway'
+  ? getDoorwaySwarmLead(
+    crossT,
+    roomSwarmT,
+    roomSwarmCfg.leadOut ?? 1.2,
+    roomSwarmCfg.transitLead ?? 2.8,
+    roomSwarmCfg.lead ?? 2.0
+  )
+  : THREE.MathUtils.lerp(roomSwarmCfg.leadOut ?? 1.2, roomSwarmCfg.lead ?? 2.0, roomSwarmT);
 /* La Z se fija DESPUÉS de colocar la cámara (bloque «la z del enjambre»
    más abajo): depende de la cámara de ESTE frame. Calculada aquí, con la
    del frame anterior, la nube se quedaba detrás en cuanto el dolly corría

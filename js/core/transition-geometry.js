@@ -49,13 +49,20 @@ export const getDoorwaySwarmPhase = (crossProgress) => {
   const gather = smoothstep(0.04, 0.22, value);
   const release = smoothstep(0.82, 0.98, value);
   const transit = smoothstep(0.28, 0.44, value);
+  const transitRelease = smoothstep(0.9, 0.995, value);
   return {
     gather,
     transit,
     release,
     escort: gather * (1 - release),
-    leadMix: transit * (1 - release),
+    leadMix: transit * (1 - transitRelease),
   };
+};
+
+export const getDoorwaySwarmLead = (crossProgress, roomSwarmProgress, leadOut, transitLead, roomLead) => {
+  const baseLead = leadOut + (roomLead - leadOut) * Math.max(0, Math.min(1, roomSwarmProgress));
+  const transitMix = getDoorwaySwarmPhase(crossProgress).leadMix;
+  return baseLead + (transitLead - baseLead) * transitMix;
 };
 
 /* Scroll intervals are normalized to the owning 250vh doorway trigger.

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { getQuadraticPoint, getBridgeReveal, getQuadraticPoint3D, getTrailProgress, getOrbitOffset, getCameraOrbitOffset, getCompanionOffset, getHeraldPathProgress, getCompanionProgress, getDoorwaySwarmPhase, getDoorwayFunnelMix } from '../js/core/transition-geometry.js';
+import { getQuadraticPoint, getBridgeReveal, getQuadraticPoint3D, getTrailProgress, getOrbitOffset, getCameraOrbitOffset, getCompanionOffset, getHeraldPathProgress, getCompanionProgress, getDoorwaySwarmPhase, getDoorwayFunnelMix, getDoorwaySwarmLead } from '../js/core/transition-geometry.js';
 
 test('the transition curve begins at the statue and lands on the signal', () => {
   const start = { x: 80, y: 360 };
@@ -107,6 +107,17 @@ test('doorway swarm gathers, travels with the camera, then releases inside', () 
     assert.ok(phase <= previousEscort + 1e-12, 'escort releases monotonically after the threshold');
     previousEscort = phase;
   }
+});
+
+test('doorway swarm visibly advances ahead of the reader before settling back to interior spacing', () => {
+  const before = getDoorwaySwarmLead(0.08, 0.1, 1.2, 2.8, 2.0);
+  const crossing = getDoorwaySwarmLead(0.58, 0.7, 1.2, 2.8, 2.0);
+  const inside = getDoorwaySwarmLead(0.995, 1, 1.2, 2.8, 2.0);
+
+  assert.ok(crossing > before + 1.2, 'during transit the group moves noticeably deeper than its opening position');
+  assert.ok(crossing > 2.6, 'the particle cloud leads the camera enough to read as crossing ahead');
+  assert.ok(Math.abs(inside - 2.0) < 0.01, 'after release the normal in-room lead is restored');
+  assert.equal(getDoorwaySwarmLead(0.58, 0.7, 1.2, 2.8, 2.0), crossing, 'reverse scroll replays the same world-space placement');
 });
 
 test('two companions enter in staggered positions, orbit the leader, and settle reversibly', () => {

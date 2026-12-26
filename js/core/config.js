@@ -239,10 +239,11 @@ export const CONFIG = {
     fovKick: 4,        // grados extra de FOV durante el dolly (0 → 1 → 0)
     /* Nube de voces dentro de la sala: al abrirse las hojas, los carriles
        comienzan a reunirse y el centro del enjambre acompaña a la cámara.
-       `transitLead` acorta el adelanto justo al cruzar el umbral; después
-       `lead` lo devuelve gradualmente a la separación interior. La escala
+       `transitLead` lleva la corriente más adentro que la cámara al pasar el
+       vano, para que las partículas avancen visiblemente junto al lector;
+       después `lead` recupera gradualmente la separación interior. La escala
        comprime el conjunto para que el giro en Y no lo saque del encuadre. */
-    roomSwarm: { x: 0, y: 0.55, leadOut: 1.2, transitLead: 0.8, lead: 2.0, scale: 0.35 },
+    roomSwarm: { x: 0, y: 0.55, leadOut: 1.2, transitLead: 2.8, lead: 2.0, scale: 0.35 },
     /* Carriles del umbral: el grupo reúne sus posiciones durante la apertura,
        fluye junto a la cámara dentro del volumen de la puerta y se abre otra
        vez ya al interior. El trigger de cruce mide 250vh; la envolvente de
