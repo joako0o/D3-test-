@@ -722,3 +722,13 @@
   .demo-foot { min-height: 44px; padding: 8px 14px; }
   .demo-caption { font-size: 11px; }
 }
+
+/* Desvanecido de entrada del Acto IV (opacidad 0 → 1, ligada al scroll): se
+   pide una capa propia para el titular y la tarjeta. Así el navegador compone
+   la opacidad sin volver a rasterizar el texto en cada cuadro, que es lo que
+   se veía como temblor en el tramo inicial del desvanecido. */
+.demo-stage .pipe-header,
+.demo-frame {
+  will-change: opacity;
+  backface-visibility: hidden;
+}
