@@ -262,6 +262,61 @@ glow.scale.set(0.34, 0.34, 1);
 particle.add(glow);
 scene.add(particle);
 
+/* ── Enjambre de prueba ───────────────────────────────────
+   Puntos alrededor de la estatua, como el enjambre de la página principal.
+   El punto 0 ES la partícula: nace en su sitio dentro del conjunto y, al
+   avanzar el progreso, viaja con ella. Así la chispa sale de un punto que
+   ya estaba allí, no aparece de la nada. Se crea una vez tras cargar. */
+const CLOUD_COUNT = 140;
+let cloudGeometry = null;
+let cloudPositions = null;
+
+function buildCloud() {
+  if (cloudGeometry) return;
+
+  cloudPositions = new Float32Array(CLOUD_COUNT * 3);
+  let seed = 7;
+  const rand = () => {
+    seed = (seed * 16807) % 2147483647;
+    return seed / 2147483647;
+  };
+
+  for (let i = 0; i < CLOUD_COUNT; i++) {
+    const a = rand() * Math.PI * 2;
+    const r = Math.sqrt(rand());
+    const x = statueCenter.x + Math.cos(a) * r * statueSize.x * 0.95;
+    const y = statueCenter.y + (rand() - 0.5) * statueSize.y * 1.1;
+    const z = statueCenter.z + (rand() - 0.5) * 0.9;
+    cloudPositions.set([x, y, z], i * 3);
+  }
+
+  cloudGeometry = new THREE.BufferGeometry();
+  cloudGeometry.setAttribute('position', new THREE.BufferAttribute(cloudPositions, 3));
+
+  const cloud = new THREE.Points(
+    cloudGeometry,
+    new THREE.PointsMaterial({
+      color: 0x8c96b0,
+      size: 0.012,
+      sizeAttenuation: true,
+      transparent: true,
+      opacity: 0.55,
+      depthWrite: false,
+    })
+  );
+
+  scene.add(cloud);
+}
+
+/* Punto 0 = partícula: se mueve con ella dentro del conjunto. */
+function syncCloudParticle(position) {
+  if (!cloudGeometry) return;
+  cloudPositions[0] = position.x;
+  cloudPositions[1] = position.y;
+  cloudPositions[2] = position.z;
+  cloudGeometry.attributes.position.needsUpdate = true;
+}
+
 /* ── Destino visual ──────────────────────────────────────── */
 
 /*
@@ -405,6 +460,8 @@ function buildPaths() {
     -CONFIG.destinationDistance
   );
 
+  buildCloud();
+
   particlePath = new THREE.CatmullRomCurve3(
     [
       start,
@@ -489,6 +546,7 @@ function applyProgress(value) {
   const particlePosition = particlePath.getPointAt(q);
 
   particle.position.copy(particlePosition);
+  syncCloudParticle(particlePosition);
 
   const particleScale = THREE.MathUtils.lerp(
     0.82,
