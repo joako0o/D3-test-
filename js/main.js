@@ -38,7 +38,7 @@ import {
   particleRandom, getQuoteAxisSentiment, frameDamp, frameDampT,
   wrapQuote, isComunicado, corpusSummary,
 } from './core/utils.js';
-import { getBridgeReveal, getCameraOrbitOffset, getOrbitOffset, getQuadraticPoint3D, getTrailProgress, getViewportTarget } from './core/transition-geometry.js';
+import { getBridgeReveal, getCameraOrbitOffset, getCompanionOffset, getCompanionProgress, getDoorwayFunnelMix, getDoorwaySwarmLead, getDoorwaySwarmPhase, getHeraldPathProgress, getOrbitOffset, getQuadraticPoint3D, getTrailProgress, getViewportTarget } from './core/transition-geometry.js';
 import { PERIOD_START, PERIOD_END, PERIOD_YEARS, PERIOD_SPAN } from './core/period.js';
 
 /* D3 a pedido.
@@ -2478,6 +2478,8 @@ heraldMat.uniforms.uMap.value = getParticleTexture();
 heraldMat.uniforms.uOpacity.value = 0;
 heraldMat.uniforms.uFocus.value = -1;
 const heraldBloomEl = document.getElementById('heraldBloom');
+const heraldCompanionNeutralBloom = document.getElementById('heraldCompanionNeutral');
+const heraldCompanionDovishBloom = document.getElementById('heraldCompanionDovish');
 const heraldProjectedHead = new THREE.Vector3();
 const heraldEmEl = document.querySelector('#stagePipeline .pipe-header h2 em');
 const heraldMarkEl = document.querySelector('#stagePipeline .demo-mark--hawk');
@@ -2486,6 +2488,55 @@ const heraldPoints = new THREE.Points(heraldGeo, heraldMat);
 heraldPoints.frustumCulled = false;
 heraldPoints.visible = false;
 scene.add(heraldPoints);
+
+const HERALD_COMPANION_TRAIL = 28;
+function createHeraldCompanion(color, bloomEl) {
+  const geometry = new THREE.BufferGeometry();
+  const positions = new Float32Array(HERALD_COMPANION_TRAIL * 3);
+  const colors = new Float32Array(HERALD_COMPANION_TRAIL * 3);
+  const sizes = new Float32Array(HERALD_COMPANION_TRAIL);
+  const fades = new Float32Array(HERALD_COMPANION_TRAIL);
+  const owners = new Float32Array(HERALD_COMPANION_TRAIL).fill(-99);
+  for (let i = 0; i < HERALD_COMPANION_TRAIL; i++) {
+    const progress = 1 - i / Math.max(1, HERALD_COMPANION_TRAIL - 1);
+    const offset = i * 3;
+    colors[offset] = color.r;
+    colors[offset + 1] = color.g;
+    colors[offset + 2] = color.b;
+    sizes[i] = i === 0 ? 0.23 : 0.085 * (0.35 + 0.65 * progress);
+    fades[i] = i === 0 ? 1.2 : Math.pow(progress, 1.6) * 0.78;
+  }
+  geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  geometry.setAttribute('aColor', new THREE.BufferAttribute(colors, 3));
+  geometry.setAttribute('aSize', new THREE.BufferAttribute(sizes, 1));
+  geometry.setAttribute('aFade', new THREE.BufferAttribute(fades, 1));
+  geometry.setAttribute('aOwner', new THREE.BufferAttribute(owners, 1));
+  geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 16);
+
+  const material = orbitMat.clone();
+  material.uniforms.uMap.value = getParticleTexture();
+  material.uniforms.uOpacity.value = 0;
+  material.uniforms.uFocus.value = -1;
+  const points = new THREE.Points(geometry, material);
+  points.frustumCulled = false;
+  points.visible = false;
+  scene.add(points);
+  return {
+    geometry,
+    material,
+    points,
+    positions,
+    head: new THREE.Vector3(),
+    trail: new THREE.Vector3(),
+    bloomEl,
+    offset: { x: 0, y: 0, z: 0, opacity: 0 },
+    trailOffset: { x: 0, y: 0, z: 0, opacity: 0 },
+  };
+}
+const heraldCompanions = [
+  createHeraldCompanion(colorNeutral, heraldCompanionNeutralBloom),
+  createHeraldCompanion(colorDovish, heraldCompanionDovishBloom),
+];
 
 /* Progreso de la transición: la partícula sigue el scroll del puente sin secuencia bloqueante. */
 let bridgeT = 0;
@@ -2555,6 +2606,49 @@ function heraldPoint(progress, out) {
   return out.copy(_heraldPathPoint);
 }
 
+function updateHeraldCompanions(progress, opacity) {
+  heraldCompanions.forEach((companion, companionIndex) => {
+    const offset = getCompanionOffset(progress, companionIndex, companion.offset);
+    if (offset.opacity <= 0.005 || opacity <= 0.005) {
+      companion.points.visible = false;
+      companion.material.uniforms.uOpacity.value = 0;
+      if (companion.bloomEl) companion.bloomEl.style.opacity = '0';
+      return;
+    }
+
+    companion.head.copy(_heraldWorld).addScaledVector(_heraldCameraRight, offset.x)
+      .addScaledVector(_heraldCameraUp, offset.y)
+      .addScaledVector(_heraldCameraForward, offset.z);
+    for (let i = 1; i < HERALD_COMPANION_TRAIL; i++) {
+      const trailFormationProgress = getTrailProgress(progress, i * 0.0015, heraldTravelDirection);
+      const trailPathProgress = getHeraldPathProgress(trailFormationProgress * 0.95);
+      heraldPoint(trailPathProgress, companion.trail);
+      const trailOffset = getCompanionOffset(trailFormationProgress, companionIndex, companion.trailOffset);
+      companion.trail.addScaledVector(_heraldCameraRight, trailOffset.x)
+        .addScaledVector(_heraldCameraUp, trailOffset.y)
+        .addScaledVector(_heraldCameraForward, trailOffset.z);
+      const index = i * 3;
+      companion.positions[index] = companion.trail.x;
+      companion.positions[index + 1] = companion.trail.y;
+      companion.positions[index + 2] = companion.trail.z;
+    }
+    companion.positions[0] = companion.head.x;
+    companion.positions[1] = companion.head.y;
+    companion.positions[2] = companion.head.z;
+    companion.geometry.attributes.position.needsUpdate = true;
+    companion.material.uniforms.uOpacity.value = opacity * offset.opacity;
+    companion.material.uniforms.uScale.value = heraldMat.uniforms.uScale.value;
+    companion.points.visible = companion.material.uniforms.uOpacity.value > 0.01;
+    if (companion.bloomEl) {
+      heraldProjectedHead.copy(companion.head).project(camera);
+      const px = (heraldProjectedHead.x * 0.5 + 0.5) * innerWidth;
+      const py = (0.5 - heraldProjectedHead.y * 0.5) * innerHeight;
+      companion.bloomEl.style.transform = `translate3d(${px.toFixed(1)}px, ${py.toFixed(1)}px, 0) scale(${(0.78 + offset.opacity * 0.22).toFixed(3)})`;
+      companion.bloomEl.style.opacity = (opacity * offset.opacity * 0.72).toFixed(3);
+    }
+  });
+}
+
 let bridgeTSm = 0;
 let bridgeTV = 0;
 let bridgeDirection = 1;
@@ -2588,6 +2682,7 @@ function updateHerald({ time }) {
     heraldMat.uniforms.uOpacity.value = 0;
     if (heraldBloomEl) heraldBloomEl.style.opacity = '0';
     heraldHeadReady = false;
+    updateHeraldCompanions(0, 0);
     return;
   }
   /* La chispa cruza en el primer 78% del puente; el resto es el aterrizaje
@@ -2596,7 +2691,7 @@ function updateHerald({ time }) {
   /* Suave al salir y suave al llegar: la chispa se despega de la órbita, se
      acelera al cruzar el plano de la estatua y FRENA al aterrizar en el
      Acto IV. Sin esa frenada el último tramo pasa como un latigazo. */
-  const ue = u * u * (3 - 2 * u);
+  const ue = getHeraldPathProgress(raw);
 
   /* Source sits behind the statue in world space; depth testing hides it until
      the spark clears the marble at the shoulder. Cache DOM anchors once per frame. */
@@ -2616,6 +2711,9 @@ function updateHerald({ time }) {
   prepareHeraldPath(ue);
   heraldPoint(ue, _heraldWorld);
   heraldProjectedHead.copy(_heraldWorld).project(camera);
+  _heraldCameraForward.copy(camera.getWorldDirection(_heraldCameraForward)).normalize();
+  _heraldCameraRight.setFromMatrixColumn(camera.matrixWorld, 0).normalize();
+  _heraldCameraUp.setFromMatrixColumn(camera.matrixWorld, 1).normalize();
   _heraldFollowDelta.subVectors(_heraldWorld, _heraldA);
   heraldHeadReady = true;
   for (let k = 1; k < HERALD_TRAIL; k++) {
@@ -2638,6 +2736,7 @@ function updateHerald({ time }) {
   const fadeOut = 1 - THREE.MathUtils.smoothstep(raw, 0.95, 1.0);
   heraldMat.uniforms.uOpacity.value = fadeIn * fadeOut;
   heraldPoints.visible = fadeIn * fadeOut > 0.01;
+  updateHeraldCompanions(getCompanionProgress(raw), fadeIn * fadeOut);
   /* La cabeza se encoge al aterrizar en la marca de evidencia; el acercamiento
      óptico de cámara se ocupa del énfasis durante el vuelo. */
   const sizeEmerge = THREE.MathUtils.lerp(0.6, 1, THREE.MathUtils.smoothstep(u, 0, 0.2));
@@ -3990,11 +4089,11 @@ if (doorGroup.children.length > 0) {
 
 
 function updateSwarm({ roomPresence, time }) {
-/* enjambre: orbita y se dispersa por la pantalla al hacer scroll.
-   En La Sala la nube se recoloca delante de la cámara y se comprime;
-   de lo contrario el giro continuo la pasa detrás de la cámara en
-   ciertos ángulos y la sección queda sin partículas. */
-const roomSwarmCfg = CONFIG.door?.roomSwarm ?? { x: 0, y: 0.55, lead: 2.0, leadOut: 1.2, scale: 0.35 };
+/* El enjambre es un viaje corto junto al lector: recoge la nube de la
+   dispersión del hero, avanza con la cámara al atravesar el vano y recupera
+   el espacio interior cuando ya pasó el plano de la puerta. Los tres estados
+   se derivan del mismo crossT reversible. */
+const roomSwarmCfg = CONFIG.door?.roomSwarm ?? { x: 0, y: 0.55, lead: 2.0, leadOut: 1.2, transitLead: 0.8, scale: 0.35 };
 const roomSwarmT = (DOOR_MODE === 'doorway' && roomPresence > 0)
   ? THREE.MathUtils.smoothstep((roomPresence - 0.25) / 0.5, 0, 1)
   : 0;
@@ -4005,7 +4104,15 @@ const roomSwarmScale = THREE.MathUtils.lerp(1, roomSwarmCfg.scale ?? 0.35, roomS
    todavía estaba en +5, así que la nube se adelantaba SOLA: llegaba al
    umbral en crossT ≈ 0,36, con la cámara a 5,9 de distancia. Con el
    centro atado a la cámara, entran juntas. */
-const roomSwarmLead = THREE.MathUtils.lerp(roomSwarmCfg.leadOut ?? 1.2, roomSwarmCfg.lead ?? 2.0, roomSwarmT);
+const roomSwarmLead = DOOR_MODE === 'doorway'
+  ? getDoorwaySwarmLead(
+    crossT,
+    roomSwarmT,
+    roomSwarmCfg.leadOut ?? 1.2,
+    roomSwarmCfg.transitLead ?? 2.8,
+    roomSwarmCfg.lead ?? 2.0
+  )
+  : THREE.MathUtils.lerp(roomSwarmCfg.leadOut ?? 1.2, roomSwarmCfg.lead ?? 2.0, roomSwarmT);
 /* La Z se fija DESPUÉS de colocar la cámara (bloque «la z del enjambre»
    más abajo): depende de la cámara de ESTE frame. Calculada aquí, con la
    del frame anterior, la nube se quedaba detrás en cuanto el dolly corría
@@ -4145,15 +4252,12 @@ const timelineMix = particleTargetsReady ? particleStoryMix.timeline : 0;
    297 (99 × 3). Con reduceMotion salta directo al objetivo. */
 const particleT = frameDampT(reduceMotion ? 1 : 0.16, frameDt);
 const ambientLock = Math.max(timelineMix, voiceStageMix, actStageMix);
-/* Embudo del umbral: solo vive en la ventana de cruce (entra y sale con
-   suavidad, así la nube no se estruja en el hero ni dentro de la sala).
-   El hueco de la puerta está en el MUNDO, pero las posiciones de la nube
-   son locales al grupo, así que se pasa a mundo, se estruja y se vuelve. */
-const FN_W = FN?.window ?? null;
-const funnelMix = FN_W
-  ? THREE.MathUtils.smoothstep(crossT, FN_W[0], FN_W[1]) *
-    (1 - THREE.MathUtils.smoothstep(crossT, FN_W[2], FN_W[3]))
-  : 0;
+/* Embudo del umbral: el mismo estado de acompañamiento que sigue al lector
+   abre y cierra los carriles. Así el enjambre se reúne durante la apertura,
+   cruza distribuido por el vano y solo recupera su forma interior una vez
+   que la cámara dejó atrás el plano de las hojas. */
+const doorwayPhase = DOOR_MODE === 'doorway' ? getDoorwaySwarmPhase(crossT) : null;
+const funnelMix = FN && doorwayPhase ? getDoorwayFunnelMix(crossT, doorwayPhase.escort) : 0;
 if (funnelMix > 0) {
   swarm.updateMatrixWorld(true);
   funnelInv.copy(swarm.matrixWorld).invert();
@@ -5229,128 +5333,6 @@ objTimeline
     { opacity: 0, y: -25, duration: 0.20, ease: 'cinematicIn' }, 
     0.80
   );
-
-/* ────────────────────────────────
-   Acto IV — El método: tres pasos verticales
-──────────────────────────────── */
-/* Antes este bloque movía un carrusel horizontal con `pin` y cuatro
-   ventanas de animación (bounds). Ahora la sección es una lista
-   vertical en flujo normal: cada paso se activa cuando entra en pantalla
-   (ScrollTrigger sin pin, scrub 1) y avanza sus propios contadores. Las
-   piezas que dependen del progreso —líneas del acta, muestra de referencia,
-   sello del veredicto y barra del score— se mapean a un progreso 0→1 local
-   de SU paso, así el comportamiento es el mismo que tenía cada panel y los
-   ids del DOM (`wordCount`, `seedCount`, `confVal`…) no cambian. */
-(function initPipeline() {
-  const section = document.getElementById('stagePipeline');
-  if (!section) return;
-
-  const clamp01 = gsap.utils.clamp(0, 1);
-  const seg = (p, a, b) => {
-    const span = b - a;
-    if (span <= 1e-6) return p >= b ? 1 : 0;
-    return clamp01((p - a) / span);
-  };
-  const easeOut3 = (t) => 1 - Math.pow(1 - t, 3);
-  const fmt = (n) => Math.round(n).toLocaleString('es-CL');
-
-  /* — Muestra de referencia (paso 02) — */
-  const seedGrid = document.getElementById('seedGrid');
-  const seedDots = [];
-  const labelledRows = quotes.filter((q) => ['hawkish', 'dovish', 'neutral'].includes(q.label));
-  if (seedGrid) {
-    labelledRows.forEach((q, index) => {
-      const d = document.createElement('i');
-      d.className = `seed-dot ${q.label}`;
-      d.dataset.th = (0.04 + (index / Math.max(labelledRows.length, 1)) * 0.76).toFixed(3);
-      d.title = `${q.label} · ${q.participant || 'Participante anónimo'} · ${q.date || q.year || 'fecha no especificada'}`;
-      seedGrid.appendChild(d);
-      seedDots.push(d);
-    });
-  }
-  const seedTotal = labelledRows.length;
-
-  /* — Referencias — */
-  const wordCount = document.getElementById('wordCount');
-  const docLines = document.querySelectorAll('#stagePipeline .doc-line > span');
-  const fragEl = document.querySelector('#stagePipeline .frag');
-  const verdict = document.getElementById('verdictStamp');
-  const confBar = document.getElementById('confBar');
-  const confVal = document.getElementById('confVal');
-  const seedCount = document.getElementById('seedCount');
-
-  const sampleWordCount = quotes.reduce((total, q) => total + String(q.text || '').trim().split(/\s+/).filter(Boolean).length, 0);
-  const pipelineExample = quotes.find((q) => q.label === 'hawkish') || quotes[0];
-  const pipelineTone = ['hawkish', 'dovish', 'neutral'].includes(pipelineExample?.label) ? pipelineExample.label : 'neutral';
-  const pipelineScore = Number.isFinite(Number(pipelineExample?.score)) ? Number(pipelineExample.score) : 0;
-  const pipelineToneText = { hawkish: 'Hawkish', dovish: 'Dovish', neutral: 'Neutral' };
-  const pipelineExcerpt = String(pipelineExample?.text || 'Sin texto disponible').replace(/\s+/g, ' ').trim();
-  if (fragEl) fragEl.textContent = `«${pipelineExcerpt.length > 150 ? `${pipelineExcerpt.slice(0, 150)}…` : pipelineExcerpt}»`;
-  if (verdict) verdict.textContent = pipelineToneText[pipelineTone];
-
-  const step1 = section.querySelector('[data-pipe-step="1"]');
-  const step2 = section.querySelector('[data-pipe-step="2"]');
-  const step3 = section.querySelector('[data-pipe-step="3"]');
-
-  function updateStep1(p) {
-    docLines.forEach((line, i) => {
-      const t = easeOut3(seg(p, 0.04 + i * 0.08, 0.30 + i * 0.08));
-      /* Las líneas del documento se revelan por opacidad, sin subir (ver attachStep). */
-      line.style.opacity = t;
-    });
-    if (wordCount) wordCount.textContent = fmt(sampleWordCount * easeOut3(seg(p, 0.20, 0.90)));
-  }
-  function updateStep2(p) {
-    seedDots.forEach((d) => d.classList.toggle('lit', p > +d.dataset.th));
-    if (seedCount) seedCount.textContent = fmt(seedTotal * easeOut3(seg(p, 0.12, 0.92)));
-  }
-  function updateStep3(p) {
-    if (fragEl) fragEl.style.opacity = easeOut3(seg(p, 0.08, 0.40));
-    const stamp = easeOut3(seg(p, 0.50, 0.75));
-    if (verdict) {
-      verdict.style.opacity = stamp;
-      verdict.style.transform = `scale(${1.9 - 0.9 * stamp}) rotate(${-9 + 6 * stamp}deg)`;
-    }
-    const conf = easeOut3(seg(p, 0.55, 0.95));
-    if (confBar) confBar.style.width = (conf * pipelineScore * 100) + '%';
-    if (confVal) confVal.textContent = (conf * pipelineScore).toFixed(2);
-  }
-
-  const attachStep = (el, update) => {
-    if (!el) return;
-    /* El paso entra (opacidad + 26 px) cuando asoma por el 85 % del alto; a
-       partir de ahí el mismo trigger avanza sus contadores. `onLeave` deja
-       todo en su estado final para que no se quede a medio pintar al salir. */
-    /* Sin desplazamiento vertical: con el scroll suavizado (Lenis) un bloque que
-       sube ligado al scroll vibra arriba y abajo al cambiar la dirección leve del
-       scroll. El Acto IV solo se revela por opacidad, sin subir desde abajo. */
-    gsap.fromTo(el, { opacity: 0 }, {
-      opacity: 1, ease: 'none',
-      scrollTrigger: {
-        trigger: el,
-        start: 'top 85%',
-        end: 'top 45%',
-        scrub: 0.6,
-      },
-    });
-    ScrollTrigger.create({
-      trigger: el,
-      start: 'top 82%',
-      end: 'bottom 45%',
-      scrub: 1,
-      onUpdate: (self) => update(self.progress),
-      onLeaveBack: () => update(0),
-      onLeave: () => update(1),
-    });
-  };
-  attachStep(step1, updateStep1);
-  attachStep(step2, updateStep2);
-  attachStep(step3, updateStep3);
-
-  updateStep1(0);
-  updateStep2(0);
-  updateStep3(0);
-})();
 
 /* ────────────────────────────────
    Puente de La Sala a El Método

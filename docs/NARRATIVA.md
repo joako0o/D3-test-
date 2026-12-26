@@ -172,7 +172,7 @@ Orden real de `index.html` hoy (8 `<section>`):
 | 0 | `hero` | — | la moneda y el título |
 | 1 | `stageObjective` | Acto II · La reunión | qué es una RPM |
 | 2 | `stageRoom` | Acto III · La sala | el acta contiene más de lo que creemos |
-| 3 | `stagePipeline` | Acto IV · El método | idea + dos señales + tres pasos verticales |
+| 3 | `stagePipeline` | Acto IV · El método | intuición conceptual + universo, criterio, clasificador y evaluación |
 | 4 | `stageResults` | Acto V · Resultados | portada: alcance del corpus y sus cifras |
 | 5 | `stageTimeline` | Acto V · El plano general | tono anual del corpus (una serie) |
 | 6 | `stageVoices` | Acto V · Las voces | directorio y perfil de consejeros |
@@ -196,5 +196,18 @@ Retiradas en este recorte, con su motivo:
 - Panel 04 del pipeline (trazabilidad) — `stageActs` ya demuestra ese mismo
   recorrido con datos reales.
 - Conmutador «Corpus completo / Fragmentos citados» de `stageTimeline` — los
-  99 fragmentos son un recurso visual, no una segunda muestra comparable; el
-  muestreo se explica en `stagePipeline` (paso 02).
+  99 fragmentos son un recurso visual, no una segunda muestra comparable; su
+  carácter ilustrativo se explica en `stagePipeline`.
+
+### Acto IV · contenido metodológico
+
+`stagePipeline` mantiene el encabezado y la cita del acto como una demostración
+conceptual: sus resaltados editoriales no son una inferencia en vivo ni la
+explicación del algoritmo. Después, cuatro bloques distinguen (1) universo,
+unidad y procedencia de las filas; (2) criterio H/D/N y conjunto etiquetado;
+(3) la arquitectura supervisada W+C+600 y su filtro de relevancia; y (4) las
+métricas históricas del gold v2 con sus soportes y límites. La evaluación no se
+presenta como validación intacta de la revisión v3. Las cifras y afirmaciones
+del bloque deben mantenerse sincronizadas con `joako0o/FASE_2`, en especial
+`docs/CODEBOOK.md`, `docs/METODOLOGIA_Y_BENCHMARK.md` y
+`data/resultados_evaluacion_ciega.json`.

@@ -70,12 +70,36 @@ test('el arco de actos en index.html sigue docs/NARRATIVA.md', () => {
   );
 });
 
-test('el pipeline habla de score, no de confianza, y cita su falta de calibración', () => {
+test('el Acto IV explica la clasificación y la evaluación ciega con sus límites', () => {
   const html = read('index.html');
-  assert.ok(!/confianza del ejemplo/i.test(html));
-  assert.ok(html.includes('score del ejemplo'));
-  assert.ok(/no est&aacute; calibrado/.test(html), 'falta la advertencia de calibración del score');
+  const stagePipelineStart = html.indexOf('<section class="stage-pipeline"');
+  const stageResultsStart = html.indexOf('<section class="stage-results"', stagePipelineStart);
+  const method = html.slice(stagePipelineStart, stageResultsStart).replace(/&[a-z]+;/gi, ' ');
+  for (const claim of ['W+C+600', '1.596', 'irrelevante', 'TF', '299', 'Macro', 'calibrados']) {
+    assert.ok(method.toLowerCase().includes(claim.toLowerCase()), `la metodología debe cubrir: ${claim}`);
+  }
+  assert.ok(method.includes('0,746'), 'macro-F1 reportado para el gold congelado v2');
+  assert.ok(method.includes('0,663'), 'F1 H/D reportado para el gold congelado v2');
+  assert.ok(method.includes('21 dovish'), 'debe advertir que el gold ciego contiene solo 21 ejemplos dovish');
+  assert.ok(method.includes('85,6'), 'exactitud del conjunto ciego');
+  assert.ok(method.includes('234 neutrales'), 'composición del gold de evaluación');
+  assert.ok(method.includes('gold v2'), 'advertir que el conjunto es histórico y no prueba la v3');
+  assert.ok(/no mide el desempeño de una revisión v3/i.test(method), 'no presentar estas métricas como validación v3');
+  assert.ok(/test se cerró tras una apertura/i.test(method), 'exponer el límite de independencia del gold');
+  assert.ok(!/guía few-shot usa ejemplos/i.test(method), 'no confundir selección de ejemplos con modelo entrenado');
+  assert.ok(!/score del ejemplo/i.test(method), 'la metodología no debe mostrar un score ficticio de ejemplo');
+  assert.ok(/demostración conceptual/i.test(method), 'la demo pedagógica debe distinguirse de la inferencia real');
 });
+
+test('el Acto IV organiza método y evaluación en cuatro pasos comprensibles', () => {
+  const html = read('index.html');
+  const steps = [...html.matchAll(/data-pipe-step="(\d+)"/g)].map((match) => match[1]);
+  assert.deepEqual(steps, ['1', '2', '3', '4']);
+  for (const id of ['methodDataFlow', 'methodMatrix', 'methodEvaluation']) {
+    assert.ok(html.includes(`id="${id}"`), `falta la unidad visual accesible ${id}`);
+  }
+});
+
 
 test('wrapQuote no anida comillas dobles y el comunicado se cita sin envolver', () => {
   assert.equal(wrapQuote('texto normal'), '\u201Ctexto normal\u201D');
