@@ -87,9 +87,22 @@ test('la fila no decidible de FASE_2 queda fuera del H/D/N analizable', () => {
     },
     'web corpus summary mirrors the canonical source summary',
   );
-  assert.equal(summary.filas - summary.filas_validas, summary.no_decidibles);
-  assert.equal(summary.relevantes_analizables + summary.irrelevantes, summary.filas_validas);
-  assert.equal(summary.relevantes - summary.relevantes_analizables, summary.no_decidibles);
+  assert.equal(summary.filas - summary.filas_validas, summary.no_decidibles, 'the one undecidable row is excluded from valid H/D/N rows');
+  assert.equal(summary.relevantes_analizables + summary.irrelevantes, summary.filas_validas, 'analyzable relevant and irrelevant rows partition the 9,724 valid rows');
+  assert.equal(summary.relevantes - summary.relevantes_analizables, summary.no_decidibles, 'all-relevance count includes the single undecidable row');
+  const csv = read('data/fase-2/resultados/clasificacion_wc600_9725.csv');
+  const rows = csv.trim().split(/\r?\n/).slice(1).map((line) => line.split(','));
+  const header = csv.split(/\r?\n/, 1)[0].split(',');
+  const relevanceIndex = header.indexOf('pred_relevancia_v3');
+  const damagedIndex = header.indexOf('flag_texto_danado');
+  const predictions = rows.map((columns) => ({
+    relevant: columns[relevanceIndex],
+    damaged: columns[damagedIndex],
+  }));
+  assert.equal(predictions.length, summary.filas);
+  assert.equal(predictions.filter((row) => row.relevant === '1').length, 7806);
+  assert.equal(predictions.filter((row) => row.relevant === '0').length, 1919);
+  assert.equal(predictions.filter((row) => row.relevant === '0' && row.damaged === 'True').length, 8, 'the 8 damaged rows account for the difference between summary counts and v3 predictions');
 });
 
 test('el arco de actos en index.html sigue docs/NARRATIVA.md', () => {
@@ -141,9 +154,9 @@ test('new post-Act-IV narration preserves the historical Act IV notes and all ma
   }
   const html = read('index.html');
   const results = html.slice(html.indexOf('id="stageResults"'), html.indexOf('id="stageVoices"'));
-  assert.ok(results.includes('7.813') && results.includes('1.911'), 'show the relevant and irrelevant partition only within the analyzable set');
   assert.ok(results.includes('una no decidible') && results.includes('9.724 analizables'), 'separate the 9,725 raw rows from valid H/D/N rows');
-  assert.ok(results.includes('9.725 filas') && results.includes('universos distintos'));
+  assert.ok(results.includes('No mostramos aquí un reparto agregado') && results.includes('pred_relevancia_v3') && results.includes('discrepan y requieren reconciliación'), 'do not collapse the inconsistent relevance counts into a single reported partition');
+  assert.ok(results.includes('9.725 filas'));
   const voices = html.slice(html.indexOf('id="stageVoices"'), html.indexOf('id="stageClosing"'));
   assert.ok(voices.includes('class="voice-profile-phase"') && voices.includes('class="voice-evidence-phase stage-acts"'));
   const profileMarkup = html.slice(html.indexOf('id="voiceProfilePanel"'), html.indexOf('id="canvas"'));
