@@ -10,6 +10,8 @@ test('the Act IV demo only activates quote highlights through its own frame stat
   assert.match(css, /#demoFrame\.s2 \.demo-mark--dove/);
   assert.match(css, /#demoFrame\.s3 \.demo-mark--hawk/);
   assert.match(css, /#demoFrame\.s3 \.demo-mark--dove/);
+  assert.match(css, /color-mix\(in srgb, #d9dbe2/);
+  assert.doesNotMatch(css, /color-mix\(in srgb,\s*currentColor/);
   assert.doesNotMatch(css, /(?:^|\n)\.s[123] \.demo-mark--/);
 });
 test('the transition curve begins at the statue and lands on the signal', () => {
