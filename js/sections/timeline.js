@@ -52,6 +52,21 @@ export const renderAnnualDetail = (documentRef, row) => {
   neutralBar.style.width = `${total ? (neutral / total) * 100 : 0}%`;
 };
 
+/* Una sola cadena para el nombre accesible y el tooltip del punto. Lighthouse
+   exige que el nombre accesible contenga el texto visible del elemento; si
+   aria-label y <title> divergen, los once años quedan marcados como
+   label-content-name-mismatch aunque el navegador exponga ambos. */
+export const annualPointLabel = (row = {}) => {
+  const year = row.year ?? row.anio;
+  const tone = Number(row.value ?? row.tono ?? 0);
+  const total = Number(row.total ?? row.n) || 0;
+  const hawkish = Number(row.h) || 0;
+  const dovish = Number(row.d) || 0;
+  const neutral = Number(row.n_) || 0;
+  const signal = `${tone >= 0 ? '+' : '−'}${Math.abs(tone).toFixed(3).replace('.', ',')}`;
+  return `${year}: señal textual ${signal} · ${total.toLocaleString('es-CL')} intervenciones (H ${hawkish.toLocaleString('es-CL')} / D ${dovish.toLocaleString('es-CL')} / N ${neutral.toLocaleString('es-CL')}) · ${Number(row.reuniones || 0).toLocaleString('es-CL')} reuniones`;
+};
+
 const annualSelectionHandlers = new WeakMap();
 
 export const bindAnnualPointInteractions = (points, rows, onSelect, initialYear = null) => {
@@ -332,11 +347,10 @@ export function initTimeline() {
       point.setAttribute('role', 'button');
       point.setAttribute('tabindex', index === 0 ? '0' : '-1');
       point.setAttribute('aria-pressed', index === 0 ? 'true' : 'false');
-      point.setAttribute('aria-label', `${point.__data__.year}: señal textual ${point.__data__.value >= 0 ? '+' : '−'}${Math.abs(point.__data__.value).toFixed(3).replace('.', ',')}`);
+      point.setAttribute('aria-label', annualPointLabel(point.__data__));
     });
     bindAnnualPointInteractions(yearButtons, corpusSeries, (row) => renderAnnualDetail(document, row), selectedYear);
-    points.append('title').text((d) =>
-      `${d.year}: tono ${d.value >= 0 ? '+' : ''}${d.value.toFixed(3)} · ${d.total.toLocaleString('es-CL')} intervenciones (H ${d.h} / D ${d.d} / N ${d.n_}) · ${d.reuniones} reuniones`);
+    points.append('title').text(annualPointLabel);
 
     /* Etiquetas de valor en cada punto: con la escala ajustada son legibles
        y evitan que el lector tenga que adivinar si +0,06 es mucho o poco.
