@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Create js/data/corpus.js (window.CORPUS) from the vendored FASE_2 results.
 
-Nota: la pieza es un laboratorio sin URL pública todavía. No se publican
-enlaces al repositorio de origen ni a un dominio; la procedencia se describe
-en data/fase-2/README.md y en la documentación interna.
+Nota: la procedencia se describe en data/fase-2/README.md y en la
+documentación interna. Las URLs de la interfaz identifican el commit
+vendorizado; no equivalen a una validación externa de los enlaces BCCh.
 
 The browser must not download the 19 MB of data/fase-2: this script extracts
 only the aggregates the page actually reads, rounded and renamed, and writes a
@@ -16,6 +16,8 @@ generated file; rerun:
 
 Sources (all under data/fase-2/):
   resultados/analisis_descriptivo/resumen.json
+  resultados/resumen_clasificacion.json
+  vendor-manifest.json
   resultados/analisis_descriptivo/orientacion_anio.csv
   resultados/analisis_descriptivo/orientacion_reunion.csv
   resultados/analisis_descriptivo/orientacion_actor.csv
@@ -86,6 +88,10 @@ def r(value: float | None, digits: int = 4) -> float | None:
 
 def main() -> None:
     resumen = json.loads((DESCRIPTIVO / "resumen.json").read_text(encoding="utf-8"))
+    clasificacion = json.loads(
+        (SOURCE / "resultados" / "resumen_clasificacion.json").read_text(encoding="utf-8")
+    )
+    vendor = json.loads((SOURCE / "vendor-manifest.json").read_text(encoding="utf-8"))
     topic_rows = read_csv(DESCRIPTIVO / "topicos_modelo_nmf.csv")
     topic_meta: dict[str, TopicMeta] = {
         row["topico_modelo"]: {
@@ -277,11 +283,21 @@ def main() -> None:
     payload = {
         "fuente": "actas RPM, Banco Central de Chile (2005-2015)",
         "universo": UNIVERSO,
+        "fuenteCommit": vendor["source"]["commit"],
+        "etiquetas": {
+            "referencia": "tabla_maestra.etiqueta_analisis",
+            "prediccionCruda": "clasificacion.prediccion_v3",
+            "relevancia": "tabla_maestra.relevancia_analisis",
+            "relevanciaCruda": "clasificacion.pred_relevancia_v3",
+            "noDecidible": "no_puedo_decidir",
+        },
         "resumen": {
             "filas": resumen["filas"],
             "filasValidas": resumen["filas_validas"],
             "relevantes": resumen["relevantes"],
+            "irrelevantes": resumen["irrelevantes"],
             "relevantesAnalizables": resumen["relevantes_analizables"],
+            "irrelevantesAnalizables": resumen["filas_validas"] - resumen["relevantes_analizables"],
             "noDecidibles": resumen["no_decidibles"],
             "reuniones": resumen["reuniones"],
             "actores": resumen["actores"],
@@ -294,8 +310,18 @@ def main() -> None:
             "procedencia": resumen["procedencia"],
             "kSeleccionado": resumen["segmentacion_k_seleccionado"],
         },
+        "prediccionV3": {
+            "filas": clasificacion["filas"],
+            "hawkish": clasificacion["distribucion"]["hawkish"],
+            "dovish": clasificacion["distribucion"]["dovish"],
+            "neutral": clasificacion["distribucion"]["neutral"],
+            "relevantes": clasificacion["relevancia_modelo"]["relevante"],
+            "irrelevantes": clasificacion["relevancia_modelo"]["irrelevante"],
+        },
         "advertencias": [
             "Las actas son registros institucionales, no transcripciones estenográficas.",
+            "H/D/N del resumen usa la tabla maestra: etiquetas validadas de entrenamiento/evaluación y predicciones solo para inferencia; una fila no decidible queda fuera.",
+            "pred_relevancia_v3 es la salida del modelo; relevancia_analisis reemplaza ese valor con etiquetas humanas en entrenamiento y evaluación.",
             "H/D/N describe evidencia textual, no identidad política permanente.",
             "Los nombres NMF son glosas auditadas posteriores al modelo.",
             "El radar mide énfasis relativo, no habilidad. Entre nueve consejeros sin empates, un puesto vale 12,5 puntos gráficos, no porcentuales.",
@@ -314,7 +340,7 @@ def main() -> None:
     }
 
     OUTPUT.write_text(
-        "/* Generated from data/fase-2 by scripts/build-web-corpus.py. */\n"
+        f"/* Generated from data/fase-2 (FASE_2 @ {vendor['source']['commit'][:7]}) by scripts/build-web-corpus.py. */\n"
         "/* Run `python3 scripts/build-web-corpus.py` to regenerate; do not edit manually. */\n"
         f"window.CORPUS = {json.dumps(payload, ensure_ascii=False, separators=(',', ':'))};\n",
         encoding="utf-8",

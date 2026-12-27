@@ -468,10 +468,17 @@ test('new post-Act-IV narration preserves the historical Act IV notes and all ma
     assert.ok(narrative.includes(phrase), `preserve and distinguish documentation section: ${phrase}`);
   }
   const html = read('index.html');
-  const results = html.slice(html.indexOf('id="stageResults"'), html.indexOf('id="stageVoices"'));
+  const { window } = new JSDOM(read('index.html'));
+  const results =
+    window.document.querySelector('#stageResults .stage-results-note')?.textContent.replace(
+      /\s+/g,
+      ' ',
+    ) || '';
+  window.close();
   assert.ok(results.includes('una no decidible') && results.includes('9.724 analizables'), 'separate the 9,725 raw rows from valid H/D/N rows');
-  assert.ok(results.includes('Las fuentes de relevancia discrepan') && results.includes('no mostramos un reparto agregado') && results.includes('reconciliar su definición'), 'do not collapse the inconsistent relevance counts into a single reported partition');
-  assert.ok(results.includes('9.725 filas'));
+  assert.ok(results.includes('regla canónica') && results.includes('tabla_maestra.csv') && results.includes('relevancia_analisis'), 'apply and disclose the canonical label and relevance rule');
+  assert.ok(results.includes('salidas crudas difieren en 68 etiquetas y 10 relevancias'), 'keep the raw-versus-master discrepancy visible');
+  assert.ok(results.includes('9.725 filas brutas'));
   const voices = html.slice(html.indexOf('id="stageVoices"'), html.indexOf('id="stageClosing"'));
   assert.ok(voices.includes('id="activeMeetingDate"') && voices.includes('id="activeMeetingQuote"') && voices.includes('id="activeActSourceLink"'), 'the compact evidence keeps the date, attributed quote and direct source link');
   assert.doesNotMatch(voices, /id="actsList"|id="actYearFilter"|id="actEvidenceList"/, 'the default Act V no longer renders an acts browser or its repeated filters/list');

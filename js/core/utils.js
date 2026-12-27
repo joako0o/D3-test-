@@ -97,7 +97,7 @@ export const isComunicado = (q) => /^Comunicado\b/i.test(String(q?.text || ''));
    la muestra curada de quotes.js, que es lo que dibujaban antes. */
 const corpus = () => (typeof window !== 'undefined' && window.CORPUS ? window.CORPUS : null);
 
-/** Serie anual del corpus completo: [{anio, n, h, d, n_, tono, score, reuniones}]. */
+/** Serie anual H/D/N analizable: [{anio, n, h, d, n_, tono, score, reuniones}]. */
 export const corpusYears = () => corpus()?.anios || [];
 
 /** Perfil de un actor del corpus por nombre, o null si no está. */
@@ -109,8 +109,18 @@ export const corpusActor = (name) => {
   return list.find((item) => norm(item.actor) === target) || null;
 };
 
-/** Resumen del corpus {filas, reuniones, actores, ...} o null. */
+/** Resumen del corpus {filas, filasValidas, reuniones, actores, ...} o null. */
 export const corpusSummary = () => corpus()?.resumen || null;
+
+/**
+ * Denominador de las series H/D/N. Las 9.725 filas brutas incluyen una fila
+ * no decidible; las agregaciones anuales y por actor usan las filas válidas.
+ * El fallback a `filas` mantiene compatibilidad con payloads anteriores.
+ */
+export const corpusAnalyzableTotal = (summary = corpusSummary()) => {
+  const value = Number(summary?.filasValidas ?? summary?.filas);
+  return Number.isFinite(value) && value > 0 ? value : null;
+};
 
 /** Advertencias metodológicas declaradas por la fuente (strings). */
 export const corpusWarnings = () => corpus()?.advertencias || [];

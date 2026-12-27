@@ -161,7 +161,7 @@ export function initVoiceExplorer({ quotes, openQuote, closeQuotePanel }) {
       detail.className = 'voice-topic-terms';
       const comparison = profile.comparisonEligible
         ? `Índice base 100 ${Number(profile.index ?? 0).toFixed(0)}`
-        : `Muestra descriptiva ${fmtNum(profile.sampleSize)}; índice comparativo omitido`;
+        : `Muestra NMF descriptiva ${fmtNum(profile.sampleSize)}; índice comparativo omitido`;
       detail.textContent = `${comparison} · referencia corpus ${profile.corpusShare.toFixed(1).replace('.', ',')} %`;
       row.append(header, track, detail);
       row.addEventListener('click', () => {
@@ -256,9 +256,9 @@ export function initVoiceExplorer({ quotes, openQuote, closeQuotePanel }) {
     const corpusVoice = corpusActor(voice.name);
     profileTitle.textContent = voice.name;
     const sampleNote = corpusVoice?.apta
-      ? ' · muestra apta para comparar'
-      : ' · muestra descriptiva: bajo el mínimo de 100 intervenciones para comparar perfiles';
-    profileSubtitle.textContent = `${Number(corpusVoice?.n || 0).toLocaleString('es-CL')} intervenciones en ${Number(corpusVoice?.reuniones || 0).toLocaleString('es-CL')} reuniones del corpus · muestra curada visible: ${voice.count} fragmentos${sampleNote}`;
+      ? ' · muestra NMF apta para comparar'
+      : ' · muestra NMF descriptiva: bajo el mínimo de 100 intervenciones NMF para comparar perfiles';
+    profileSubtitle.textContent = `${Number(corpusVoice?.n || 0).toLocaleString('es-CL')} filas H/D/N en ${Number(corpusVoice?.reuniones || 0).toLocaleString('es-CL')} reuniones del corpus analizable · muestra curada visible: ${voice.count} fragmentos${sampleNote}`;
     renderTopicBars(profiles, voice, voice.count);
     const residualDisclosure = renderOtherTopics(corpusVoice);
     const selectedProfile = profiles.find((profile) => profile.definition.id === activeTopicId);
@@ -377,16 +377,16 @@ export function initVoiceExplorer({ quotes, openQuote, closeQuotePanel }) {
         detailSource.removeAttribute('href');
       }
     }
-    /* Contexto del corpus completo (no de los fragmentos citados): cuántas intervenciones
-       son de esta voz en las 132 reuniones. Es el contraste que la sección
-       «Las voces» no daba: 6 fragmentos curados frente a 483 intervenciones. */
+    /* Contexto del corpus H/D/N analizable (no de los fragmentos citados):
+       cuántas filas son de esta voz en las 132 reuniones. Es el contraste que
+       la sección «Las voces» no daba entre citas curadas y corpus completo. */
     if (detailCorpus) {
       const profile = corpusActor(voice.name);
       if (profile) {
         detailCorpus.hidden = false;
         detailCorpus.innerHTML = '';
         const strong = document.createElement('strong');
-        strong.textContent = `${fmtNum(profile.n)} intervenciones en el corpus completo`;
+        strong.textContent = `${fmtNum(profile.n)} filas H/D/N en el corpus analizable`;
         detailCorpus.append(
           strong,
           document.createTextNode(
@@ -471,7 +471,7 @@ export function initVoiceExplorer({ quotes, openQuote, closeQuotePanel }) {
   });
 
   /* Voz por defecto del directorio: Enrique Marshall Rivera. Es consejero en
-     el corpus completo (483 intervenciones, 116 reuniones) y tiene fragmentos
+     el corpus analizable (483 filas H/D/N, 116 reuniones) y tiene fragmentos
      citados suficientes para que el retrato no quede vacío. Si el nombre no
      estuviera en la lista, queda el estado vacío de siempre. */
   const defaultVoiceName = 'Enrique Marshall Rivera';

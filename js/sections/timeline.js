@@ -1,11 +1,11 @@
 /* timeline.js — "Orientación por año": el puente panorámico del Acto V.
  *
- * Una sola serie: el tono anual del CORPUS COMPLETO (9.725 intervenciones;
- * window.CORPUS.anios, de data/fase-2). Se mide como (hawkish − dovish) sobre
- * el total de intervenciones de cada año, incluidas las neutrales (9 de cada
- * 10), así que la curva vive entre ±0,25 y no en ±1. La escala Y se ajusta al
- * rango real de los datos y la nota lo declara: el score del modelo no está
- * calibrado.
+ * Una sola serie: el tono anual del corpus H/D/N analizable (9.725 filas
+ * brutas; 9.724 analizables; window.CORPUS.anios, de data/fase-2). Se mide
+ * como (hawkish − dovish) sobre el total analizable de cada año, incluidas las
+ * neutrales (9 de cada 10), así que la curva vive entre ±0,25 y no en ±1. La
+ * escala Y se ajusta al rango real de los datos y la nota lo declara: el score
+ * del modelo no está calibrado.
  *
  * Hasta ahora había un conmutador con una segunda serie («Fragmentos
  * citados», el índice de los extractos de quotes.js). Se retiró: esos 99
@@ -20,7 +20,7 @@
    navegador instancia DOS módulos viewport.js, cada uno con su snapshot. */
 import { getViewportSize } from '../core/viewport.js?v=2';
 import { PERIOD_START, PERIOD_END, PERIOD_DATE_START, PERIOD_DATE_END } from '../core/period.js';
-import { corpusYears, corpusSummary } from '../core/utils.js';
+import { corpusYears, corpusSummary, corpusAnalyzableTotal } from '../core/utils.js';
 
 export const renderAnnualDetail = (documentRef, row) => {
   const year = documentRef.getElementById('timelineSelectedYear');
@@ -110,7 +110,7 @@ export const bindAnnualPointInteractions = (points, rows, onSelect, initialYear 
 };
 
 export const getTimelineNote = (summary) => {
-  const analyzableRows = summary?.filasValidas ?? 0;
+  const analyzableRows = corpusAnalyzableTotal(summary) || 0;
   const undecidableRows = summary?.noDecidibles ?? 0;
   const neutralShare = analyzableRows ? ((summary.neutral / analyzableRows) * 100).toFixed(1).replace('.', ',') : '—';
   return `Cada punto calcula <strong>(hawkish − dovish) / total H/D/N del año</strong>; incluye las intervenciones neutrales. ` +
@@ -177,7 +177,7 @@ export function initTimeline() {
   const years = d3.range(PERIOD_START, PERIOD_END + 1);
   const noteEl = document.getElementById('timelineNote');
 
-  /* ── Serie A: corpus completo (window.CORPUS.anios) ─────────────────── */
+  /* ── Serie A: corpus H/D/N analizable (window.CORPUS.anios) ─────────── */
   const corpusSeries = corpusYears()
     .filter((row) => years.includes(row.anio))
     .map((row) => ({

@@ -14,7 +14,7 @@
   <meta property="og:site_name" content="En la sala donde ocurre la política monetaria" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="En la sala donde ocurre la política monetaria" />
-  <meta name="twitter:description" content="Once años de deliberación del Banco Central de Chile (2005–2015), leídos con un modelo de lenguaje: cada partícula es una intervención de lo que se dijo a puerta cerrada." />
+  <meta name="twitter:description" content="Once años de deliberación del Banco Central de Chile (2005–2015), leídos mediante etiquetas de análisis y un score descriptivo del clasificador (no calibrado): cada partícula es una intervención de lo que se dijo a puerta cerrada." />
   <meta name="robots" content="index, follow, max-image-preview:large" />
   <!-- Datos estructurados (schema.org): le dicen al buscador QUÉ es esta página
        —una visualización de datos sobre un corpus de actas— y de dónde salen
@@ -26,7 +26,7 @@
     "name": "En la sala donde ocurre la política monetaria: once años de deliberación del Banco Central de Chile",
     "alternateName": "Actas de las Reuniones de Política Monetaria · 2005–2015",
     "inLanguage": "es-CL",
-    "description": "Exploración interactiva (scrollytelling 3D) de las actas de las Reuniones de Política Monetaria del Banco Central de Chile entre 2005 y 2015: quién habló, cuándo y con qué orientación (hawkish, dovish, neutral) según un modelo de lenguaje.",
+    "description": "Exploración interactiva (scrollytelling 3D) de las actas de las Reuniones de Política Monetaria del Banco Central de Chile entre 2005 y 2015: quién habló, cuándo y con qué orientación (hawkish, dovish, neutral) según las etiquetas de análisis y un score descriptivo no calibrado.",
     "about": [
       { "@type": "Thing", "name": "Política monetaria" },
       { "@type": "Organization", "name": "Banco Central de Chile", "url": "https://www.bcentral.cl/" }
@@ -35,7 +35,7 @@
     "mainEntity": {
       "@type": "Dataset",
       "name": "Intervenciones de las actas de Reuniones de Política Monetaria del Banco Central de Chile, 2005–2015",
-      "description": "Corpus de 9.725 intervenciones en 132 reuniones de política monetaria del Banco Central de Chile (2005–2015), con fecha, participante, orientación (hawkish/dovish/neutral) y score continuo del clasificador, trazable al acta publicada.",
+      "description": "Corpus de 9.725 filas brutas en 132 reuniones de política monetaria del Banco Central de Chile (2005–2015); 9.724 filas analizables H/D/N, con fecha, participante, etiquetas canónicas y score descriptivo no calibrado, con ID y enlace de acta.",
       "temporalCoverage": "2005/2015",
       "spatialCoverage": { "@type": "Place", "name": "Chile" },
       "inLanguage": "es",
@@ -256,7 +256,7 @@
           <button id="voiceProfileExploreAct" type="button" data-date="" data-quote-id="">Abrir esta intervención en la reunión</button>
         </div>
       </div>
-      <p class="voice-profile-note">Las proporciones resumen los 14 tópicos NMF por intervención en el corpus completo; «Otros temas» reúne los 6 componentes no incorporados a los seis ejes principales. Los nombres son glosas auditadas; no miden habilidad, autoridad, influencia ni una postura permanente. La serie H/D/N usa criterios distintos.</p>
+      <p class="voice-profile-note">Las proporciones de los 14 tópicos NMF se calculan sobre el universo analizable de 9.724 filas; «Otros temas» reúne los 6 componentes no incorporados a los seis ejes principales. Los nombres son glosas auditadas; no miden habilidad, autoridad, influencia ni una postura permanente. La serie H/D/N usa las etiquetas y relevancia canónicas de <code>tabla_maestra.csv</code>.</p>
     </section>
   </div>
 
@@ -445,14 +445,14 @@
           <div class="pipe-body">
             <div class="pipe-label">Universo y unidad</div>
             <h3>Una unidad: la intervención completa</h3>
-            <p class="pipe-p">Se analizan las actas de las Reuniones de Política Monetaria del Banco Central de Chile entre 2005 y 2015. El corpus contiene 9.725 intervenciones de 132 reuniones. La etiqueta describe la dirección monetaria doméstica respaldada por el texto; no mide sentimiento ni el resultado económico posterior.</p>
+            <p class="pipe-p">Se analizan las actas de las Reuniones de Política Monetaria del Banco Central de Chile entre 2005 y 2015. El corpus contiene 9.725 filas brutas de 132 reuniones: 9.724 son analizables para H/D/N y una es no decidible. La etiqueta describe la dirección monetaria doméstica respaldada por el texto; no mide sentimiento ni el resultado económico posterior.</p>
             <div class="method-flow" id="methodDataFlow" aria-label="Procedencia de las 9.725 intervenciones">
               <div><strong>7.829</strong><span>predicciones W+C+600</span></div>
               <div><strong>1.596</strong><span>intervenciones en entrenamiento</span></div>
               <div><strong>299</strong><span>casos evaluables en el conjunto ciego</span></div>
               <div><strong>1</strong><span>caso no decidible, excluido de la evaluación</span></div>
             </div>
-            <p class="method-footnote">Estas categorías describen la procedencia de los registros; no son cuatro etapas del algoritmo. <a href="https://github.com/joako0o/FASE_2/blob/main/data/README.md" target="_blank" rel="noopener noreferrer">Ver inventario de datos</a>.</p>
+            <p class="method-footnote">Estas categorías describen la procedencia de los registros; no son cuatro etapas del algoritmo. <a href="https://github.com/joako0o/FASE_2/blob/9848cc75412b5ab06ab75f0c0b23fa7e4e3c5bea/data/README.md" target="_blank" rel="noopener noreferrer">Ver inventario de datos</a>.</p>
           </div>
         </li>
 
@@ -467,7 +467,7 @@
               <div class="dovish"><strong>D · Dovish</strong><span>Bajar la tasa, ampliar estímulo o respaldar una orientación expansiva.</span></div>
               <div class="neutral"><strong>N · Neutral</strong><span>Contenido evaluable sin dirección monetaria respaldada.</span></div>
             </div>
-            <p class="pipe-p method-detail">El modelo se entrenó con 1.596 intervenciones etiquetadas. Las filas de entrenamiento se distribuyen entre cinco miembros; referencias adicionales asistidas por IA fueron validadas por personas. El conjunto evaluado se mantuvo fuera del entrenamiento. <a href="https://github.com/joako0o/FASE_2/blob/main/docs/CODEBOOK.md" target="_blank" rel="noopener noreferrer">Consultar codebook y reglas de decisión</a>.</p>
+            <p class="pipe-p method-detail">El modelo se entrenó con 1.596 intervenciones etiquetadas. Las filas de entrenamiento se distribuyen entre cinco miembros; referencias adicionales asistidas por IA fueron validadas por personas. El conjunto evaluado se mantuvo fuera del entrenamiento. <a href="https://github.com/joako0o/FASE_2/blob/9848cc75412b5ab06ab75f0c0b23fa7e4e3c5bea/docs/CODEBOOK.md" target="_blank" rel="noopener noreferrer">Consultar codebook y reglas de decisión</a>.</p>
           </div>
         </li>
 
@@ -483,7 +483,7 @@
               <div><span>Etapa B</span><strong>¿Qué postura respalda?</strong><small>Hawkish · Dovish · Neutral</small></div>
             </div>
             <p class="pipe-p method-detail">Si la primera etapa marca una intervención como irrelevante, la salida final es neutral. Cada miembro combina sus dos etapas; las cinco salidas se agregan por voto de pluralidad, con desempate fijo H, D, N. “Irrelevante” es una decisión del filtro de contenido, no una afirmación de neutralidad económica: una intervención neutral sí puede ser relevante.</p>
-            <p class="method-footnote">Las probabilidades internas y el <em>score</em> continuo no están calibrados: sirven como señal descriptiva, no como probabilidad de que el Consejo cambie la TPM. <a href="https://github.com/joako0o/FASE_2/blob/main/docs/METODOLOGIA_Y_BENCHMARK.md#arquitectura-wc600" target="_blank" rel="noopener noreferrer">Especificación técnica y prevención de contaminación</a>.</p>
+            <p class="method-footnote">Las probabilidades internas y el <em>score</em> continuo no están calibrados: sirven como señal descriptiva, no como probabilidad de que el Consejo cambie la TPM. <a href="https://github.com/joako0o/FASE_2/blob/9848cc75412b5ab06ab75f0c0b23fa7e4e3c5bea/docs/METODOLOGIA_Y_BENCHMARK.md#arquitectura-wc600" target="_blank" rel="noopener noreferrer">Especificación técnica y prevención de contaminación</a>.</p>
           </div>
         </li>
 
@@ -499,7 +499,7 @@
               <div><strong>0,663</strong><span>F1 H/D · promedio de las clases direccionales</span></div>
             </div>
             <p class="method-warning"><strong>Límite importante:</strong> el conjunto contiene 234 neutrales, 44 hawkish y solo 21 dovish. El Macro‑F1 da igual peso a cada clase, pero las métricas —en especial la de dovish— tienen una base pequeña. Evalúan concordancia con esas etiquetas de referencia; no prueban que el modelo mida preferencias privadas, causalidad o decisiones futuras. Es un resultado histórico del gold v2; no mide el desempeño de una revisión v3 del criterio de etiquetado. La documentación indica que el test se cerró tras una apertura; no debe tratarse como evaluación externa intacta para ajustar una nueva versión.</p>
-            <p class="method-footnote">Resultados transcritos del artefacto de evaluación ciega del proyecto. <a href="https://github.com/joako0o/FASE_2/blob/main/data/resultados_evaluacion_ciega.json" target="_blank" rel="noopener noreferrer">Ver métricas, soportes y matriz de confusión</a>.</p>
+            <p class="method-footnote">Resultados transcritos del artefacto de evaluación ciega del proyecto. <a href="https://github.com/joako0o/FASE_2/blob/9848cc75412b5ab06ab75f0c0b23fa7e4e3c5bea/data/resultados_evaluacion_ciega.json" target="_blank" rel="noopener noreferrer">Ver métricas, soportes y matriz de confusión</a>.</p>
           </div>
         </li>
       </ol>
@@ -515,10 +515,10 @@
       <div class="stage-results-stats" id="resultsStats">
         <div class="stage-results-stat"><strong data-corpus-stat="anios" data-target="11">11</strong><span>a&ntilde;os &middot; 2005&ndash;2015</span></div>
         <div class="stage-results-stat"><strong data-corpus-stat="reuniones" data-target="132">132</strong><span>reuniones</span></div>
-        <div class="stage-results-stat"><strong data-corpus-stat="filas" data-target="9725">9.725</strong><span>intervenciones</span></div>
+        <div class="stage-results-stat"><strong data-corpus-stat="filas" data-target="9725">9.725</strong><span>filas brutas</span></div>
         <div class="stage-results-stat"><strong data-corpus-stat="actores" data-target="55">55</strong><span>actores</span></div>
       </div>
-      <p class="stage-results-note">El corpus contiene 9.725 filas: 9.724 analizables para H/D/N y una no decidible. Las fuentes de relevancia discrepan; no mostramos un reparto agregado hasta reconciliar su definición.</p>
+      <p class="stage-results-note">El corpus contiene <strong data-corpus-stat="filas" data-target="9725">9.725</strong> filas brutas: <strong data-corpus-stat="filasValidas" data-target="9724">9.724</strong> analizables para H/D/N y una no decidible. Para etiquetas y relevancia usamos la regla canónica de <code>tabla_maestra.csv</code>: etiquetas de entrenamiento y gold de evaluación; salida del modelo solo en inferencia no etiquetada. Entre las analizables, <strong data-corpus-stat="relevantesAnalizables" data-target="7813">7.813</strong> son relevantes y <strong data-corpus-stat="irrelevantesAnalizables" data-target="1911">1.911</strong> irrelevantes según <code>relevancia_analisis</code>. Las salidas crudas difieren en 68 etiquetas y 10 relevancias y quedan publicadas por separado. El <em>score</em> no está calibrado.</p>
     </div>
 
     <div class="results-timeline stage-timeline" id="stageTimeline" aria-labelledby="timelineTitle">
@@ -538,7 +538,7 @@
             <span class="timeline-composition-key"><i class="timeline-key-dovish" aria-hidden="true"></i>Dovish</span>
             <span class="timeline-composition-key"><i class="timeline-key-neutral" aria-hidden="true"></i>Neutral</span>
           </div>
-          <div class="timeline-composition" id="timelineComposition" role="img" aria-label="Composición anual H/D/N: hawkish es dorado, dovish azul y neutral gris; barras en proporción a las intervenciones clasificables del año.">
+          <div class="timeline-composition" id="timelineComposition" role="img" aria-label="Composición anual H/D/N: hawkish es dorado, dovish azul y neutral gris; barras en proporción a las filas H/D/N analizables del año.">
             <i class="timeline-composition-hawkish" id="timelineHawkish"></i><i class="timeline-composition-dovish" id="timelineDovish"></i><i class="timeline-composition-neutral" id="timelineNeutral"></i>
           </div>
           <p class="timeline-share-summary" id="timelineShareSummary" aria-live="polite"></p>
@@ -557,7 +557,7 @@
         <header class="voices-intro">
           <div class="voices-kicker">Acto V &middot; Una voz dentro del conjunto</div>
           <h2 class="voices-title" id="voicesTitle">El pulso anual también está hecho de voces.</h2>
-          <p class="voices-lead">Elige un consejero, explora el énfasis temático estimado sobre su corpus completo y baja desde ese perfil a una intervención atribuida y su acta.</p>
+          <p class="voices-lead">Elige un consejero, explora el énfasis temático estimado sobre su corpus analizable y baja desde ese perfil a una intervención atribuida y su acta.</p>
         </header>
 
         <div class="voice-explorer" id="voiceExplorer">
@@ -636,7 +636,7 @@
       </div>
     </div>
     <p class="closing-source">
-      Datos y método: corpus de 9.725 intervenciones de las actas de Reuniones de Pol&iacute;tica Monetaria publicadas por el Banco Central de Chile (2005&ndash;2015).
+      Datos y método: corpus de 9.725 filas brutas (9.724 analizables H/D/N) de las actas de Reuniones de Pol&iacute;tica Monetaria publicadas por el Banco Central de Chile (2005&ndash;2015).
       Los fragmentos citados son extractos literales de las actas; el resto del corpus no se reconstruye ni se transcribe.
     </p>
     <a href="#hero" class="closing-cta" data-closing>Volver al comienzo &uarr;</a>

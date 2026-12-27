@@ -224,7 +224,7 @@ El gráfico anual ya no funciona como sección aislada: es el tramo de panorama 
 
 ### Perfil temático de la voz
 
-FASE_2 ajusta NMF sobre texto por separado del clasificador W+C+600. NMF tiene catorce componentes; seis se agrupan en ejes económicos auditados y los otros seis componentes se presentan juntos como **Otros temas del acta**. Los componentes, sus nombres y la agrupación están documentados en `data/fase-2/README.md`, `radar_tematico_metodo.json` y `topicos_modelo_nmf.csv`.
+FASE_2 ajusta NMF sobre texto por separado del clasificador W+C+600. NMF tiene catorce componentes; seis se agrupan en ejes económicos auditados y los otros seis componentes se presentan juntos como **Otros temas del acta**. Los perfiles se proyectan sobre las 9.724 filas H/D/N analizables, incluidas las irrelevantes; esto no significa que usen las mismas etiquetas canónicas del clasificador. Los componentes, sus nombres y la agrupación están documentados en `data/fase-2/README.md`, `radar_tematico_metodo.json` y `topicos_modelo_nmf.csv`.
 
 Para cada persona el paquete web incluye:
 
@@ -232,7 +232,7 @@ Para cada persona el paquete web incluye:
 - los seis componentes excluidos, separados en «Otros componentes» y expresados como participación de la mezcla original de catorce tópicos;
 - índice base 100 frente a la mezcla del corpus para leer énfasis relativo en los seis ejes seleccionados;
 - los catorce componentes originales, glosas auditadas y tipo/confianza;
-- recuento de intervenciones y reuniones para situar el tamaño de muestra;
+- recuento de filas del perfil NMF y reuniones para situar el tamaño de muestra;
 - bandera de elegibilidad comparativa: nueve miembros del Consejo superan el umbral de cien intervenciones.
 
 Las barras de los seis ejes comparten la misma escala 0–100 %; la marca vertical indica la participación corpus dentro de esos seis ejes. «Otros componentes» conserva sus participaciones en la mezcla original NMF de catorce tópicos y por ello no se suma visualmente a la mezcla renormalizada de los seis ejes. Las dos cifras responden a denominadores distintos.
@@ -243,7 +243,7 @@ La cita del perfil procede de los fragmentos curados de `quotes.js`, no necesari
 
 ### Puentes e interacción
 
-- **IV → V:** el texto enlaza la demostración del método con la orientación anual del corpus completo.
+- **IV → V:** el texto enlaza la demostración del método con la orientación anual del corpus analizable.
 - **Panorama → voz:** la nota del gráfico invita a bajar a la composición temática del discurso individual.
 - El perfil muestra la señal textual en su propio ámbito; la evidencia compacta posterior aporta fecha, voz, cita y enlace directo al acta cuando la fuente oficial está disponible.
 - **Voz → acta:** la etapa final muestra una sola cita atribuida, fecha y enlace oficial; no fuerza un navegador con listados/filtros repetidos.
@@ -254,7 +254,7 @@ La navegación principal sigue siendo controlada por scroll. La apertura de un p
 
 ### Límites de lectura que deben permanecer visibles
 
-- El corpus reúne 9.725 intervenciones de 132 reuniones (2005–2015); 9.724 tienen H/D/N analizable. Las 7.813 intervenciones relevantes son un subconjunto, no un corpus alternativo.
+- El corpus reúne 9.725 filas brutas de 132 reuniones (2005–2015); 9.724 tienen H/D/N analizable y una es no decidible. Las etiquetas y la relevancia de los agregados siguen la regla canónica de `tabla_maestra.csv`: entrenamiento y gold validado, con predicción del modelo solo en inferencia no etiquetada. Las salidas crudas quedan publicadas por separado. Las 7.813 filas relevantes analizables son un subconjunto, no un corpus alternativo.
 - El score de postura no está calibrado y no equivale a una probabilidad ni a puntos base.
 - H/D/N describe evidencia textual conforme al criterio; no define una identidad política permanente.
 - Los tópicos NMF son patrones no supervisados del texto. Sus nombres son glosas auditadas posteriores al modelo, no categorías de W+C+600.

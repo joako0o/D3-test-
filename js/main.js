@@ -36,7 +36,7 @@ import {
 } from './core/deferred-boot.js';
 import {
   particleRandom, getQuoteAxisSentiment, frameDamp, frameDampT,
-  wrapQuote, isComunicado, corpusSummary,
+  wrapQuote, isComunicado, corpusSummary, corpusAnalyzableTotal,
 } from './core/utils.js';
 import { getBridgeReveal, getCameraOrbitOffset, getCompanionOffset, getCompanionProgress, getDoorwayFunnelMix, getDoorwaySwarmLead, getDoorwaySwarmPhase, getHeraldPathProgress, getOrbitOffset, getQuadraticPoint3D, getTrailProgress, getViewportTarget } from './core/transition-geometry.js';
 import { PERIOD_START, PERIOD_END, PERIOD_YEARS, PERIOD_SPAN } from './core/period.js';
@@ -2146,16 +2146,20 @@ for (let i = 0; i < PCOUNT; i++) {
 
 
 /* ── Capa de corpus (js/data/corpus.js → window.CORPUS) ────────────────
-   Las cifras del corpus completo (9.725 intervenciones, 132 reuniones, 55
-   actores, 11 años, 91,2 % neutrales) se escriben desde el dato oficial y no
-   desde el marcado: si el corpus cambia, la portada de Resultados, el cierre y
-   la nota del mapa cambian con él. Sin CORPUS queda el respaldo del HTML. */
+   Se conservan las 9.725 filas brutas como total del corpus, pero los
+   porcentajes H/D/N usan las 9.724 filas analizables: la fila no decidible no
+   entra en esas series. Las cifras se escriben desde el dato oficial y no desde
+   el marcado; sin CORPUS queda el respaldo del HTML. */
 const corpusMeta = corpusSummary();
 if (corpusMeta) {
   const fmtInt = (value) => Number(value).toLocaleString('es-CL');
-  const neutralPct = corpusMeta.filas ? ((corpusMeta.neutral / corpusMeta.filas) * 100).toFixed(1).replace('.', ',') : null;
+  const analyzableTotal = corpusAnalyzableTotal();
+  const neutralPct = analyzableTotal ? ((corpusMeta.neutral / analyzableTotal) * 100).toFixed(1).replace('.', ',') : null;
   const statValues = {
     filas: fmtInt(corpusMeta.filas),
+    filasValidas: analyzableTotal ? fmtInt(analyzableTotal) : null,
+    relevantesAnalizables: corpusMeta.relevantesAnalizables == null ? null : fmtInt(corpusMeta.relevantesAnalizables),
+    irrelevantesAnalizables: corpusMeta.irrelevantesAnalizables == null ? null : fmtInt(corpusMeta.irrelevantesAnalizables),
     reuniones: fmtInt(corpusMeta.reuniones),
     actores: fmtInt(corpusMeta.actores),
     anios: String(PERIOD_YEARS.length),
