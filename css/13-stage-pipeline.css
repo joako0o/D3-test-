@@ -529,17 +529,16 @@
   text-decoration-color: rgba(255, 215, 106, calc(0.35 + var(--herald-lit) * 0.45));
   transition: background 0.35s ease, color 0.35s ease, box-shadow 0.35s ease;
 }
-
-.demo-mark--dove { text-decoration-color: rgba(138, 180, 248, 0.55); }
-.s1 .demo-mark--hawk,
-.s3 .demo-mark--hawk {
+#demoFrame .demo-mark--dove { text-decoration-color: rgba(138, 180, 248, 0.55); }
+#demoFrame.s1 .demo-mark--hawk,
+#demoFrame.s3 .demo-mark--hawk {
   background: rgba(255, 215, 106, 0.14);
   color: var(--color-gold);
   box-shadow: inset 0 -1px 0 var(--color-gold);
   text-decoration-color: transparent;
 }
-.s2 .demo-mark--dove,
-.s3 .demo-mark--dove {
+#demoFrame.s2 .demo-mark--dove,
+#demoFrame.s3 .demo-mark--dove {
   background: rgba(138, 180, 248, 0.13);
   color: var(--color-dovish);
   box-shadow: inset 0 -1px 0 var(--color-dovish);

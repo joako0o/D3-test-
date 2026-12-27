@@ -166,9 +166,9 @@ test('new post-Act-IV narration preserves the historical Act IV notes and all ma
   assert.match(read('css/16-stage-voices.css'), /\.voice-profile-phase\s*\{[^}]*height:\s*180vh/s);
   assert.match(read('css/16-stage-voices.css'), /\.voice-evidence-phase\s*\{[^}]*height:\s*180vh/s, 'profile and evidence get comparable visual dwell');
   const appMarkup = read('index.html');
-  assert.equal((appMarkup.match(/js\/app\.js\?v=124/g) || []).length, 2, 'preload and module script use the same fresh app bundle version');
+  assert.equal((appMarkup.match(/js\/app\.js\?v=126/g) || []).length, 2, 'preload and module script use the same fresh app bundle version');
   assert.ok(!appMarkup.includes('js/app.js?v=102'), 'no stale module app version remains in HTML');
-  assert.equal((appMarkup.match(/css\/bundle\.css\?v=122/g) || []).length, 1, 'HTML points to the freshly rebuilt stylesheet bundle');
+  assert.equal((appMarkup.match(/css\/bundle\.css\?v=124/g) || []).length, 1, 'HTML points to the freshly rebuilt stylesheet bundle');
   for (const section of ['#stageResults', '#stageTimeline', '.voice-profile-phase', '#stageActs']) {
     assert.ok(read('js/main.js').includes(section), `animation choreography includes ${section}`);
   }
