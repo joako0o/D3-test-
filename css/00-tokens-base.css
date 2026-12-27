@@ -152,6 +152,7 @@ body::after {
 #canvas.hidden-stage { opacity: 0; pointer-events: none; }
 
 .stage-voices,
+.voice-evidence-phase,
 .stage-acts,
 .stage-pipeline,
 .stage-timeline,

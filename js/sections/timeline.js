@@ -1,4 +1,4 @@
-/* timeline.js — "Orientación por año": el plano general del Acto V.
+/* timeline.js — "Orientación por año": el puente panorámico del Acto V.
  *
  * Una sola serie: el tono anual del CORPUS COMPLETO (9.725 intervenciones;
  * window.CORPUS.anios, de data/fase-2). Se mide como (hawkish − dovish) sobre
@@ -13,6 +13,7 @@
  * junto a la serie oficial sugería dos lecturas comparables del mismo eje.
  * El muestreo visual se explica en El método, donde sí corresponde.
  *
+ * Se inserta dentro de la portada de Resultados; no crea un acto propio.
  * Sección autocontenida: DOM + D3 + GSAP. No toca la escena 3D.
  */
 /* Misma URL (query incluida) que en main.js: con specifiers distintos el
@@ -32,13 +33,28 @@ const SERIES_COPY = {
 
 export function initTimeline() {
   const timelineTitle = document.querySelector('[data-timeline-title]');
+  const resultsTimeline = document.getElementById('stageTimeline');
+  const pinWrapper = document.querySelector('.timeline-pin-wrapper');
+  if (!resultsTimeline || !pinWrapper || !timelineTitle) return;
+  const contentBlocks = [timelineTitle, document.getElementById('timelineNote'), document.getElementById('timelineContainer'), document.querySelector('.timeline-next')];
+  const syncTimelinePinHeight = () => {
+    const contentHeight = contentBlocks
+      .filter(Boolean)
+      .reduce((total, element) => total + element.getBoundingClientRect().height, 0);
+    pinWrapper.style.minHeight = `${Math.max(window.innerHeight, contentHeight + window.innerHeight * 0.16)}px`;
+  };
+  syncTimelinePinHeight();
+  window.addEventListener('resize', syncTimelinePinHeight);
+  ScrollTrigger.addEventListener('refresh', syncTimelinePinHeight);
+  window.__timelineResizeCleanup = () => ScrollTrigger.removeEventListener('refresh', syncTimelinePinHeight);
+
   gsap.fromTo(timelineTitle,
     { opacity: 0, y: 20 },
     {
       opacity: 1, y: 0,
       duration: 0.8,
       ease: 'cinematicOut',
-      scrollTrigger: { trigger: timelineTitle, start: 'top 80%', toggleActions: 'play none none reverse' }
+      scrollTrigger: { trigger: timelineTitle, start: 'top 88%', toggleActions: 'play none none reverse' }
     }
   );
 
@@ -62,6 +78,7 @@ export function initTimeline() {
   let timelinePath = null;
   let timelineTotalLen = 0;
   let render = () => {};
+  let pinRefreshScheduled = false;
 
   function buildTimeline() {
     const container = document.getElementById('timelineContainer');
@@ -236,13 +253,21 @@ export function initTimeline() {
       if (!timelinePath) return;
       timelinePath.attr('stroke-dashoffset', timelineTotalLen * (1 - progress));
     };
+    syncTimelinePinHeight();
+    if (!pinRefreshScheduled) {
+      pinRefreshScheduled = true;
+      requestAnimationFrame(() => {
+        pinRefreshScheduled = false;
+        ScrollTrigger.refresh();
+      });
+    }
   }
 
   ScrollTrigger.create({
-    trigger: '#stageTimeline',
-    start: 'top 80%',
+    trigger: '#stageResults',
+    start: 'top 85%',
+    once: true,
     onEnter: buildTimeline,
-    onEnterBack: buildTimeline,
   });
 
   let timelineResizeT;
@@ -256,7 +281,7 @@ export function initTimeline() {
   ScrollTrigger.create({
     trigger: '#stageTimeline',
     start: 'top top',
-    end: '+=120%',
+    end: 'bottom bottom',
     pin: '.timeline-pin-wrapper',
     scrub: 1,
     onUpdate: (self) => render(self.progress),

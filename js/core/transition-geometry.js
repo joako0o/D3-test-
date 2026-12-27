@@ -24,7 +24,7 @@ export const getBridgeReveal = (progress) => {
   };
   return {
     header: reveal(0.16, 0.52),
-    evidence: reveal(0.58, 0.88),
+    evidence: reveal(0.58, 0.74) * (1 - reveal(0.82, 0.94)),
     camera: reveal(0.12, 0.52) * (1 - reveal(0.82, 0.98)),
     zoom: reveal(0.22, 0.5) * (1 - reveal(0.84, 0.96)),
   };

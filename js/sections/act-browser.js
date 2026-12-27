@@ -13,6 +13,20 @@ import { normalizeTopicText, topicHasTerm } from '../data/topics.js';
 import { PERIOD_START, PERIOD_END } from '../core/period.js';
 import { wrapQuote } from '../core/utils.js';
 
+export function revealSelectedAct(list, button, axis = 'vertical') {
+  if (axis === 'horizontal') {
+    const listBox = list.getBoundingClientRect();
+    const buttonBox = button.getBoundingClientRect();
+    if (buttonBox.left < listBox.left) list.scrollLeft += buttonBox.left - listBox.left;
+    else if (buttonBox.right > listBox.right) list.scrollLeft += buttonBox.right - listBox.right;
+    return;
+  }
+  const listBox = list.getBoundingClientRect();
+  const buttonBox = button.getBoundingClientRect();
+  if (buttonBox.top < listBox.top) list.scrollTop += buttonBox.top - listBox.top;
+  else if (buttonBox.bottom > listBox.bottom) list.scrollTop += buttonBox.bottom - listBox.bottom;
+}
+
 export function initActBrowser({ quotes, openQuote }) {
   const list = document.getElementById('actsList');
   const meta = document.getElementById('actsIndexMeta');
@@ -314,9 +328,9 @@ export function initActBrowser({ quotes, openQuote }) {
     listItems.forEach(({ button, act: listAct }) => button.setAttribute('aria-current', String(listAct.id === act.id)));
   };
 
-  const selectAct = (act) => {
+  const selectAct = (act, requestedRowIndex = 0) => {
     if (!act) return;
-    activeRowIndex = 0;
+    activeRowIndex = Math.max(0, Math.min(requestedRowIndex, act.rows.length - 1));
     renderAct(act);
     window.dispatchEvent(new CustomEvent('particle-act-focus', { detail: { date: act.date } }));
     const selected = listItems.find(({ act: listAct }) => listAct.id === act.id);
@@ -329,13 +343,11 @@ export function initActBrowser({ quotes, openQuote }) {
        Ahora se mueve SOLO el scroll interno de la lista, que es lo que se
        quería: que el acta elegida quede a la vista dentro del índice. */
     if (!selected) return;
-    const listBox = list.getBoundingClientRect();
-    const btnBox = selected.button.getBoundingClientRect();
-    /* Mismo criterio que `block: 'nearest'`: el desplazamiento MÍNIMO que deja
-       el botón dentro, pegado al borde por el que se salía. Nada de centrarlo:
-       se veía distinto y movía la lista más de lo necesario. */
-    if (btnBox.top < listBox.top) list.scrollTop += btnBox.top - listBox.top;
-    else if (btnBox.bottom > listBox.bottom) list.scrollTop += btnBox.bottom - listBox.bottom;
+    /* Keep the selected meeting visible in the internal list. On phones the
+       list is a horizontal rail, so scrolling only its vertical axis left the
+       selected 2009 meeting off-screen among the 2005 cards. */
+    const axis = window.getComputedStyle(list).flexDirection === 'row' ? 'horizontal' : 'vertical';
+    revealSelectedAct(list, selected.button, axis);
   };
 
   const renderList = (yearValue = yearFilter.value) => {
@@ -377,6 +389,23 @@ export function initActBrowser({ quotes, openQuote }) {
     });
   };
 
+  const openRequestedAct = ({ date, quoteId } = {}) => {
+    const act = acts.find((item) => item.date === String(date || ''));
+    if (!act) return false;
+    yearFilter.value = String(act.year);
+    renderList(yearFilter.value);
+    const quoteRowIndex = quoteId
+      ? act.rows.findIndex((row) => row.q.id === quoteId)
+      : -1;
+    selectAct(act, quoteRowIndex >= 0 ? quoteRowIndex : 0);
+    document.getElementById('stageActs')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    window.__pendingVoiceEvidence = null;
+    return true;
+  };
+  window.addEventListener('open-act-date', (event) => {
+    openRequestedAct(event.detail);
+  });
+
   openEvidence.addEventListener('click', () => {
     const quoteIndex = Number(openEvidence.dataset.quoteIndex);
     if (!Number.isFinite(quoteIndex) || !quotes[quoteIndex]) return;
@@ -392,6 +421,7 @@ export function initActBrowser({ quotes, openQuote }) {
   renderList('all');
   const defaultAct = acts.find((act) => act.date === '2010-05-13') || acts.slice().sort((a, b) => b.count - a.count || a.date.localeCompare(b.date))[0] || acts[0];
   selectAct(defaultAct);
+  if (window.__pendingVoiceEvidence) openRequestedAct(window.__pendingVoiceEvidence);
   /* El índice arranca mostrando el acta por defecto; sin esto la lista podía
      abrir desplazada y el acta resaltada quedaba fuera de vista. */
   {

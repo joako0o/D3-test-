@@ -4,7 +4,7 @@
 
 /* ─── Tablet: 768px-1024px ─── */
 @media (min-width: 769px) and (max-width: 1024px) {
-  .stage-closing { padding: 80px 8%; }
+  .stage-closing { min-height: 160vh; padding: 80px 8%; }
   .timeline-pin-wrapper { padding: 80px 3%; }
 }
 
@@ -42,7 +42,7 @@
      entre paneles es 96vw y el recorrido total 3 × 96vw, así que a 0, ⅓,
      ⅔ y 1 del progreso hay exactamente un panel centrado con 8vw de aire
      a cada lado. El viewport reserva bandas para la cabecera y el riel. */
-  .stage-timeline .timeline-pin-wrapper { padding: 60px 2%; }
+  .stage-timeline .timeline-pin-wrapper { min-height: 100vh; padding: 2vh 2%; }
   .top { flex-direction: column; align-items: center; gap: 10px; text-align: center; }
   .top-meta { flex-direction: column; gap: 8px; }
   .prototype-badge { font-size: 9px; letter-spacing: 1px; }

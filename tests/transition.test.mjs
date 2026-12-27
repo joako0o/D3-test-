@@ -4,6 +4,16 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { getQuadraticPoint, getBridgeReveal, getQuadraticPoint3D, getTrailProgress, getOrbitOffset, getCameraOrbitOffset, getCompanionOffset, getHeraldPathProgress, getCompanionProgress, getDoorwaySwarmPhase, getDoorwayFunnelMix, getDoorwaySwarmLead } from '../js/core/transition-geometry.js';
 
+test('the Act IV demo only activates quote highlights through its own frame state', () => {
+  const css = readFileSync(resolve('css/13-stage-pipeline.css'), 'utf8');
+  assert.match(css, /#demoFrame\.s1 \.demo-mark--hawk/);
+  assert.match(css, /#demoFrame\.s2 \.demo-mark--dove/);
+  assert.match(css, /#demoFrame\.s3 \.demo-mark--hawk/);
+  assert.match(css, /#demoFrame\.s3 \.demo-mark--dove/);
+  assert.match(css, /color-mix\(in srgb, #d9dbe2/);
+  assert.doesNotMatch(css, /color-mix\(in srgb,\s*currentColor/);
+  assert.doesNotMatch(css, /(?:^|\n)\.s[123] \.demo-mark--/);
+});
 test('the transition curve begins at the statue and lands on the signal', () => {
   const start = { x: 80, y: 360 };
   const control = { x: 300, y: 120 };
@@ -13,13 +23,25 @@ test('the transition curve begins at the statue and lands on the signal', () => 
   assert.deepEqual(getQuadraticPoint(1, start, control, end), end);
 });
 
-test('the title and evidence arrive late in the extended bridge and stay readable at handoff', () => {
+test('the handoff signal begins only during bridge travel', () => {
+  assert.equal(getBridgeReveal(0).evidence, 0);
+  assert.equal(getBridgeReveal(0.56).evidence, 0);
+  assert.ok(getBridgeReveal(0.66).evidence > 0, 'the highlight appears during the approach');
+});
+
+test('the handoff highlight fades back to neutral at Act IV arrival', () => {
+  assert.ok(getBridgeReveal(0.8).evidence > 0.99);
+  assert.equal(getBridgeReveal(0.94).evidence, 0, 'the highlight should be off before the first demo step is visible');
+  assert.equal(getBridgeReveal(1).evidence, 0, 'the arriving demonstration starts with no preselected signal');
+});
+
+test('the handoff heading arrives late while the destination highlight releases before the demo', () => {
   assert.deepEqual(getBridgeReveal(0), { header: 0, evidence: 0, camera: 0, zoom: 0 });
   assert.ok(getBridgeReveal(0.56).header > 0.99);
   assert.equal(getBridgeReveal(0.56).evidence, 0);
-  assert.ok(getBridgeReveal(0.66).evidence > 0);
+  assert.ok(getBridgeReveal(0.8).evidence > 0.99);
   assert.equal(getBridgeReveal(0.94).header, 1);
-  assert.equal(getBridgeReveal(0.94).evidence, 1);
+  assert.equal(getBridgeReveal(0.94).evidence, 0, 'the highlight should be off before the first demo step is visible');
 });
 
 test('the camera follows the particle through its flight, then hands the frame to the evidence', () => {
@@ -27,7 +49,7 @@ test('the camera follows the particle through its flight, then hands the frame t
   assert.ok(getBridgeReveal(0.48).camera > 0.95);
   assert.ok(getBridgeReveal(0.82).camera > 0.3);
   assert.equal(getBridgeReveal(1).camera, 0);
-  assert.equal(getBridgeReveal(1).evidence, 1);
+  assert.equal(getBridgeReveal(1).evidence, 0);
 });
 
 test('the transition pushes in on the particle, then widens to the full method act', () => {
