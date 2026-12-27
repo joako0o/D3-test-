@@ -316,6 +316,50 @@ class Fase2DataContract(unittest.TestCase):
             133,
         )
 
+    def test_browser_actor_profiles_match_vendored_master_and_radar(self) -> None:
+        payload = read_js_value(ROOT / "js" / "data" / "corpus.js", "CORPUS")
+        radar = read_csv(DESCRIPTIVO / "radar_tematico_actores.csv")
+        for actor in payload["actores"]:
+            name = actor["actor"]
+            master_rows = [row for row in self.master if row["actor"] == name]
+            self.assertTrue(master_rows, f"Actor sin filas en la tabla maestra: {name}")
+            profile = actor["perfil"]
+            self.assertIn(
+                profile["tipo"],
+                {row["tipo_actor"] for row in master_rows},
+                f"Tipo de perfil no coincide con la tabla maestra: {name}",
+            )
+            self.assertEqual(actor["tipo"], profile["tipo"], f"Perfil inconsistente: {name}")
+            self.assertEqual(
+                profile["n"],
+                sum(
+                    row["tipo_actor"] == profile["tipo"]
+                    and row["etiqueta_analisis"] in LABELS
+                    for row in master_rows
+                ),
+                f"Muestra del perfil no coincide con la tabla maestra: {name}",
+            )
+            selected = [
+                row
+                for row in radar
+                if row["actor"] == name
+                and row["tipo_actor"] == profile["tipo"]
+                and int(float(row["n_intervenciones"])) == profile["n"]
+            ]
+            self.assertEqual(len(selected), 6, f"Radar vendorizado incompleto: {name}")
+            self.assertEqual(
+                actor["perfilTematico"]["muestra"],
+                profile["n"],
+                f"Muestra NMF distinta del perfil: {name}",
+            )
+            for item in actor["radar"]:
+                source = next(row for row in selected if row["eje_radar"] == item["eje"])
+                self.assertEqual(
+                    item["prop"],
+                    round(float(source["proporcion_seis_ejes"]), 4),
+                    f"{name}/{item['eje']}",
+                )
+
     def test_quotes_are_traceable_to_master_and_corpus(self) -> None:
         quotes = read_js_value(ROOT / "js" / "data" / "quotes.js", "QUOTES")
         self.assertEqual(len(quotes), 99)
