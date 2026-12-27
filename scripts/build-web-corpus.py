@@ -195,24 +195,40 @@ def main() -> None:
             if isinstance(topic_id, str) and isinstance(weight, (int, float)):
                 topic_weights[topic_id] = float(weight)
         actor_total = sum(topic_weights.values())
-        axis_shares = {}
-        for axis, components in RADAR_COMPONENTS.items():
-            axis_shares[axis] = sum(topic_weights.get(topic, 0.0) for topic in components) / actor_total if actor_total else 0.0
-        axis_shares[OTHER_AXIS[0]] = sum(topic_weights.get(topic, 0.0) for topic in residual_topics) / actor_total if actor_total else 0.0
+        thematic_axes = []
+        for axis in RADAR_AXES:
+            axis_id = axis[0]
+            source_axis = radar_rows.get(axis_id)
+            components = RADAR_COMPONENTS.get(axis_id, [])
+            thematic_axes.append({
+                "id": axis_id,
+                "corto": axis[1],
+                "nombre": axis[2],
+                "prop": r(num(source_axis["proporcion_seis_ejes"], 0.0) if source_axis else 0.0),
+                "proporcionCorpus": r(num(source_axis["proporcion_corpus"], 0.0) if source_axis else 0.0),
+                "indiceBase100": r(num(source_axis["indice_especializacion_base100"]) if source_axis else None, 1)
+                if apta else None,
+                "componentes": components,
+            })
+        other_components = [
+            {
+                "id": topic_id,
+                "nombre": topic_meta[topic_id]["nombre"],
+                "tipo": topic_meta[topic_id]["tipo"],
+                "confianza": topic_meta[topic_id]["confianza"],
+                "proporcionSobre14": r(topic_weights.get(topic_id, 0.0) / actor_total)
+                if actor_total else 0.0,
+            }
+            for topic_id in residual_topics
+        ]
         thematic_profile = {
             "muestra": n_perfil,
             "minimoComparativo": 100,
             "aptaRadarComparativo": apta,
-            "ejes": [
-                {
-                    **axis,
-                    "prop": r(axis_shares.get(axis["id"], 0.0)),
-                    "indiceBase100": r(axis_shares.get(axis["id"], 0.0) / corpus_axis_share[axis["id"]] * 100, 1)
-                    if corpus_axis_share[axis["id"]] else None,
-                    "componentes": RADAR_COMPONENTS.get(axis["id"], residual_topics),
-                }
-                for axis in profile_axes
-            ],
+            "ejes": thematic_axes,
+            "otrosProp": r(sum(topic_weights.get(topic_id, 0.0) for topic_id in residual_topics) / actor_total)
+            if actor_total else 0.0,
+            "otrosComponentes": other_components,
         }
         radar = []
         for key, _short, _long in RADAR_AXES:

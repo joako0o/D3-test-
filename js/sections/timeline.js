@@ -22,13 +22,122 @@ import { getViewportSize } from '../core/viewport.js?v=2';
 import { PERIOD_START, PERIOD_END, PERIOD_DATE_START, PERIOD_DATE_END } from '../core/period.js';
 import { corpusYears, corpusSummary } from '../core/utils.js';
 
+export const renderAnnualDetail = (documentRef, row) => {
+  const year = documentRef.getElementById('timelineSelectedYear');
+  const selector = documentRef.getElementById('timelineYearSelect');
+  const summary = documentRef.getElementById('timelineSelectedSummary');
+  const composition = documentRef.getElementById('timelineCompositionText');
+  const hawkishBar = documentRef.getElementById('timelineHawkish');
+  const dovishBar = documentRef.getElementById('timelineDovish');
+  const neutralBar = documentRef.getElementById('timelineNeutral');
+  const shareSummary = documentRef.getElementById('timelineShareSummary');
+  if (!row || !year || !summary || !composition || !hawkishBar || !dovishBar || !neutralBar) return;
+
+  const yearValue = row.year ?? row.anio;
+  const total = Number(row.total ?? row.n) || 0;
+  const hawkish = Number(row.h) || 0;
+  const dovish = Number(row.d) || 0;
+  const neutral = Number(row.n_) || 0;
+  year.textContent = String(yearValue);
+  if (selector) selector.value = String(yearValue);
+  const tone = Number(row.value ?? row.tono ?? 0);
+  summary.textContent = `${total.toLocaleString('es-CL')} intervenciones H/D/N · ${Number(row.reuniones || 0).toLocaleString('es-CL')} reuniones · señal textual ${tone >= 0 ? '+' : '−'}${Math.abs(tone).toFixed(3).replace('.', ',')}`;
+  composition.textContent = `Hawkish ${hawkish.toLocaleString('es-CL')} · Dovish ${dovish.toLocaleString('es-CL')} · Neutral ${neutral.toLocaleString('es-CL')}`;
+  if (shareSummary) {
+    const share = (value) => `${total ? ((value / total) * 100).toFixed(1).replace('.', ',') : '0,0'} %`;
+    shareSummary.textContent = `Participación del año · Hawkish ${share(hawkish)} · Dovish ${share(dovish)} · Neutral ${share(neutral)}`;
+  }
+  hawkishBar.style.width = `${total ? (hawkish / total) * 100 : 0}%`;
+  dovishBar.style.width = `${total ? (dovish / total) * 100 : 0}%`;
+  neutralBar.style.width = `${total ? (neutral / total) * 100 : 0}%`;
+};
+
+const annualSelectionHandlers = new WeakMap();
+
+export const bindAnnualPointInteractions = (points, rows, onSelect, initialYear = null) => {
+  const pointGroups = Array.isArray(points[0]) ? points : [points];
+  const pointsByIndex = rows.map((_, index) => pointGroups.map((group) => group[index]).filter(Boolean));
+  const documentRef = pointsByIndex.flat()[0]?.ownerDocument;
+  const selector = documentRef?.getElementById('timelineYearSelect');
+  let selectedIndex = -1;
+  const select = (index, moveFocus = false, focusGroup = 0) => {
+    if (index < 0 || index >= rows.length || !pointsByIndex[index]?.length) return;
+    selectedIndex = index;
+    pointsByIndex.forEach((rowPoints, pointIndex) => {
+      const active = pointIndex === selectedIndex;
+      rowPoints.forEach((point) => {
+        point.setAttribute('aria-pressed', String(active));
+        point.setAttribute('tabindex', active ? '0' : '-1');
+        point.classList.toggle('is-selected', active);
+        if (point.tagName.toLowerCase() === 'circle') point.setAttribute('r', active ? '6' : '4');
+      });
+    });
+    if (moveFocus) pointsByIndex[index][focusGroup]?.focus();
+    if (selector) selector.value = String(rows[index].year ?? rows[index].anio);
+    onSelect(rows[index]);
+  };
+
+  if (selector) {
+    let selectionState = annualSelectionHandlers.get(selector);
+    if (!selectionState) {
+      selectionState = { selectYear: null };
+      selector.addEventListener('change', () => selectionState.selectYear?.(selector.value));
+      annualSelectionHandlers.set(selector, selectionState);
+    }
+    selectionState.selectYear = (year) => {
+      const index = rows.findIndex((row) => String(row.year ?? row.anio) === String(year));
+      if (index >= 0) select(index);
+    };
+  }
+    pointGroups.forEach((group, groupIndex) => {
+      group.forEach((point, index) => {
+        point.addEventListener('click', () => select(index));
+        point.addEventListener('keydown', (event) => {
+          let nextIndex = null;
+          if (event.key === 'Enter' || event.key === ' ') nextIndex = index;
+          else if (event.key === 'ArrowRight' || event.key === 'ArrowDown') nextIndex = Math.min(rows.length - 1, index + 1);
+          else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') nextIndex = Math.max(0, index - 1);
+          else if (event.key === 'Home') nextIndex = 0;
+          else if (event.key === 'End') nextIndex = rows.length - 1;
+          if (nextIndex === null) return;
+          event.preventDefault();
+          select(nextIndex, nextIndex !== index, groupIndex);
+        });
+      });
+    });
+  const initialIndex = rows.findIndex((row) => String(row.year ?? row.anio) === String(initialYear));
+  if (rows.length) select(initialIndex >= 0 ? initialIndex : 0);
+};
+
+export const getTimelineNote = (summary) => {
+  const analyzableRows = summary?.filasValidas ?? 0;
+  const undecidableRows = summary?.noDecidibles ?? 0;
+  const neutralShare = analyzableRows ? ((summary.neutral / analyzableRows) * 100).toFixed(1).replace('.', ',') : '—';
+  return `Cada punto calcula <strong>(hawkish − dovish) / total H/D/N del año</strong>; incluye las intervenciones neutrales. ` +
+    `La serie suma ${analyzableRows.toLocaleString('es-CL')} intervenciones clasificables; el archivo bruto contiene ${summary?.filas?.toLocaleString('es-CL') ?? '9.725'} filas y ${undecidableRows} no decidible queda fuera. ` +
+    `Neutrales en el universo clasificable: ${neutralShare} %. H/D/N es señal textual, no una medición de la decisión efectiva; el score del modelo no está calibrado.`;
+};
+
+export const getAnnualComposition = (rows) => rows.map((row) => {
+  const total = Number(row.n) || 0;
+  const hawkish = Number(row.h) || 0;
+  const dovish = Number(row.d) || 0;
+  const neutral = Number(row.n_) || 0;
+  return {
+    year: Number(row.year ?? row.anio),
+    total,
+    hawkish,
+    dovish,
+    neutral,
+    shares: total > 0
+      ? { hawkish: hawkish / total, dovish: dovish / total, neutral: neutral / total }
+      : { hawkish: 0, dovish: 0, neutral: 0 },
+  };
+});
+
 const SERIES_COPY = {
-  aria: 'Tono anual del corpus completo: (hawkish − dovish) sobre el total de intervenciones de cada año',
-  note: (summary) =>
-    `Serie oficial del corpus: <strong>(hawkish − dovish) / total de intervenciones del año</strong> sobre las ` +
-    `${summary ? summary.filas.toLocaleString('es-CL') : '9.725'} intervenciones (incluye las neutrales, que son ` +
-    `${summary && summary.filas ? ((summary.neutral / summary.filas) * 100).toFixed(1).replace('.', ',') : '91,2'} %). ` +
-    `El <em>score</em> del modelo no está calibrado: la escala se ajusta a los datos (±0,3), no a ±1.`,
+  aria: 'Señal textual anual del corpus: (hawkish − dovish) sobre el total de intervenciones H/D/N clasificables de cada año',
+  note: getTimelineNote,
 };
 
 export function initTimeline() {
@@ -36,8 +145,15 @@ export function initTimeline() {
   const resultsTimeline = document.getElementById('stageTimeline');
   const pinWrapper = document.querySelector('.timeline-pin-wrapper');
   if (!resultsTimeline || !pinWrapper || !timelineTitle) return;
-  const contentBlocks = [timelineTitle, document.getElementById('timelineNote'), document.getElementById('timelineContainer'), document.querySelector('.timeline-next')];
+
   const syncTimelinePinHeight = () => {
+    const contentBlocks = [
+      timelineTitle,
+      document.getElementById('timelineNote'),
+      document.getElementById('timelineContainer'),
+      document.querySelector('.timeline-next'),
+      document.getElementById('timelineDetail'),
+    ];
     const contentHeight = contentBlocks
       .filter(Boolean)
       .reduce((total, element) => total + element.getBoundingClientRect().height, 0);
@@ -74,6 +190,19 @@ export function initTimeline() {
       total: row.n,
       reuniones: row.reuniones,
     }));
+  const timelineDetail = document.getElementById('timelineDetail');
+  const yearSelect = document.getElementById('timelineYearSelect');
+  const timelineRows = corpusSeries;
+  if (yearSelect) {
+    yearSelect.innerHTML = '';
+    timelineRows.forEach((row) => {
+      const option = document.createElement('option');
+      option.value = String(row.year);
+      option.textContent = String(row.year);
+      yearSelect.appendChild(option);
+    });
+  }
+  renderAnnualDetail(document, timelineRows.find((row) => row.year === PERIOD_START));
   let timelineBuilt = false;
   let timelinePath = null;
   let timelineTotalLen = 0;
@@ -83,6 +212,7 @@ export function initTimeline() {
   function buildTimeline() {
     const container = document.getElementById('timelineContainer');
     if (!container) return;
+    const selectedYear = yearSelect?.value || String(PERIOD_START);
 
     if (timelineBuilt) d3.select(container).selectAll('*').remove();
     timelineBuilt = true;
@@ -103,13 +233,14 @@ export function initTimeline() {
     const copy = SERIES_COPY;
 
     if (noteEl) noteEl.innerHTML = copy.note(corpusSummary());
+    if (timelineDetail) timelineDetail.setAttribute('aria-describedby', 'timelineSelectedSummary timelineCompositionText');
 
     const svg = d3.select(container)
       .append('svg')
       .attr('width', width)
       .attr('height', height)
       .attr('viewBox', `0 0 ${width} ${height}`)
-      .attr('role', 'img')
+      .attr('role', 'group')
       .attr('aria-label', copy.aria)
       .attr('aria-describedby', 'timelineNote')
       .style('max-width', '100%')
@@ -196,6 +327,14 @@ export function initTimeline() {
       .style('stroke', '#0a0e1a')
       .style('stroke-width', 2)
       .style('opacity', 0.95);
+    const yearButtons = points.nodes();
+    yearButtons.forEach((point, index) => {
+      point.setAttribute('role', 'button');
+      point.setAttribute('tabindex', index === 0 ? '0' : '-1');
+      point.setAttribute('aria-pressed', index === 0 ? 'true' : 'false');
+      point.setAttribute('aria-label', `${point.__data__.year}: señal textual ${point.__data__.value >= 0 ? '+' : '−'}${Math.abs(point.__data__.value).toFixed(3).replace('.', ',')}`);
+    });
+    bindAnnualPointInteractions(yearButtons, corpusSeries, (row) => renderAnnualDetail(document, row), selectedYear);
     points.append('title').text((d) =>
       `${d.year}: tono ${d.value >= 0 ? '+' : ''}${d.value.toFixed(3)} · ${d.total.toLocaleString('es-CL')} intervenciones (H ${d.h} / D ${d.d} / N ${d.n_}) · ${d.reuniones} reuniones`);
 
@@ -223,30 +362,11 @@ export function initTimeline() {
     g.append('text')
       .attr('class', 'timeline-direction timeline-direction--high')
       .attr('x', innerW).attr('y', 12).attr('text-anchor', 'end')
-      .text('restrictivo +');
+      .text('Hawkish · señal restrictiva +');
     g.append('text')
       .attr('class', 'timeline-direction timeline-direction--low')
       .attr('x', innerW).attr('y', innerH - 6).attr('text-anchor', 'end')
-      .text('expansivo −');
-
-    /* Eventos macro importantes */
-    const events = [
-      { date: new Date(2008, 8), label: 'Crisis financiera externa' },
-    ];
-    const evG = g.selectAll('.ev').data(events).enter().append('g').attr('class', 'ev');
-    evG.append('line')
-      .attr('x1', (d) => x(d.date)).attr('x2', (d) => x(d.date))
-      .attr('y1', 0).attr('y2', innerH)
-      .style('stroke', 'rgba(255,215,106,0.25)')
-      .style('stroke-dasharray', '3,3');
-    evG.append('text')
-      .attr('x', (d) => (x(d.date) < innerW * 0.34 ? x(d.date) : x(d.date) - 6))
-      .attr('y', -8)
-      .attr('text-anchor', (d) => (x(d.date) < innerW * 0.34 ? 'start' : 'end'))
-      .style('font-size', 'clamp(12px, 1.15vw, 15px)')
-      .style('fill', '#ffd76a')
-      .style('opacity', 0.7)
-      .text((d) => d.label);
+      .text('Dovish · señal expansiva −');
 
     gsap.to(container, { opacity: 1, duration: 0.3 });
     render = (progress) => {

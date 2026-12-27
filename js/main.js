@@ -4949,13 +4949,11 @@ updateScrubber();
    sobre el relato de partículas, cuestan nada y la escena los consulta desde
    el primer frame. */
 initParticleStoryScroll();
-/* "De la señal a la fuente" vive en js/sections/act-browser.js. Es la sección
-   más pesada de las cuatro: monta el índice de actas (una tarjeta por reunión)
-   más el lector y sus SVG. Va diferida igual que las demás. */
 deferBoot(async () => {
   const { initActBrowser } = await import('./sections/act-browser.js');
-  initActBrowser({ quotes, openQuote });
+  initActBrowser({ quotes });
 });
+
 /* Gancho de diagnóstico solo con ?debug: deja leer el estado de la escena
    (etapa, dispersión, visibilidad de la moneda, scroll) desde herramientas
    externas sin tocar el render. Sirvió para cazar el bug de "la moneda no

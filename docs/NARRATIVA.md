@@ -211,12 +211,16 @@ La chispa que aterriza en El Método se vuelve una línea temporal. El plano agr
 | II | `stageObjective` | Una RPM y el acta que registra la reunión. | Las hojas se abren y las partículas cruzan contigo. |
 | III | `stageRoom` | La sala donde ocurre la deliberación. | Una chispa sale de la escena hacia la demostración metodológica. |
 | IV | `stagePipeline` | Universo, criterio, clasificador y evaluación con límites. | La chispa se transforma en una serie anual, no en un ranking. |
-| V-A | `stageResults` + `stageTimeline` | Alcance del corpus y orientación anual completa. | El pulso agregado se descompone en voces. |
+| V-A | `stageResults` + `stageTimeline` | Alcance del corpus y orientación anual completa. | Selector anual y serie comparten el estado; la composición H/D/N conecta el plano agregado con las voces. |
 | V-B | `stageVoices` | Elegir un miembro del Consejo y explorar su mezcla temática estimada. | La selección de una voz conduce a una cita; una cita de la muestra curada puede saltar a su reunión. |
-| V-C | `stageActs` dentro de `stageVoices` | Reunión, participantes, fragmentos atribuidos, términos y enlace al acta. | La evidencia vuelve del modelo al documento institucional. |
+| V-C | `stageActs` dentro de `stageVoices` | Evidencia compacta: fecha/reunión, cita atribuida y enlace directo a la fuente oficial. No hay navegador de actas ni segundo filtro/listado por defecto. | La evidencia vuelve al documento institucional. |
 | Cierre | `stageClosing` | Una última cita atribuida, fuente y regreso al comienzo. | El círculo narrativo se cierra en la moneda. |
 
-El gráfico anual ya no funciona como sección aislada: es el tramo de panorama dentro de la portada de resultados. El navegador de actas tampoco es otro acto independiente: ocupa la segunda mitad del recorrido de voces como paso de verificación. El perfil conserva un enlace directo a la fuente cuando la cita curada lo trae.
+El timeline ahora añade un selector anual sincronizado con los puntos del gráfico. La ficha del año muestra conteos H/D/N, participación porcentual y barras de composición; todas las proporciones usan las filas clasificables de ese año como denominador. La selección debe conservarse con teclado, puntero y al reconstruir el gráfico tras un resize. No es una segunda muestra: orienta la lectura del mismo corpus anual y su scroll-scrub sigue siendo reversible.
+
+La sección V-C dejó de ser un navegador de actas. El recorrido normal presenta una cita de la voz seleccionada, su atribución, fecha y un enlace directo a la RPM oficial. El selector/listado y el lector de citas se retiraron del camino principal; la trazabilidad se concentra en esa tarjeta compacta. El enlace solo se habilita para una fuente HTTPS del dominio oficial del Banco Central.
+
+El gráfico anual ya no funciona como sección aislada: es el tramo de panorama dentro de la portada de resultados. La evidencia compacta tampoco es otro acto independiente: cierra el perfil devolviendo la cita a su acta. El perfil conserva un enlace directo a la fuente cuando la cita curada lo trae.
 
 ### Perfil temático de la voz
 
@@ -224,13 +228,16 @@ FASE_2 ajusta NMF sobre texto por separado del clasificador W+C+600. NMF tiene c
 
 Para cada persona el paquete web incluye:
 
-- proporción temática relativa entre los siete ejes, normalizada para sumar aproximadamente 100 %;
-- índice base 100 frente a la mezcla temática del corpus para interpretar énfasis relativo;
-- los catorce componentes originales, glosas auditadas, tipo/confianza y términos destacados;
+- proporciones normalizadas dentro de los seis ejes seleccionados por FASE_2;
+- los seis componentes excluidos, separados en «Otros componentes» y expresados como participación de la mezcla original de catorce tópicos;
+- índice base 100 frente a la mezcla del corpus para leer énfasis relativo en los seis ejes seleccionados;
+- los catorce componentes originales, glosas auditadas y tipo/confianza;
 - recuento de intervenciones y reuniones para situar el tamaño de muestra;
 - bandera de elegibilidad comparativa: nueve miembros del Consejo superan el umbral de cien intervenciones.
 
-El radar muestra composición temática relativa, no capacidad ni desempeño. El puntaje de rango de FASE_2 no se usa como calificación ni como tabla de posiciones. «Otros temas» se conserva explícitamente para que los componentes institucionales, temporales o de decisión no desaparezcan dentro de los ejes económicos seleccionados.
+Las barras de los seis ejes comparten la misma escala 0–100 %; la marca vertical indica la participación corpus dentro de esos seis ejes. «Otros componentes» conserva sus participaciones en la mezcla original NMF de catorce tópicos y por ello no se suma visualmente a la mezcla renormalizada de los seis ejes. Las dos cifras responden a denominadores distintos.
+
+El perfil temático muestra composición relativa, no capacidad ni desempeño. El puntaje de rango de FASE_2 no se usa como calificación ni como tabla de posiciones. «Otros componentes» se conserva desplegable para mostrar el residuo sin presentarlo como un séptimo eje homogéneo.
 
 La cita del perfil procede de los fragmentos curados de `quotes.js`, no necesariamente de una intervención con asignación NMF al eje seleccionado. Si el eje se selecciona, los términos solo sirven para buscar un ejemplo por coincidencia léxica en esa pequeña muestra; la interfaz lo identifica como ejemplo léxico y no como asignación del NMF. Si no hay coincidencia, se indica que la muestra curada no aporta una cita para ese eje; no se inventa ni se sustituye por una afirmación sobre la persona.
 
@@ -238,8 +245,8 @@ La cita del perfil procede de los fragmentos curados de `quotes.js`, no necesari
 
 - **IV → V:** el texto enlaza la demostración del método con la orientación anual del corpus completo.
 - **Panorama → voz:** la nota del gráfico invita a bajar a la composición temática del discurso individual.
-- **Perfil → reunión:** el botón «Abrir esta intervención en la reunión» conserva fecha, persona e identificador de la cita; el navegador destaca la reunión y el fragmento correspondiente.
-- **Voz → acta:** el lector puede abrir la fuente oficial desde el perfil o el navegador. La interfaz distingue cita seleccionada, muestra curada y corpus analítico completo.
+- El perfil muestra la señal textual en su propio ámbito; la evidencia compacta posterior aporta fecha, voz, cita y enlace directo al acta cuando la fuente oficial está disponible.
+- **Voz → acta:** la etapa final muestra una sola cita atribuida, fecha y enlace oficial; no fuerza un navegador con listados/filtros repetidos.
 - **Perfil → cita:** los términos se buscan solo en la muestra de citas curadas y se identifican como coincidencias léxicas, nunca como asignación NMF a la intervención; sin coincidencia no se muestra una cita genérica como si perteneciera al tema.
 - **V → cierre:** el cierre recuerda que la lectura agregada debe volver a la evidencia atribuida y termina con citas/fuentes del corpus.
 
