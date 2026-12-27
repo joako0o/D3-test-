@@ -105,6 +105,12 @@ test('la fila no decidible de FASE_2 queda fuera del H/D/N analizable', () => {
   assert.equal(predictions.filter((row) => row.relevant === '0' && row.damaged === 'True').length, 8, 'the 8 damaged rows account for the difference between summary counts and v3 predictions');
 });
 
+test('the requested footer is removed without leaving visible metadata', () => {
+  const html = read('index.html');
+  assert.doesNotMatch(html, /<footer class="footer"[\s\S]*?<\/footer>/i);
+  assert.doesNotMatch(html, /class="footer-sep"/);
+});
+
 test('el arco de actos en index.html sigue docs/NARRATIVA.md', () => {
   const html = read('index.html');
   const ids = [...html.matchAll(/<section[^>]*\bid="([^"]+)"/g)].map((m) => m[1]);
