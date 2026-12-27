@@ -320,8 +320,8 @@ checks.push([
    secciones con contenido en el DOM. */
 checks.push([`d3 cargado a pedido: ${w.d3 ? 'ok' : 'NO'}`, !!w.d3]);
 checks.push([
-  `navegador de actas construido (${w.document.querySelectorAll('#actsList .act-list-item').length} actas)`,
-  w.document.querySelectorAll('#actsList .act-list-item').length > 0,
+  `cita atribuida con enlace oficial disponible: ${w.document.querySelector('#activeMeetingSourceLink[href]') ? 'sí' : 'sin cita de perfil seleccionada'}`,
+  !!w.document.querySelector('#activeMeetingEvidence') && !!w.document.querySelector('#activeActSourceLink'),
 ]);
 checks.push([
   `línea de tiempo construida (${w.document.querySelectorAll('#timelineContainer *').length} nodos)`,

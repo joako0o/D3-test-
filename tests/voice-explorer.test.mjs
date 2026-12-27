@@ -21,16 +21,15 @@ function createExplorer() {
     <div id="voiceDetailEmpty"></div><div id="voiceDetailContent" hidden>
       <h2 id="voiceDetailName"></h2><p id="voiceDetailMeta"></p><p id="voiceDetailSummary"></p>
       <blockquote id="voiceDetailQuote"></blockquote><cite id="voiceDetailCitation"></cite>
-      <button id="voiceDetailOpen"></button><p id="voiceDetailCorpus"></p>
-      <a id="voiceDetailSource"></a>
+      <button id="voiceDetailOpen"></button><p id="voiceDetailCorpus"></p><a id="voiceDetailSource"></a>
     </div>
     <button id="voiceProfileOpen"></button>
     <div id="voiceProfilePanel" class="voice-profile-panel" role="dialog" aria-modal="true" aria-labelledby="voiceProfileTitle" aria-describedby="voiceProfileInstructions" hidden>
       <div data-voice-profile-close></div><section class="voice-profile-dialog">
         <p id="voiceProfileInstructions"></p><button id="voiceProfileClose"></button>
         <h2 id="voiceProfileTitle"></h2><p id="voiceProfileSubtitle"></p>
-        <svg id="voiceRadar" aria-labelledby="voiceRadarTitle voiceRadarDesc"><title id="voiceRadarTitle"></title><desc id="voiceRadarDesc"></desc></svg>
-        <div id="voiceTopicList"></div><blockquote id="voiceProfileEvidenceQuote"></blockquote>
+        <p class="voice-topic-legend" id="voiceTopicLegend"></p>
+        <div id="voiceTopicList"></div><div id="voiceTopicOther"></div><blockquote id="voiceProfileEvidenceQuote"></blockquote>
         <cite id="voiceProfileEvidenceCitation"></cite><a id="voiceProfileSource" hidden></a>
         <button id="voiceProfileExploreAct"></button>
       </section>
@@ -64,7 +63,7 @@ function restoreGlobals(previous) {
   }
 }
 
-test('profile dialog exposes a seven-axis NMF radar, descriptive sample, and traced quote', () => {
+test('profile dialog exposes six comparable FASE_2 axes, a separate residual, and traced quote', () => {
   const { window, previous } = createExplorer();
   try {
     const { document } = window;
@@ -77,8 +76,21 @@ test('profile dialog exposes a seven-axis NMF radar, descriptive sample, and tra
     assert.equal(panel.getAttribute('aria-hidden'), 'false');
     assert.equal(document.activeElement.id, 'voiceProfileClose');
     assert.equal(document.getElementById('voiceProfileTitle').textContent, 'Enrique Marshall Rivera');
-    assert.equal(document.querySelectorAll('.voice-topic-row').length, 7);
-    assert.ok(document.getElementById('voiceRadarDesc').textContent.includes('no califica'));
+    assert.equal(document.querySelectorAll('.voice-topic-row').length, 6);
+    assert.equal(document.querySelectorAll('#voiceRadar').length, 0, 'the broad residual-axis radar is removed');
+    const topicRows = [...document.querySelectorAll('.voice-topic-row')];
+    assert.equal(topicRows.length, 6);
+    assert.equal(topicRows.filter((row) => row.getAttribute('aria-pressed') === 'true').length, 0);
+    assert.ok(topicRows.every((row) => row.querySelector('.voice-topic-reference')));
+    const legend = read('index.html').match(/<p class="voice-topic-legend"[^>]*>([\s\S]*?)<\/p>/)?.[1] || '';
+    assert.match(legend, /la cita vinculada al perfil es de la misma voz/i);
+    assert.ok(topicRows.every((row) => !row.querySelector('.voice-topic-terms').textContent.includes('cita temática no atribuida')));
+    const otherDetails = document.querySelector('.voice-topic-other-details');
+    assert.ok(otherDetails, 'excluded components have their own disclosure');
+    assert.equal(otherDetails.querySelectorAll('[data-topic-component]').length, 6);
+    assert.ok([...otherDetails.querySelectorAll('.voice-topic-other-track i')].some((bar) => parseFloat(bar.style.width) > 0));
+    assert.match(otherDetails.querySelector('summary').textContent, /Otros componentes · 6/);
+    assert.match(otherDetails.textContent, /no se suman como un solo eje/i);
     assert.ok(document.getElementById('voiceProfileSubtitle').textContent.includes('muestra curada visible'));
     assert.match(document.getElementById('voiceProfileSource').href, /^https:\/\/www\.bcentral\.cl\//);
     assert.equal(document.getElementById('voiceProfileExploreAct').hidden, false);
@@ -111,6 +123,12 @@ test('profile dialog traps Tab, closes with Escape, and restores focus', async (
     opener.focus();
     opener.click();
     const panel = document.getElementById('voiceProfilePanel');
+    const summary = document.querySelector('.voice-topic-other-details summary');
+    assert.ok(summary, 'the Other disclosure has an accessible keyboard summary');
+    assert.equal(summary.tabIndex, 0);
+    assert.ok(summary.offsetParent || summary.getClientRects().length || window.getComputedStyle(summary).display !== 'none');
+    const topicRow = document.querySelector('.voice-topic-row');
+    assert.ok(topicRow, 'a topic row is interactive');
     const last = document.getElementById('voiceProfileExploreAct');
     last.focus();
     const tab = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true });
@@ -128,7 +146,7 @@ test('profile dialog traps Tab, closes with Escape, and restores focus', async (
   }
 });
 
-test('profile action carries the exact meeting and quote identifiers to the act browser', async () => {
+test('profile action emits the exact meeting and quote IDs for compact evidence', async () => {
   const { window, previous } = createExplorer();
   try {
     const { document } = window;
@@ -141,7 +159,7 @@ test('profile action carries the exact meeting and quote identifiers to the act 
     await new Promise((resolve) => window.setTimeout(resolve, 360));
     assert.deepEqual(JSON.parse(JSON.stringify(received)), expected);
     assert.ok(received.date && received.quoteId);
-    assert.deepEqual(JSON.parse(JSON.stringify(window.__pendingVoiceEvidence)), expected);
+    assert.equal(window.__pendingVoiceEvidence, undefined, 'the handoff uses the event and has no stale global state');
   } finally {
     restoreGlobals(previous);
     window.close();

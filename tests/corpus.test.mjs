@@ -12,6 +12,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { JSDOM } from 'jsdom';
+import { renderAnnualDetail, bindAnnualPointInteractions, getTimelineNote, getAnnualComposition } from '../js/sections/timeline.js';
+import { renderCompactMeetingEvidence, initActBrowser } from '../js/sections/act-browser.js';
 import { wrapQuote, isComunicado } from '../js/core/utils.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -105,10 +107,149 @@ test('la fila no decidible de FASE_2 queda fuera del H/D/N analizable', () => {
   assert.equal(predictions.filter((row) => row.relevant === '0' && row.damaged === 'True').length, 8, 'the 8 damaged rows account for the difference between summary counts and v3 predictions');
 });
 
+test('the voice profile keeps only the six FASE_2 axes and discloses excluded components separately', () => {
+  const corpus = loadCorpus();
+  const actor = corpus.actores.find((item) => item.actor === 'Enrique Marshall Rivera');
+  const axes = actor.perfilTematico.ejes;
+  assert.equal(axes.length, 6);
+  assert.ok(Math.abs(axes.reduce((sum, axis) => sum + axis.prop, 0) - 1) < 0.001);
+  assert.deepEqual(axes.map((axis) => axis.id), [
+    'actividad_demanda_ciclo',
+    'mercado_laboral_empleo',
+    'inflacion_expectativas_meta',
+    'entorno_externo_commodities_economias',
+    'tipo_cambio_real_nominal',
+    'tasas_interes_plazos',
+  ]);
+  assert.equal(actor.perfilTematico.otrosComponentes.reduce((sum, topic) => sum + topic.proporcionSobre14, 0), actor.perfilTematico.otrosProp);
+  assert.ok(Math.abs(actor.perfilTematico.otrosProp - 0.2457) < 0.0001, 'the residual keeps its original fourteen-topic denominator, separate from six-axis normalization');
+  assert.equal(actor.perfilTematico.otrosComponentes.length, 6);
+  assert.deepEqual(actor.perfilTematico.otrosComponentes.map((item) => item.id), [
+    'tema_nmf_04', 'tema_nmf_05', 'tema_nmf_06', 'tema_nmf_07', 'tema_nmf_11', 'tema_nmf_14',
+  ]);
+  const radarCsv = read('data/fase-2/resultados/analisis_descriptivo/radar_tematico_actores.csv');
+  const rows = radarCsv.trim().split(/\r?\n/);
+  const header = rows[0].split(',');
+  const data = rows.slice(1).map((line) => line.split(','));
+  const councilRows = data.filter((columns) => columns[header.indexOf('tipo_actor')] === 'miembro_consejo'
+    && columns[header.indexOf('actor')] === actor.actor);
+  for (const axis of axes) {
+    const source = councilRows.find((columns) => columns[header.indexOf('eje_radar')] === axis.id);
+    assert.ok(source, `FASE_2 provides canonical radar row ${axis.id}`);
+    assert.ok(Math.abs(axis.indiceBase100 - Number(source[header.indexOf('indice_especializacion_base100')])) < 0.11);
+    assert.ok(Math.abs(axis.proporcionCorpus - Number(source[header.indexOf('proporcion_corpus')])) < 0.00011);
+  }
+});
+
 test('the requested footer is removed without leaving visible metadata', () => {
   const html = read('index.html');
   assert.doesNotMatch(html, /<footer class="footer"[\s\S]*?<\/footer>/i);
   assert.doesNotMatch(html, /class="footer-sep"/);
+});
+
+test('compact meeting evidence keeps date, meeting/fragment signal distinction, attribution and original source', () => {
+  const { window } = new JSDOM(`<!doctype html><section id="compact">
+    <h3 id="activeMeetingDate"></h3><p id="activeMeetingMeta"></p>
+    <p id="activeMeetingSignal"></p><blockquote id="activeMeetingQuote"></blockquote>
+    <cite id="activeMeetingCitation"></cite><a id="activeActSourceLink"></a>
+  </section>`);
+  const documentRef = window.document;
+  renderCompactMeetingEvidence(documentRef, {
+    participant: 'Jorge Desormeaux Jiménez',
+    formatted_date: '9 de octubre de 2008',
+    date: '2008-10-09',
+    text: 'La incertidumbre que persiste en torno a la crisis financiera…',
+    source: 'https://www.bcentral.cl/areas/politica-monetaria/reunion-de-politica-monetaria-rpm#RPM-2008-10-09',
+  });
+  assert.equal(documentRef.getElementById('activeMeetingDate').textContent, '9 de octubre de 2008');
+  assert.equal(documentRef.getElementById('activeMeetingMeta').textContent, 'Acta de Reunión de Política Monetaria');
+  assert.equal(documentRef.getElementById('activeMeetingSignal').textContent, '');
+  assert.match(documentRef.getElementById('activeMeetingQuote').textContent, /incertidumbre que persiste/);
+  assert.match(documentRef.getElementById('activeMeetingCitation').textContent, /Jorge Desormeaux Jiménez/);
+  assert.match(documentRef.getElementById('activeActSourceLink').href, /^https:\/\/www\.bcentral\.cl\/.*#RPM-2008-10-09$/);
+  assert.equal(documentRef.getElementById('activeActSourceLink').hidden, false);
+  window.close();
+});
+
+test('compact evidence initializes from profile quote handoff and updates from later profile events', () => {
+  const { window } = new JSDOM(`<!doctype html><article id="activeMeetingEvidence">
+    <h3 id="activeMeetingDate"></h3><p id="activeMeetingMeta"></p>
+    <blockquote id="activeMeetingQuote"></blockquote><cite id="activeMeetingCitation"></cite>
+    <a id="activeActSourceLink"></a>
+  </article>`);
+  const quote = {
+    id: 'RPM-2009-02-12:2373:1',
+    date: '2009-02-12',
+    formatted_date: '12 de febrero de 2009',
+    participant: 'Enrique Marshall Rivera',
+    text: 'La demanda y la inflación muestran una trayectoria que requiere cautela.',
+    source: 'https://www.bcentral.cl/areas/politica-monetaria/reunion-de-politica-monetaria-rpm#RPM-2009-02-12',
+  };
+  window.__pendingVoiceEvidence = { date: quote.date, quoteId: quote.id, participant: quote.participant };
+  initActBrowser({ quotes: [quote], windowRef: window });
+  assert.equal(window.document.getElementById('activeMeetingDate').textContent, quote.formatted_date);
+  assert.match(window.document.getElementById('activeMeetingQuote').textContent, /demanda y la inflación/);
+  assert.match(window.document.getElementById('activeMeetingCitation').textContent, /Enrique Marshall Rivera/);
+  assert.match(window.document.getElementById('activeActSourceLink').href, /#RPM-2009-02-12$/);
+  assert.equal(window.__pendingVoiceEvidence, null);
+
+  const nextQuote = { ...quote, id: 'RPM-2009-03-12:2438:2', date: '2009-03-12', formatted_date: '12 de marzo de 2009', text: 'El Consejo acordó reducir la tasa de política monetaria.' };
+  const bothQuotes = [quote, nextQuote];
+  const { window: updatedWindow } = new JSDOM(`<!doctype html><article id="activeMeetingEvidence">
+    <h3 id="activeMeetingDate"></h3><p id="activeMeetingMeta"></p>
+    <blockquote id="activeMeetingQuote"></blockquote><cite id="activeMeetingCitation"></cite>
+    <a id="activeActSourceLink"></a>
+  </article>`);
+  initActBrowser({ quotes: bothQuotes, windowRef: updatedWindow });
+  updatedWindow.dispatchEvent(new updatedWindow.CustomEvent('open-act-date', { detail: { date: nextQuote.date, quoteId: nextQuote.id } }));
+  assert.equal(updatedWindow.document.getElementById('activeMeetingDate').textContent, nextQuote.formatted_date);
+  assert.match(updatedWindow.document.getElementById('activeMeetingQuote').textContent, /acordó reducir la tasa/);
+  assert.match(updatedWindow.document.getElementById('activeActSourceLink').href, /#RPM-2009-02-12$/);
+  updatedWindow.close();
+});
+
+test('compact evidence initializes with a source from the currently selected voice', () => {
+  const { window } = new JSDOM(`<!doctype html><article id="activeMeetingEvidence">
+    <h3 id="activeMeetingDate"></h3><p id="activeMeetingMeta"></p>
+    <blockquote id="activeMeetingQuote"></blockquote><cite id="activeMeetingCitation"></cite>
+    <a id="activeActSourceLink"></a>
+  </article><h3 id="voiceDetailName">Enrique Marshall Rivera</h3>`);
+  const quotes = [
+    {
+      id: 'RPM-2007-06-14:1306:1', date: '2007-06-14', formatted_date: '14 de junio de 2007',
+      participant: 'Jorge Desormeaux Jiménez', text: 'Cita de Jorge.',
+      source: 'https://www.bcentral.cl/areas/politica-monetaria/reunion-de-politica-monetaria-rpm#RPM-2007-06-14',
+    },
+    {
+      id: 'RPM-2009-02-12:2373:1', date: '2009-02-12', formatted_date: '12 de febrero de 2009',
+      participant: 'Enrique Marshall Rivera', text: 'Cita seleccionada de Enrique.',
+      source: 'https://www.bcentral.cl/areas/politica-monetaria/reunion-de-politica-monetaria-rpm#RPM-2009-02-12',
+    },
+  ];
+  initActBrowser({ quotes, windowRef: window });
+  assert.equal(window.document.getElementById('activeMeetingCitation').textContent, '— Enrique Marshall Rivera, 12 de febrero de 2009');
+  assert.match(window.document.getElementById('activeMeetingQuote').textContent, /Cita seleccionada de Enrique/);
+  assert.match(window.document.getElementById('activeActSourceLink').href, /#RPM-2009-02-12$/);
+  window.close();
+});
+
+test('compact evidence clears stale content and rejects non-official source URLs', () => {
+  const { window } = new JSDOM(`<!doctype html><section id="compact">
+    <h3 id="activeMeetingDate"></h3><p id="activeMeetingMeta"></p>
+    <p id="activeMeetingSignal"></p><blockquote id="activeMeetingQuote"></blockquote>
+    <cite id="activeMeetingCitation"></cite><a id="activeActSourceLink"></a>
+  </section>`);
+  const documentRef = window.document;
+  renderCompactMeetingEvidence(documentRef, {
+    participant: 'persona', formatted_date: '9 de octubre de 2008', date: '2008-10-09',
+    text: 'Texto atribuido', source: 'https://evil.example/acta',
+  });
+  assert.equal(documentRef.getElementById('activeActSourceLink').hidden, true);
+  assert.equal(documentRef.getElementById('activeActSourceLink').getAttribute('href'), null);
+  renderCompactMeetingEvidence(documentRef, null);
+  assert.equal(documentRef.getElementById('activeMeetingDate').textContent, '—');
+  assert.equal(documentRef.getElementById('activeMeetingQuote').textContent, 'Selecciona una intervención atribuida en el perfil para ver su acta.');
+  window.close();
 });
 
 test('el arco de actos en index.html sigue docs/NARRATIVA.md', () => {
@@ -126,6 +267,174 @@ test('el arco de actos en index.html sigue docs/NARRATIVA.md', () => {
     'las secciones están fuera de orden'
   );
 });
+
+test('compact evidence replaces the meeting browser in the default reading path', () => {
+  const html = read('index.html');
+  const stageStart = html.indexOf('id="stageActs"');
+  const stageEnd = html.indexOf('id="stageClosing"');
+  const stage = html.slice(stageStart, stageEnd);
+  assert.ok(stage.includes('id="activeMeetingDate"'));
+  assert.ok(stage.includes('id="activeMeetingQuote"'));
+  assert.ok(stage.includes('id="activeMeetingCitation"'));
+  assert.ok(stage.includes('id="activeActSourceLink"'));
+  assert.ok(!stage.includes('id="actsBrowser"'), 'the act browser is removed, not merely hidden in a disclosure');
+  assert.ok(!stage.includes('id="actsList"'));
+  assert.ok(!stage.includes('id="actYearFilter"'));
+  assert.match(stage, /blockquote id="activeMeetingQuote"/);
+});
+
+test('annual composition chart uses the analyzable H/D/N total as denominator for each year', () => {
+  const years = loadCorpus().anios;
+  const composition = getAnnualComposition(years);
+  const year2005 = composition.find((row) => row.year === 2005);
+  const year2009 = composition.find((row) => row.year === 2009);
+  assert.equal(year2005.total, 675);
+  assert.equal(year2005.hawkish, 113);
+  assert.equal(year2005.dovish, 0);
+  assert.equal(year2005.neutral, 562);
+  assert.ok(Math.abs(year2005.shares.hawkish - 113 / 675) < 0.000001);
+  assert.equal(year2009.total, 1093);
+  assert.equal(year2009.dovish, 91);
+  assert.ok(Math.abs(Object.values(year2009.shares).reduce((sum, share) => sum + share, 0) - 1) < 0.000001);
+  assert.equal(years.reduce((sum, row) => sum + row.n, 0), loadCorpus().resumen.filasValidas);
+});
+
+test('annual composition chart normalizes safely when a year row is empty', () => {
+  const [year] = getAnnualComposition([{ anio: 2026, n: 0, h: 0, d: 0, n_: 0 }]);
+  assert.deepEqual(year.shares, { hawkish: 0, dovish: 0, neutral: 0 });
+});
+
+test('annual explanatory note uses analyzable rows, not raw archive size, and avoids unsupported annotation', () => {
+  const corpus = loadCorpus();
+  const note = getTimelineNote(corpus.resumen);
+  assert.ok(note.includes('9.724 intervenciones clasificables'));
+  assert.ok(note.includes('9.725 filas'));
+  assert.ok(note.includes('1 no decidible queda fuera'));
+  assert.ok(note.includes('señal textual, no una medición de la decisión efectiva'));
+  assert.ok(note.includes('91,2 %'), 'neutral share uses 8,865 / 9,724, not the raw archive size');
+  assert.equal(corpus.anios.reduce((sum, row) => sum + row.n, 0), corpus.resumen.filasValidas);
+  const timeline = read('js/sections/timeline.js');
+  const html = read('index.html');
+  assert.doesNotMatch(timeline, /Crisis financiera externa/, 'the 2008 annotation needs a cited source before use');
+  assert.match(html, /aria-label="Composición anual H\/D\/N: hawkish es dorado, dovish azul y neutral gris/i);
+  assert.match(html, /id="timelineYearSelect"/);
+  assert.ok(timeline.includes('aria-pressed'), 'the chart points expose selected state accessibly');
+});
+
+test('annual detail renders exact yearly counts and accessible H/D/N composition', () => {
+  const { window } = new JSDOM(`<!doctype html><section id="detail" aria-live="polite" aria-atomic="true">
+    <strong id="timelineSelectedYear"></strong><p id="timelineSelectedSummary"></p>
+    <div><i id="timelineHawkish"></i><i id="timelineDovish"></i><i id="timelineNeutral"></i></div>
+    <p id="timelineCompositionText"></p>
+  </section>`);
+  const row = loadCorpus().anios.find((item) => item.anio === 2009);
+  const chartRow = {
+    year: row.anio,
+    total: row.n,
+    h: row.h,
+    d: row.d,
+    n_: row.n_,
+    reuniones: row.reuniones,
+    value: row.tono,
+  };
+  renderAnnualDetail(window.document, chartRow);
+  assert.equal(window.document.getElementById('timelineSelectedYear').textContent, '2009');
+  assert.match(window.document.getElementById('timelineSelectedSummary').textContent, /1\.093 intervenciones/);
+  assert.match(window.document.getElementById('timelineCompositionText').textContent, /Hawkish 4/);
+  assert.match(window.document.getElementById('timelineCompositionText').textContent, /Dovish 91/);
+  assert.match(window.document.getElementById('timelineCompositionText').textContent, /Neutral 998/);
+  assert.equal(window.document.querySelector('#timelineHawkish').style.width, `${4 / 1093 * 100}%`);
+  window.close();
+});
+
+test('annual detail accepts chart rows and synchronizes the selected year and signal', () => {
+  const { window } = new JSDOM(`<!doctype html><select id="timelineYearSelect"><option value="2005">2005</option><option value="2009">2009</option></select>
+    <strong id="timelineSelectedYear"></strong><p id="timelineSelectedSummary"></p>
+    <i id="timelineHawkish"></i><i id="timelineDovish"></i><i id="timelineNeutral"></i>
+    <p id="timelineCompositionText"></p>`);
+  const row = { year: 2009, value: -0.08, total: 1093, h: 4, d: 91, n_: 998, reuniones: 12 };
+  renderAnnualDetail(window.document, row);
+  assert.equal(window.document.getElementById('timelineSelectedYear').textContent, '2009');
+  assert.equal(window.document.getElementById('timelineYearSelect').value, '2009');
+  assert.match(window.document.getElementById('timelineSelectedSummary').textContent, /−0,080/);
+  assert.equal(window.document.getElementById('timelineDovish').style.width, `${91 / 1093 * 100}%`);
+  window.close();
+});
+
+test('native year selector updates annual detail through the same selection handler', () => {
+  const { window } = new JSDOM('<!doctype html><select id="timelineYearSelect"><option value="2005">2005</option><option value="2006">2006</option></select><svg><circle></circle><circle></circle></svg>');
+  const points = [...window.document.querySelectorAll('circle')];
+  const rows = [{ year: 2005 }, { year: 2006 }];
+  const selected = [];
+  bindAnnualPointInteractions(points, rows, (row) => selected.push(row.year));
+  const selector = window.document.getElementById('timelineYearSelect');
+  selector.value = '2006';
+  selector.dispatchEvent(new window.Event('change', { bubbles: true }));
+  assert.deepEqual(selected, [2005, 2006]);
+  assert.equal(points[1].getAttribute('aria-pressed'), 'true');
+  assert.equal(points[1].getAttribute('tabindex'), '0');
+  assert.equal(points[0].getAttribute('aria-pressed'), 'false');
+  window.close();
+});
+
+test('annual composition buttons and signal points remain one synchronized selection', () => {
+  const { window } = new JSDOM('<!doctype html><select id="timelineYearSelect"><option value="2005">2005</option><option value="2006">2006</option></select><svg><circle></circle><circle></circle></svg><div><button></button><button></button></div>');
+  const circles = [...window.document.querySelectorAll('circle')];
+  const bars = [...window.document.querySelectorAll('button')];
+  const rows = [{ year: 2005 }, { year: 2006 }];
+  const selected = [];
+  bindAnnualPointInteractions([circles, bars], rows, (row) => selected.push(row.year), 2005);
+  bars[1].click();
+  assert.deepEqual(selected, [2005, 2006]);
+  assert.equal(circles[1].getAttribute('aria-pressed'), 'true');
+  assert.equal(bars[1].getAttribute('aria-pressed'), 'true');
+  assert.equal(window.document.getElementById('timelineYearSelect').value, '2006');
+  window.close();
+});
+
+test('annual chart rebuild preserves the currently selected year after a viewport resize', () => {
+  const { window } = new JSDOM('<!doctype html><select id="timelineYearSelect"><option value="2005">2005</option><option value="2006">2006</option></select><svg id="plot"><circle></circle><circle></circle></svg>');
+  const rows = [{ year: 2005 }, { year: 2006 }];
+  const selector = window.document.getElementById('timelineYearSelect');
+  const initialSelection = [];
+  bindAnnualPointInteractions([...window.document.querySelectorAll('circle')], rows, (row) => initialSelection.push(row.year));
+  selector.value = '2006';
+  selector.dispatchEvent(new window.Event('change', { bubbles: true }));
+
+  const plot = window.document.getElementById('plot');
+  plot.replaceChildren(window.document.createElementNS('http://www.w3.org/2000/svg', 'circle'), window.document.createElementNS('http://www.w3.org/2000/svg', 'circle'));
+  const restoredSelection = [];
+  bindAnnualPointInteractions([...plot.querySelectorAll('circle')], rows, (row) => restoredSelection.push(row.year), selector.value);
+
+  assert.deepEqual(initialSelection, [2005, 2006]);
+  assert.deepEqual(restoredSelection, [2006]);
+  assert.equal(selector.value, '2006');
+  assert.equal(plot.querySelectorAll('circle')[1].getAttribute('aria-pressed'), 'true');
+  assert.equal(plot.querySelectorAll('circle')[0].getAttribute('tabindex'), '-1');
+  window.close();
+});
+
+test('annual pointer composition and keyboard selection work without breaking scroll-scrub', () => {
+  const { window } = new JSDOM('<!doctype html><div id="points"><button></button><button></button><button></button></div>');
+  const points = [...window.document.querySelectorAll('button')];
+  const rows = [2005, 2006, 2007].map((anio) => ({ anio }));
+  const selected = [];
+  bindAnnualPointInteractions(points, rows, (row) => selected.push(row.anio));
+  points[1].dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
+  assert.deepEqual(selected, [2005, 2006]);
+  assert.equal(points[1].getAttribute('aria-pressed'), 'true');
+  assert.equal(points[1].getAttribute('tabindex'), '0');
+  assert.equal(points[0].getAttribute('tabindex'), '-1');
+  points[1].dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }));
+  assert.deepEqual(selected, [2005, 2006, 2007]);
+  assert.equal(window.document.activeElement, points[2]);
+  assert.equal(points[2].getAttribute('aria-pressed'), 'true');
+  points[2].dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Home', bubbles: true, cancelable: true }));
+  assert.deepEqual(selected, [2005, 2006, 2007, 2005]);
+  assert.equal(window.document.activeElement, points[0]);
+  window.close();
+});
+
 
 test('después del Acto IV el lector sigue el hilo: panorama, voz y su evidencia', () => {
   const html = read('index.html').replace(/<!--[\s\S]*?-->/g, '');
@@ -161,20 +470,23 @@ test('new post-Act-IV narration preserves the historical Act IV notes and all ma
   const html = read('index.html');
   const results = html.slice(html.indexOf('id="stageResults"'), html.indexOf('id="stageVoices"'));
   assert.ok(results.includes('una no decidible') && results.includes('9.724 analizables'), 'separate the 9,725 raw rows from valid H/D/N rows');
-  assert.ok(results.includes('No mostramos aquí un reparto agregado') && results.includes('pred_relevancia_v3') && results.includes('discrepan y requieren reconciliación'), 'do not collapse the inconsistent relevance counts into a single reported partition');
+  assert.ok(results.includes('Las fuentes de relevancia discrepan') && results.includes('no mostramos un reparto agregado') && results.includes('reconciliar su definición'), 'do not collapse the inconsistent relevance counts into a single reported partition');
   assert.ok(results.includes('9.725 filas'));
   const voices = html.slice(html.indexOf('id="stageVoices"'), html.indexOf('id="stageClosing"'));
-  assert.ok(voices.includes('class="voice-profile-phase"') && voices.includes('class="voice-evidence-phase stage-acts"'));
+  assert.ok(voices.includes('id="activeMeetingDate"') && voices.includes('id="activeMeetingQuote"') && voices.includes('id="activeActSourceLink"'), 'the compact evidence keeps the date, attributed quote and direct source link');
+  assert.doesNotMatch(voices, /id="actsList"|id="actYearFilter"|id="actEvidenceList"/, 'the default Act V no longer renders an acts browser or its repeated filters/list');
   const profileMarkup = html.slice(html.indexOf('id="voiceProfilePanel"'), html.indexOf('id="canvas"'));
-  assert.ok(profileMarkup.includes('id="voiceRadar" viewBox="0 0 320 270" role="img" aria-labelledby="voiceRadarTitle voiceRadarDesc"'), 'radar must have accessible title and description that JS refreshes per voice');
+  assert.ok(profileMarkup.includes('id="voiceTopicList"') && profileMarkup.includes('id="voiceTopicOther"'));
+  assert.match(profileMarkup, /id="voiceTopicLegend"[^>]*>[\s\S]*la cita vinculada al perfil es de la misma voz/i);
+  assert.doesNotMatch(profileMarkup, /id="voiceRadar"/);
   assert.match(read('css/19-stage-closing.css'), /min-height:\s*\d+vh/);
   assert.match(read('css/17-stage-timeline.css'), /min-height:\s*270vh/, 'annual profile pin gets a 1.7-viewport chart runway instead of a near-instant pass');
   assert.match(read('css/16-stage-voices.css'), /\.voice-profile-phase\s*\{[^}]*height:\s*180vh/s);
   assert.match(read('css/16-stage-voices.css'), /\.voice-evidence-phase\s*\{[^}]*height:\s*180vh/s, 'profile and evidence get comparable visual dwell');
   const appMarkup = read('index.html');
-  assert.equal((appMarkup.match(/js\/app\.js\?v=126/g) || []).length, 2, 'preload and module script use the same fresh app bundle version');
+  assert.equal((appMarkup.match(/js\/app\.js\?v=131/g) || []).length, 2, 'preload and module script use the same fresh app bundle version');
   assert.ok(!appMarkup.includes('js/app.js?v=102'), 'no stale module app version remains in HTML');
-  assert.equal((appMarkup.match(/css\/bundle\.css\?v=125/g) || []).length, 1, 'HTML points to the freshly rebuilt stylesheet bundle');
+  assert.equal((appMarkup.match(/css\/bundle\.css\?v=133/g) || []).length, 1, 'HTML points to the freshly rebuilt stylesheet bundle');
   for (const section of ['#stageResults', '#stageTimeline', '.voice-profile-phase', '#stageActs']) {
     assert.ok(read('js/main.js').includes(section), `animation choreography includes ${section}`);
   }
@@ -188,19 +500,20 @@ test('FASE_2 voice explorer uses the audited six axes plus an explicit residual,
   assert.equal(eligible.length, 9);
   assert.ok(eligible.every((actor) => actor.radar.length === 6));
   assert.ok(eligible.every((actor) => actor.temas.length === 14));
-  assert.ok(eligible.every((actor) => actor.perfilTematico.ejes.length === 7));
+  assert.ok(eligible.every((actor) => actor.perfilTematico.ejes.length === 6));
   const axes = eligible[0].perfilTematico.ejes;
-  assert.equal(axes.filter((axis) => axis.id === 'otros_temas').length, 1);
-  assert.equal(axes.find((axis) => axis.id === 'otros_temas').componentes.length, 6);
-  assert.equal(new Set(axes.flatMap((axis) => axis.componentes)).size, 14, 'all 14 audited NMF topics are represented exactly once');
-  assert.deepEqual(axes.find((axis) => axis.id === 'otros_temas').componentes.sort(), ['tema_nmf_04', 'tema_nmf_05', 'tema_nmf_06', 'tema_nmf_07', 'tema_nmf_11', 'tema_nmf_14']);
+  assert.equal(eligible[0].perfilTematico.otrosComponentes.length, 6);
+  assert.equal(new Set(axes.flatMap((axis) => axis.componentes)).size, 8, 'selected axes only expose the eight components FASE_2 assigns to comparable economic axes');
   for (const actor of eligible) {
-    const sum = actor.perfilTematico.ejes.reduce((total, axis) => total + axis.prop, 0);
-    assert.ok(Math.abs(sum - 1) < 0.002, `${actor.actor} thematic profile must retain all topics including Other`);
+    const sixAxisSum = actor.perfilTematico.ejes.reduce((total, axis) => total + axis.prop, 0);
+    assert.ok(Math.abs(sixAxisSum - 1) < 0.002, `${actor.actor} six-axis proportions normalize within the comparable profile`);
+    const otherShare = actor.perfilTematico.otrosComponentes.reduce((sum, topic) => sum + topic.proporcionSobre14, 0);
+    assert.ok(Math.abs(otherShare - actor.perfilTematico.otrosProp) < 0.001, `${actor.actor} excluded component shares reconstruct the residual NMF mass`);
+    assert.equal(actor.perfilTematico.otrosComponentes.length, 6);
   }
 
   const html = `${read('index.html')}\n${read('js/sections/voice-explorer.js')}\n${read('js/data/corpus.js')}\n${read('scripts/build-web-corpus.py')}`.toLowerCase();
-  assert.ok(html.includes('otros temas'), 'residual topics must remain visible');
+  assert.ok(html.includes('otros componentes'), 'the residual NMF mass remains separately disclosed');
   assert.ok(html.includes('énfasis temático'), 'the chart must be described as thematic emphasis');
   assert.ok(html.includes('no miden habilidad'), 'the display must reject a skill rating interpretation');
   assert.ok(html.includes('reuniones del corpus') && html.includes('muestra curada visible'), 'profile sample size and scope must be visible');
