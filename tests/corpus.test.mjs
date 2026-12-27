@@ -12,7 +12,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { JSDOM } from 'jsdom';
-import { renderAnnualDetail, bindAnnualPointInteractions, getTimelineNote, getAnnualComposition } from '../js/sections/timeline.js';
+import { renderAnnualDetail, bindAnnualPointInteractions, getTimelineNote, getAnnualComposition, annualPointLabel } from '../js/sections/timeline.js';
 import { renderCompactMeetingEvidence, initActBrowser } from '../js/sections/act-browser.js';
 import { wrapQuote, isComunicado } from '../js/core/utils.js';
 
@@ -321,6 +321,17 @@ test('annual explanatory note uses analyzable rows, not raw archive size, and av
   assert.ok(timeline.includes('aria-pressed'), 'the chart points expose selected state accessibly');
 });
 
+test('annual point labels use one accessible name and tooltip text', () => {
+  const row = { year: 2009, value: -0.08, total: 1093, h: 4, d: 91, n_: 998, reuniones: 12 };
+  assert.equal(
+    annualPointLabel(row),
+    '2009: señal textual −0,080 · 1.093 intervenciones (H 4 / D 91 / N 998) · 12 reuniones'
+  );
+  const timeline = read('js/sections/timeline.js');
+  assert.ok(timeline.includes("point.setAttribute('aria-label', annualPointLabel(point.__data__))"));
+  assert.ok(timeline.includes("points.append('title').text(annualPointLabel)"));
+});
+
 test('annual detail renders exact yearly counts and accessible H/D/N composition', () => {
   const { window } = new JSDOM(`<!doctype html><section id="detail" aria-live="polite" aria-atomic="true">
     <strong id="timelineSelectedYear"></strong><p id="timelineSelectedSummary"></p>
@@ -491,9 +502,9 @@ test('new post-Act-IV narration preserves the historical Act IV notes and all ma
   assert.match(read('css/16-stage-voices.css'), /\.voice-profile-phase\s*\{[^}]*height:\s*180vh/s);
   assert.match(read('css/16-stage-voices.css'), /\.voice-evidence-phase\s*\{[^}]*height:\s*180vh/s, 'profile and evidence get comparable visual dwell');
   const appMarkup = read('index.html');
-  assert.equal((appMarkup.match(/js\/app\.js\?v=131/g) || []).length, 2, 'preload and module script use the same fresh app bundle version');
+  assert.equal((appMarkup.match(/js\/app\.js\?v=132/g) || []).length, 2, 'preload and module script use the same fresh app bundle version');
   assert.ok(!appMarkup.includes('js/app.js?v=102'), 'no stale module app version remains in HTML');
-  assert.equal((appMarkup.match(/css\/bundle\.css\?v=133/g) || []).length, 1, 'HTML points to the freshly rebuilt stylesheet bundle');
+  assert.equal((appMarkup.match(/css\/bundle\.css\?v=134/g) || []).length, 1, 'HTML points to the freshly rebuilt stylesheet bundle');
   for (const section of ['#stageResults', '#stageTimeline', '.voice-profile-phase', '#stageActs']) {
     assert.ok(read('js/main.js').includes(section), `animation choreography includes ${section}`);
   }

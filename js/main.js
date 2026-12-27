@@ -924,16 +924,20 @@ manager.onLoad = () => {
      `finally` y no `then` para que un fallo no deje la cortina puesta. */
   Promise.all([warmUpScene(), deferredBootDone()]).finally(() => {
     setTimeout(() => {
-      if (renderer) liftCurtain();
+      /* Sin WebGL no hay escena que esperar, pero el DOM diferido sí debe
+         terminar antes de mostrar el relato simplificado. */
+      liftCurtain();
       armAdaptive(); // el arranque ya no contamina la muestra de fps
-    }, 300);
+    }, renderer ? 300 : 1200);
   });
 };
 manager.onError = (url) => console.warn('Error cargando recurso:', url);
 
 // Loading timeout - show helpful message if loading takes too long
 setTimeout(() => {
-  if (loadEl && !loadEl.classList.contains('hidden')) {
+  /* Sin WebGL el aviso de fallback es correcto; no debe convertirse en un
+     timeout de red que el lector no puede resolver. */
+  if (renderer && loadEl && !loadEl.classList.contains('hidden')) {
     loadEl.innerHTML = '<span style="opacity:.9">La carga est&aacute; tomando m&aacute;s tiempo del esperado. Verifique su conexi&oacute;n a internet.</span>';
   }
 }, 15000);
@@ -984,8 +988,12 @@ loader.load('monedav5-draco.glb', (gltf) => {
   });
   coin.add(model);
 }, undefined, (err) => {
-  console.error('Error cargando GLB:', err);
-  loadEl.innerHTML = '<span style="opacity:.9">No se pudo cargar la moneda</span>';
+  /* Sin renderer el GLB no se usa: no mostrar un error de moneda que
+     contradiga el aviso de versión simplificada. */
+  if (renderer) {
+    console.error('Error cargando GLB:', err);
+    loadEl.innerHTML = '<span style="opacity:.9">No se pudo cargar la moneda</span>';
+  }
   setTimeout(liftCurtain, 1200);
 });
 
@@ -5498,7 +5506,7 @@ objTimeline
    llama una vez a refreshLayout() (al final de este archivo), que recalcula
    todos los trigger contra el documento ya definitivo. */
 deferBoot(async () => {
-  const [{ initTimeline }] = await Promise.all([import('./sections/timeline.js?v=7'), loadD3()]);
+  const [{ initTimeline }] = await Promise.all([import('./sections/timeline.js?v=8'), loadD3()]);
   initTimeline();
 });
 
