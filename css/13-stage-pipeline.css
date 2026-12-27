@@ -524,7 +524,7 @@
 #demoFrame .demo-mark--hawk {
   --herald-lit: 0;
   background: rgba(255, 215, 106, calc(var(--herald-lit) * 0.18));
-  color: color-mix(in srgb, currentColor calc((1 - var(--herald-lit)) * 100%), var(--color-gold));
+  color: color-mix(in srgb, #d9dbe2 calc((1 - var(--herald-lit)) * 100%), var(--color-gold));
   box-shadow: inset 0 -1px 0 rgba(255, 215, 106, var(--herald-lit));
   text-decoration-color: rgba(255, 215, 106, calc(0.35 + var(--herald-lit) * 0.45));
   transition: background 0.35s ease, color 0.35s ease, box-shadow 0.35s ease;
