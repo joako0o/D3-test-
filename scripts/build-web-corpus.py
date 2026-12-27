@@ -29,6 +29,7 @@ from __future__ import annotations
 import csv
 import json
 from pathlib import Path
+from typing import TypedDict
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "data" / "fase-2"
@@ -46,7 +47,23 @@ RADAR_AXES = [
     ("tasas_interes_plazos", "Tasas", "Tasas de interés y plazos"),
 ]
 UNIVERSO = "todas_las_intervenciones"
-TOP_TEMAS_POR_ACTOR = 5
+RADAR_COMPONENTS = {
+    "actividad_demanda_ciclo": ["tema_nmf_01"],
+    "mercado_laboral_empleo": ["tema_nmf_02"],
+    "inflacion_expectativas_meta": ["tema_nmf_09"],
+    "entorno_externo_commodities_economias": ["tema_nmf_03", "tema_nmf_08", "tema_nmf_13"],
+    "tipo_cambio_real_nominal": ["tema_nmf_10"],
+    "tasas_interes_plazos": ["tema_nmf_12"],
+}
+OTHER_AXIS = ("otros_temas", "Otros", "Otros temas del acta")
+
+
+class TopicMeta(TypedDict):
+    nombre: str
+    tipo: str
+    confianza: str
+    peso: float
+    terminos: list[str]
 
 
 def read_csv(path: Path) -> list[dict[str, str]]:
@@ -69,6 +86,30 @@ def r(value: float | None, digits: int = 4) -> float | None:
 
 def main() -> None:
     resumen = json.loads((DESCRIPTIVO / "resumen.json").read_text(encoding="utf-8"))
+    topic_rows = read_csv(DESCRIPTIVO / "topicos_modelo_nmf.csv")
+    topic_meta: dict[str, TopicMeta] = {
+        row["topico_modelo"]: {
+            "nombre": row["nombre_auditado"],
+            "tipo": row["tipo_componente"],
+            "confianza": row["confianza_nombre"],
+            "peso": float(num(row["peso_medio_corpus"], 0.0) if num(row["peso_medio_corpus"], 0.0) is not None else 0.0),
+            "terminos": [term.strip() for term in row["terminos_top20"].split("|")[:5]],
+        }
+        for row in topic_rows
+    }
+    all_topics = set(topic_meta)
+    selected_topics = {topic for topics in RADAR_COMPONENTS.values() for topic in topics}
+    residual_topics = sorted(all_topics - selected_topics)
+    profile_axes = [
+        {"id": axis, "corto": short, "nombre": label}
+        for axis, short, label in RADAR_AXES
+    ] + [{"id": OTHER_AXIS[0], "corto": OTHER_AXIS[1], "nombre": OTHER_AXIS[2]}]
+    corpus_topic_total = sum(float(meta["peso"]) for meta in topic_meta.values())
+    corpus_axis_share = {
+        axis: sum(float(topic_meta[topic]["peso"]) for topic in topics) / corpus_topic_total
+        for axis, topics in RADAR_COMPONENTS.items()
+    }
+    corpus_axis_share[OTHER_AXIS[0]] = sum(float(topic_meta[topic]["peso"]) for topic in residual_topics) / corpus_topic_total
 
     anios = []
     for row in read_csv(DESCRIPTIVO / "orientacion_anio.csv"):
@@ -137,7 +178,6 @@ def main() -> None:
         )
     for lista in temas_por_actor.values():
         lista.sort(key=lambda item: item["ranking"])
-        del lista[TOP_TEMAS_POR_ACTOR:]
 
     meta_por_actor = {row["actor"]: row for row in read_csv(SOURCE / "actores_metadata.csv")}
 
@@ -147,6 +187,33 @@ def main() -> None:
             continue
         actor = row["actor"]
         apta, n_perfil, tipo_perfil, radar_rows = choose_profile(perfiles.get(actor, {}))
+        temas = temas_por_actor.get(actor, [])
+        topic_weights: dict[str, float] = {}
+        for item in temas:
+            topic_id = item.get("topico")
+            weight = item.get("peso")
+            if isinstance(topic_id, str) and isinstance(weight, (int, float)):
+                topic_weights[topic_id] = float(weight)
+        actor_total = sum(topic_weights.values())
+        axis_shares = {}
+        for axis, components in RADAR_COMPONENTS.items():
+            axis_shares[axis] = sum(topic_weights.get(topic, 0.0) for topic in components) / actor_total if actor_total else 0.0
+        axis_shares[OTHER_AXIS[0]] = sum(topic_weights.get(topic, 0.0) for topic in residual_topics) / actor_total if actor_total else 0.0
+        thematic_profile = {
+            "muestra": n_perfil,
+            "minimoComparativo": 100,
+            "aptaRadarComparativo": apta,
+            "ejes": [
+                {
+                    **axis,
+                    "prop": r(axis_shares.get(axis["id"], 0.0)),
+                    "indiceBase100": r(axis_shares.get(axis["id"], 0.0) / corpus_axis_share[axis["id"]] * 100, 1)
+                    if corpus_axis_share[axis["id"]] else None,
+                    "componentes": RADAR_COMPONENTS.get(axis["id"], residual_topics),
+                }
+                for axis in profile_axes
+            ],
+        }
         radar = []
         for key, _short, _long in RADAR_AXES:
             eje = radar_rows.get(key)
@@ -176,20 +243,19 @@ def main() -> None:
                 "apta": apta,
                 "perfil": {"tipo": tipo_perfil, "n": n_perfil},
                 "radar": radar,
-                "temas": temas_por_actor.get(actor, []),
+                "temas": temas,
+                "perfilTematico": thematic_profile,
             }
         )
-    actores.sort(key=lambda item: (-item["n"], item["actor"]))
+    actores.sort(key=lambda item: (-float(item["n"]), str(item["actor"])))
 
     topicos = [
         {
-            "id": row["topico_modelo"],
-            "nombre": row["nombre_auditado"],
-            "tipo": row["tipo_componente"],
-            "confianza": row["confianza_nombre"],
-            "peso": r(num(row["peso_medio_corpus"])),
+            "id": topic_id,
+            **meta,
+            "peso": r(float(meta["peso"])),
         }
-        for row in read_csv(DESCRIPTIVO / "topicos_modelo_nmf.csv")
+        for topic_id, meta in topic_meta.items()
     ]
 
     payload = {
@@ -197,7 +263,10 @@ def main() -> None:
         "universo": UNIVERSO,
         "resumen": {
             "filas": resumen["filas"],
+            "filasValidas": resumen["filas_validas"],
             "relevantes": resumen["relevantes"],
+            "relevantesAnalizables": resumen["relevantes_analizables"],
+            "noDecidibles": resumen["no_decidibles"],
             "reuniones": resumen["reuniones"],
             "actores": resumen["actores"],
             "hawkish": resumen["distribucion_etiqueta_analisis"]["hawkish"],
@@ -221,6 +290,7 @@ def main() -> None:
             {"id": key, "corto": short, "nombre": long}
             for key, short, long in RADAR_AXES
         ],
+        "perfilTematicoEjes": profile_axes,
         "anios": anios,
         "reuniones": reuniones,
         "topicos": topicos,

@@ -76,7 +76,7 @@
        y `npm run check` avisa si quedó viejo. Ver scripts/build-css.mjs y
        css/README.md. Las fuentes siguen siendo self-hosted: sin Google Fonts,
        el render no cambia entre local, CI y producción y funciona offline. -->
-  <link rel="stylesheet" href="css/bundle.css?v=100" />
+  <link rel="stylesheet" href="css/bundle.css?v=122" />
 
   <!-- UNA SOLA ENTRADA DE JS: js/app.js es el bundle de main.js + three.js
        (tree-shaken desde el fuente modular) + addons + core/scene/sections,
@@ -92,7 +92,7 @@
        El <script type=module> real vive al final del <body> (el bundle
        depende de los vendor con `defer`, que se ejecutan en orden de
        documento); aquí solo se ADELANTA la descarga. -->
-  <link rel="modulepreload" href="js/app.js?v=102" />
+  <link rel="modulepreload" href="js/app.js?v=124" />
 
   <!-- Los dos GLB que siempre se usan (moneda y puerta): se empiezan a bajar
        mientras el JS aún se está parseando, no después. La URL (query
@@ -234,26 +234,30 @@
 
   <!-- Perfil temático de una voz: se abre como ficha de exploración, sin
        convertir el stage principal en un dashboard denso. -->
-  <div id="voiceProfilePanel" class="voice-profile-panel" role="dialog" aria-modal="true" aria-labelledby="voiceProfileTitle" hidden>
+  <div id="voiceProfilePanel" class="voice-profile-panel" role="dialog" aria-modal="true" aria-labelledby="voiceProfileTitle" aria-describedby="voiceProfileInstructions" hidden>
     <div class="voice-profile-backdrop" data-voice-profile-close></div>
     <section class="voice-profile-dialog" role="document">
+      <p class="visually-hidden" id="voiceProfileInstructions">Usa Tab para recorrer temas y enlaces. Escape cierra este perfil.</p>
       <button class="voice-profile-close" id="voiceProfileClose" type="button" aria-label="Cerrar perfil de voz">&#10005;</button>
-      <div class="voice-profile-eyebrow">Ficha de perfil · énfasis discursivo</div>
+      <div class="voice-profile-eyebrow">Perfil temático · énfasis relativo</div>
       <h2 class="voice-profile-title" id="voiceProfileTitle"></h2>
       <p class="voice-profile-subtitle" id="voiceProfileSubtitle"></p>
-      <div class="voice-profile-portrait" id="voiceProfilePortrait" hidden></div>
       <div class="voice-profile-grid">
         <div class="voice-radar-wrap">
-          <svg id="voiceRadar" viewBox="0 0 320 270" role="img" aria-label="Gráfico radial del perfil temático"></svg>
+          <svg id="voiceRadar" viewBox="0 0 320 270" role="img" aria-labelledby="voiceRadarTitle voiceRadarDesc"><title id="voiceRadarTitle">Perfil temático de la voz elegida</title><desc id="voiceRadarDesc">Siete ejes construidos con los catorce tópicos NMF. La forma resume proporciones y no evalúa desempeño.</desc></svg>
         </div>
         <div class="voice-topic-list" id="voiceTopicList"></div>
       </div>
       <div class="voice-profile-evidence">
-        <div class="voice-profile-evidence-label">Una intervención que lo muestra</div>
+        <div class="voice-profile-evidence-label">Una cita seleccionada de esta voz</div>
         <blockquote id="voiceProfileEvidenceQuote"></blockquote>
         <cite id="voiceProfileEvidenceCitation"></cite>
+        <div class="voice-profile-evidence-actions">
+          <a id="voiceProfileSource" target="_blank" rel="noopener noreferrer" hidden>Volver a la fuente del acta <span aria-hidden="true">↗</span></a>
+          <button id="voiceProfileExploreAct" type="button" data-date="" data-quote-id="">Abrir esta intervención en la reunión</button>
+        </div>
       </div>
-      <p class="voice-profile-note">Las dimensiones indican presencia temática en los fragmentos disponibles; no miden experiencia, autoridad ni una postura política permanente.</p>
+      <p class="voice-profile-note">Las proporciones resumen los 14 tópicos NMF por intervención en el corpus completo; «Otros temas» reúne los 6 componentes no incorporados a los seis ejes principales. Los nombres son glosas auditadas; no miden habilidad, autoridad, influencia ni una postura permanente. La serie H/D/N usa criterios distintos.</p>
     </section>
   </div>
 
@@ -503,50 +507,47 @@
     </div>
   </section>
 
-  <!-- ═══════ Stage — Portada de Resultados (Acto V) ═══════ -->
-  <!-- Absorbe el antiguo stageCounters (11 años · 132 reuniones · 9.725
-       intervenciones · 55 actores): las dos secciones seguidas repetían la
-       misma rejilla de cifras. Aquí es donde «alcance del corpus» significa
-       algo, porque lo que sigue ya son resultados. -->
+  <!-- ═══════ Acto V — Del panorama anual a las voces ═══════ -->
   <section class="stage-results" id="stageResults" aria-labelledby="resultsTitle">
     <div class="stage-results-inner">
-      <span class="act-kicker">Acto V &middot; Resultados</span>
-      <h2 class="stage-results-title" id="resultsTitle">Lo que mide el corpus completo.</h2>
-      <p class="stage-results-lead">Hasta aqu&iacute; viste c&oacute;mo se construye la se&ntilde;al. Lo que sigue se mide sobre las 132 reuniones del per&iacute;odo, no sobre los fragmentos citados: <strong data-corpus-stat="neutralPct">91,2&thinsp;%</strong> de las intervenciones son neutrales. Primero el plano general por a&ntilde;o, despu&eacute;s las voces y, al final, la vuelta al acta.</p>
+      <span class="act-kicker">Acto V &middot; El pulso del tiempo</span>
+      <h2 class="stage-results-title" id="resultsTitle">La chispa ahora recorre once años.</h2>
+      <p class="stage-results-lead">El método explicó cómo se construye la lectura. Aquí seguimos la orientación monetaria agregada año a año, y luego bajamos del patrón del corpus a las voces y sus reuniones.</p>
       <div class="stage-results-stats" id="resultsStats">
         <div class="stage-results-stat"><strong data-corpus-stat="anios" data-target="11">11</strong><span>a&ntilde;os &middot; 2005&ndash;2015</span></div>
         <div class="stage-results-stat"><strong data-corpus-stat="reuniones" data-target="132">132</strong><span>reuniones</span></div>
         <div class="stage-results-stat"><strong data-corpus-stat="filas" data-target="9725">9.725</strong><span>intervenciones</span></div>
         <div class="stage-results-stat"><strong data-corpus-stat="actores" data-target="55">55</strong><span>actores</span></div>
       </div>
-      <p class="stage-results-note">El corpus se clasific&oacute; con el modelo W+C+600. El <em>score</em> que aparece en cada fragmento no est&aacute; calibrado: es una se&ntilde;al continua entre &minus;1 (dovish) y +1 (hawkish), no una probabilidad. La pieza cita fragmentos de esas actas; no reproduce las actas completas.</p>
+      <p class="stage-results-note">El corpus contiene 9.725 filas: 9.724 analizables para H/D/N y una no decidible. Entre las analizables, 7.813 fueron relevantes y 1.911 irrelevantes. Son universos distintos; no se interpretan como votos ni preferencias privadas. Las actas son registros institucionales, no transcripciones estenográficas.</p>
     </div>
-  </section>
 
-  <!-- ═══════ Stage — Orientación por año (Acto V) ═══════ -->
-  <section class="stage-timeline" id="stageTimeline">
-    <div class="timeline-pin-wrapper">
-      <span class="act-kicker">Acto V &middot; El plano general</span>
-      <h2 class="timeline-title" data-timeline-title>Orientaci&oacute;n por a&ntilde;o</h2>
-      <p class="timeline-note" id="timelineNote"></p>
-      <div class="timeline-container" id="timelineContainer"></div>
+    <div class="results-timeline stage-timeline" id="stageTimeline" aria-labelledby="timelineTitle">
+      <div class="timeline-pin-wrapper">
+        <span class="story-connector">Cada año deja una huella</span>
+        <h3 class="timeline-title" id="timelineTitle" data-timeline-title>Orientaci&oacute;n por a&ntilde;o</h3>
+        <p class="timeline-note" id="timelineNote"></p>
+        <div class="timeline-container" id="timelineContainer"></div>
+        <p class="timeline-next">La curva muestra el pulso agregado, no una preferencia individual. Para acercarte a una voz, elige un consejero y explora su perfil temático.</p>
+      </div>
     </div>
   </section>
 
   <!-- ═══════ Stage — Las voces (Acto V) ═══════ -->
   <section class="stage-voices" id="stageVoices" aria-labelledby="voicesTitle">
-    <div class="voices-pin-wrapper">
+    <div class="voice-profile-phase">
+      <div class="voices-pin-wrapper">
       <div class="voices-shell">
         <header class="voices-intro">
-          <div class="voices-kicker">Acto V · Las voces</div>
-          <h2 class="voices-title" id="voicesTitle">Las deliberaciones tambi&eacute;n tienen voces.</h2>
-          <p class="voices-lead">Hasta aqu&iacute; vimos el corpus. Ahora, una lectura por voz: qui&eacute;n aparece, cu&aacute;ndo, con qu&eacute; frecuencia y qu&eacute; se&ntilde;ales aparecen en sus intervenciones.</p>
+          <div class="voices-kicker">Acto V &middot; Una voz dentro del conjunto</div>
+          <h2 class="voices-title" id="voicesTitle">El pulso anual también está hecho de voces.</h2>
+          <p class="voices-lead">Elige un consejero, explora el énfasis temático estimado sobre su corpus completo y baja desde ese perfil a una intervención atribuida y su acta.</p>
         </header>
 
         <div class="voice-explorer" id="voiceExplorer">
           <div class="voice-explorer-head">
-            <span class="voice-explorer-label">Directorio de intervenciones</span>
-            <span class="voice-explorer-meta" id="voiceDirectoryMeta">Voces del corpus</span>
+            <span class="voice-explorer-label">Miembros del Consejo</span>
+            <span class="voice-explorer-meta" id="voiceDirectoryMeta">Elige una voz</span>
           </div>
           <div class="voice-rail" id="voiceRail" role="list" aria-label="Participantes del corpus"></div>
           <div class="voice-rail-hint">Desliza para recorrer las voces</div>
@@ -578,17 +579,16 @@
           </div>
         </div>
       </div>
-    </div>
-  </section>
+      </div>
+      </div>
 
-  <!-- ═══════ Stage — Navegador de actas (Acto V) ═══════ -->
-  <section class="stage-acts" id="stageActs" aria-labelledby="actsTitle">
-    <div class="acts-pin-wrapper">
+    <div class="voice-evidence-phase stage-acts" id="stageActs" aria-labelledby="actsTitle">
+      <div class="acts-pin-wrapper">
       <div class="acts-shell">
         <header class="acts-intro">
-          <div class="acts-kicker">Acto V · Navegador de actas</div>
-          <h2 class="acts-title" id="actsTitle">De la se&ntilde;al a la fuente</h2>
-          <p class="acts-lead">Encuentra la reunión y abre la intervención que sostiene esta lectura.</p>
+          <div class="acts-kicker">La voz vuelve a su reunión</div>
+          <h2 class="acts-title" id="actsTitle">De la reunión, a la frase que puedes comprobar.</h2>
+          <p class="acts-lead">Parte desde la cita del perfil o explora otra intervención. La atribución y el enlace a la fuente quedan junto a la evidencia.</p>
         </header>
 
         <div class="acts-browser" id="actsBrowser">
@@ -665,22 +665,13 @@
         </div>
         <p class="acts-browser-note">La fecha y la atribución vuelven a la fuente disponible. Los términos son una lectura exploratoria de estos extractos; no sustituyen el acta completa.</p>
       </div>
-    </div>
+      </div>
   </section>
 
-  <!-- ═══════ Stage — Cierre ═══════ -->
+  <!-- ═══════ Cierre — volver del perfil a la voz y a la fuente ═══════ -->
   <section class="stage-closing" id="stageClosing">
-    <div class="closing-figure" id="closingFigure" aria-label="Cifras del corpus">
-      <div class="closing-figure-item"><strong data-corpus-stat="filas" data-target="9725">9.725</strong><span>intervenciones</span></div>
-      <div class="closing-figure-item"><strong data-corpus-stat="reuniones" data-target="132">132</strong><span>reuniones</span></div>
-      <div class="closing-figure-item"><strong data-corpus-stat="anios" data-target="11">11</strong><span>a&ntilde;os</span></div>
-      <div class="closing-figure-item"><strong data-corpus-stat="actores" data-target="55">55</strong><span>actores</span></div>
-    </div>
     <p class="closing-text" data-closing>
-      Convertir la palabra en dato abre una fuente nueva de informaci&oacute;n:
-      lo que se dijo a puerta cerrada, cruzado con los indicadores macroecon&oacute;micos
-      de cada momento, para leer once a&ntilde;os de pol&iacute;tica
-      monetaria en una econom&iacute;a emergente.
+      Una señal abre el mapa; una voz, una reunión y su acta devuelven la lectura a su contexto.
     </p>
     <div class="closing-quotes">
       <!-- Las dos tarjetas salen de js/data/quotes.js por `id`: hydration en
@@ -745,7 +736,7 @@
   <!-- quotes.min.js es DERIVADO de js/data/quotes.js (script clásico, define
        window.QUOTES): lo regenera `npm run build:js` y `npm run check` avisa
        si quedó viejo. En el repo se edita siempre el .js. -->
-  <script type="module" src="js/app.js?v=102"></script>
+  <script type="module" src="js/app.js?v=124"></script>
 
 
 </body>

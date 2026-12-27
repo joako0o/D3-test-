@@ -9,9 +9,9 @@
  * dárselas. Nada de leer variables de otro archivo por la puerta de atrás.
  */
 import { voiceFocus, pinQuote } from '../core/interaction-state.js';
-import { TOPIC_DEFINITIONS, normalizeTopicText, topicHasTerm } from '../data/topics.js';
+import { normalizeTopicText, topicHasTerm } from '../data/topics.js';
 import { PERIOD_START, PERIOD_END } from '../core/period.js';
-import { wrapQuote, corpusActor, corpusSummary } from '../core/utils.js';
+import { wrapQuote, corpusActor } from '../core/utils.js';
 
 
 export function initVoiceExplorer({ quotes, openQuote, closeQuotePanel }) {
@@ -34,24 +34,25 @@ export function initVoiceExplorer({ quotes, openQuote, closeQuotePanel }) {
   const topicList = document.getElementById('voiceTopicList');
   const evidenceQuote = document.getElementById('voiceProfileEvidenceQuote');
   const evidenceCitation = document.getElementById('voiceProfileEvidenceCitation');
-  const portrait = document.getElementById('voiceProfilePortrait');
+  const evidenceSource = document.getElementById('voiceProfileSource');
+  const exploreAct = document.getElementById('voiceProfileExploreAct');
+
   const detailCorpus = document.getElementById('voiceDetailCorpus');
   const detailSource = document.getElementById('voiceDetailSource');
-  if (!rail || !meta || !empty || !content || !detailOpen || !profileOpen || !profilePanel || !profileClose || !radar || !topicList || !evidenceQuote || !evidenceCitation || !quotes.length) return;
+  const profileDialog = profilePanel?.querySelector('.voice-profile-dialog');
+  if (!rail || !meta || !empty || !content || !detailOpen || !profileOpen || !profilePanel || !profileDialog || !profileClose || !radar || !topicList || !evidenceQuote || !evidenceCitation || !evidenceSource || !exploreAct || !quotes.length) return;
 
   const getSourceYear = (q) => {
     const dateYear = String(q.date || '').match(/^(\d{4})/);
     return dateYear ? Number(dateYear[1]) : Number(q.year);
   };
   const grouped = new Map();
-  let excludedVoiceRows = 0;
   quotes.forEach((q, index) => {
     /* Mismo criterio que el navegador de actas: un registro fuera del
        período real del corpus (2005–2015) no se mezcla en la muestra. Se
        contabiliza aparte y se informa en el meta del directorio. */
     const year = getSourceYear(q);
     if (!Number.isFinite(year) || year < PERIOD_START || year > PERIOD_END) {
-      excludedVoiceRows += 1;
       return;
     }
     const name = q.participant || 'Participante anónimo';
@@ -60,6 +61,8 @@ export function initVoiceExplorer({ quotes, openQuote, closeQuotePanel }) {
   });
 
   const voices = Array.from(grouped, ([name, rows]) => {
+    const profile = corpusActor(name);
+    if (profile?.tipo !== 'miembro_consejo' || !profile.n) return null;
     const toneCounts = { hawkish: 0, dovish: 0, neutral: 0 };
     /* La fecha documental es la referencia temporal primaria; q.year queda
        como fallback para registros que todavía no traen date. */
@@ -76,10 +79,11 @@ export function initVoiceExplorer({ quotes, openQuote, closeQuotePanel }) {
       minYear: years.length ? Math.min(...years) : '—',
       maxYear: years.length ? Math.max(...years) : '—',
     };
-  }).sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, 'es'));
+  }).filter(Boolean).sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, 'es'));
 
-  const corpusTotalActors = corpusSummary()?.actores;
-  meta.textContent = `Voces del corpus · ${corpusTotalActors ? `${corpusTotalActors} actores` : `${voices.length} voces`} · ${quotes.length - excludedVoiceRows} fragmentos citados${excludedVoiceRows ? ` · ${excludedVoiceRows} fuera del período` : ''}`;
+  const comparableMembers = voices.filter((voice) => corpusActor(voice.name)?.apta).length;
+  const curatedCount = voices.reduce((total, voice) => total + voice.count, 0);
+  meta.textContent = `${voices.length} consejeros con citas · ${comparableMembers} con muestra apta para comparación · ${curatedCount} citas curadas`;
   rail.innerHTML = '';
   const cards = [];
   let activeName = null;
@@ -88,6 +92,12 @@ export function initVoiceExplorer({ quotes, openQuote, closeQuotePanel }) {
     hawkish: 'hawkish (restrictiva)',
     dovish: 'dovish (expansiva)',
     neutral: 'neutral',
+  };
+  const fmtNum = (value) => Number(value).toLocaleString('es-CL');
+  const fmtSigned = (value, digits = 2) => {
+    const number = Number(value);
+    if (!Number.isFinite(number)) return '—';
+    return `${number >= 0 ? '+' : '−'}${Math.abs(number).toFixed(digits).replace('.', ',')}`;
   };
   const svgNS = 'http://www.w3.org/2000/svg';
   const createSvgElement = (tag, attrs = {}) => {
@@ -104,22 +114,33 @@ export function initVoiceExplorer({ quotes, openQuote, closeQuotePanel }) {
     });
     return chronological[Math.floor((chronological.length - 1) / 2)];
   };
-  const getTopicProfile = (voice) => TOPIC_DEFINITIONS.map((definition) => {
-    const matchedRows = voice.rows.filter((row) => definition.terms.some((term) => topicHasTerm(row.normalizedText, term)));
-    const termCounts = definition.terms.map((term) => ({
-      term,
-      count: voice.rows.filter((row) => topicHasTerm(row.normalizedText, term)).length,
-    })).filter((item) => item.count > 0).sort((a, b) => b.count - a.count || a.term.localeCompare(b.term, 'es'));
-    return {
-      definition,
-      rows: matchedRows,
-      value: voice.count ? (matchedRows.length / voice.count) * 100 : 0,
-      termCounts,
-    };
-  });
+  const getTopicProfile = (voice) => {
+    const actor = corpusActor(voice.name);
+    const topicsById = new Map((window.CORPUS?.topicos || []).map((topic) => [topic.id, topic]));
+    return (actor?.perfilTematico?.ejes || []).map((axis) => {
+      const components = (axis.componentes || []).map((id) => topicsById.get(id)).filter(Boolean);
+      const terms = [...new Set(components.flatMap((component) => component.terminos || []))].slice(0, 5);
+      const matchedRows = voice.rows.filter((row) => terms.some((term) => topicHasTerm(row.normalizedText, normalizeTopicText(term))));
+      return {
+        definition: { id: axis.id, short: axis.corto, label: axis.nombre },
+        rows: matchedRows,
+        value: Number(axis.prop || 0) * 100,
+        index: axis.indiceBase100,
+        components,
+        terms,
+        sampleSize: Number(actor?.perfilTematico?.muestra || 0),
+        comparisonEligible: Boolean(actor?.perfilTematico?.aptaRadarComparativo),
+      };
+    });
+  };
 
   function drawVoiceRadar(profiles, voiceName) {
     radar.innerHTML = '';
+    const title = createSvgElement('title', { id: 'voiceRadarTitle' });
+    title.textContent = `Énfasis temático relativo: ${voiceName}`;
+    const description = createSvgElement('desc', { id: 'voiceRadarDesc' });
+    description.textContent = 'Siete ejes derivados de los catorce tópicos NMF. La escala representa proporciones de temas y no califica a la persona.';
+    radar.append(title, description);
     const cx = 150;
     const cy = 128;
     const radius = 82;
@@ -157,85 +178,49 @@ export function initVoiceExplorer({ quotes, openQuote, closeQuotePanel }) {
       radar.appendChild(label);
     });
     radar.appendChild(createSvgElement('circle', { cx, cy, r: 2, fill: 'rgba(255,255,255,0.65)' }));
-    radar.setAttribute('aria-label', `Perfil temático de ${voiceName}. Cada eje muestra el porcentaje de sus fragmentos con una mención directa.`);
+    radar.setAttribute('aria-labelledby', 'voiceRadarTitle voiceRadarDesc');
     gsap.fromTo(shape, { opacity: 0, scale: 0.92, transformOrigin: `${cx}px ${cy}px` }, { opacity: 1, scale: 1, duration: 0.55, ease: 'cinematicOut' });
   }
 
   let profileCloseTimer = null;
   let profileReturnFocus = null;
-  function setProfileEvidence(voice, rows) {
-    const sample = getVoiceSample(rows) || getVoiceSample(voice.rows);
-    if (!sample) return;
-    evidenceQuote.textContent = wrapQuote(sample.q.text || 'Sin texto disponible');
-    evidenceCitation.textContent = `— ${sample.q.participant || voice.name}, ${sample.q.formatted_date || sample.q.date || sample.q.year || 'fecha no especificada'}`;
-  }
-
-  const fmtNum = (value) => Number(value).toLocaleString('es-CL');
-  const fmtSigned = (value, digits = 2) => {
-    const n = Number(value);
-    if (!Number.isFinite(n)) return '—';
-    return `${n >= 0 ? '+' : '−'}${Math.abs(n).toFixed(digits).replace('.', ',')}`;
-  };
-
-  /* Retrato del consejero en el corpus completo (Acto V).
-     La pieza cita unos pocos fragmentos por voz; el corpus tiene el perfil
-     completo de esa persona: cuántas de las 9.725 intervenciones son suyas, en
-     cuántas de las 132 reuniones habló y cómo se reparten hawkish, dovish y
-     neutral. Cada cifra dice su fuente (fragmento citado o corpus completo).
-     El Consejo como órgano no es una persona — se marca como voz
-     institucional y no se le atribuye un «cargo». */
-  function renderPortrait(voice) {
-    if (!portrait) return;
-    const profile = corpusActor(voice?.name);
-    if (!profile) {
-      portrait.hidden = true;
-      portrait.innerHTML = '';
+  function setProfileEvidence(voice, rows, topicLabel = null, allowFallback = true) {
+    const sample = getVoiceSample(rows) || (allowFallback ? getVoiceSample(voice.rows) : null);
+    if (!sample) {
+      evidenceQuote.textContent = topicLabel
+        ? `La muestra curada no contiene una coincidencia léxica para «${topicLabel}»; no se presenta una cita general como si representara ese tema.`
+        : 'No hay una cita atribuida en la muestra curada para esta voz.';
+      evidenceCitation.textContent = '';
+      evidenceSource.hidden = true;
+      evidenceSource.removeAttribute('href');
+      exploreAct.hidden = true;
       return;
     }
-    const summary = corpusSummary();
-    const total = profile.n || 0;
-    const institutional = profile.tipo === 'consejo_institucional';
-    const pct = (value) => (total ? (value / total) * 100 : 0);
-    const roleText = institutional
-      ? 'Voz institucional · agrupa las intervenciones del Consejo como órgano, no de una persona'
-      : (profile.cargo || 'Cargo no registrado');
-    portrait.hidden = false;
-    portrait.innerHTML = `
-      <strong class="voice-profile-portrait-name"></strong>
-      <span class="voice-profile-portrait-role"></span>
-      <span class="voice-profile-portrait-meta"></span>
-      <span class="voice-profile-bar" role="img"></span>
-      <span class="voice-profile-legend"></span>`;
-    portrait.querySelector('.voice-profile-portrait-name').textContent = profile.actor;
-    const roleEl = portrait.querySelector('.voice-profile-portrait-role');
-    roleEl.textContent = roleText;
-    if (institutional) roleEl.classList.add('is-institutional');
-    portrait.querySelector('.voice-profile-portrait-meta').textContent =
-      `${fmtNum(profile.n)} intervenciones en ${fmtNum(profile.reuniones)} ${profile.reuniones === 1 ? 'reunión' : 'reuniones'} ` +
-      `(${summary ? ((profile.n / summary.filas) * 100).toFixed(1).replace('.', ',') : '—'} % del corpus) · ` +
-      `score medio ${fmtSigned(profile.score)} (no calibrado)`;
-    const bar = portrait.querySelector('.voice-profile-bar');
-    bar.innerHTML = `
-      <i class="hawkish" style="width:${pct(profile.h).toFixed(2)}%"></i>
-      <i class="neutral" style="width:${pct(profile.n_).toFixed(2)}%"></i>
-      <i class="dovish" style="width:${pct(profile.d).toFixed(2)}%"></i>`;
-    bar.setAttribute(
-      'aria-label',
-      `${profile.actor} en el corpus completo: ${profile.h} hawkish, ${profile.d} dovish, ${profile.n_} neutrales de ${profile.n} intervenciones`
-    );
-    const legend = portrait.querySelector('.voice-profile-legend');
-    legend.innerHTML = `
-      <span><b class="hawkish">Hawkish</b> ${fmtNum(profile.h)} (${pct(profile.h).toFixed(1).replace('.', ',')} %)</span>
-      <span><b class="dovish">Dovish</b> ${fmtNum(profile.d)} (${pct(profile.d).toFixed(1).replace('.', ',')} %)</span>
-      <span><b class="neutral">Neutral</b> ${fmtNum(profile.n_)} (${pct(profile.n_).toFixed(1).replace('.', ',')} %)</span>`;
+    evidenceQuote.textContent = wrapQuote(sample.q.text || 'Sin texto disponible');
+    evidenceCitation.textContent = `— ${sample.q.participant || voice.name}, ${sample.q.formatted_date || sample.q.date || sample.q.year || 'fecha no especificada'}`;
+    if (sample.q.source) {
+      evidenceSource.href = sample.q.source;
+      evidenceSource.hidden = false;
+    } else {
+      evidenceSource.hidden = true;
+      evidenceSource.removeAttribute('href');
+    }
+    exploreAct.dataset.date = sample.q.date || '';
+    exploreAct.dataset.participant = sample.q.participant || voice.name;
+    exploreAct.dataset.quoteId = sample.q.id || '';
+    exploreAct.hidden = !sample.q.date || !sample.q.id;
   }
+
 
   function renderVoiceProfile(voice, activeTopicId = null) {
     if (!voice) return;
     const profiles = getTopicProfile(voice);
-    renderPortrait(voice);
     profileTitle.textContent = voice.name;
-    profileSubtitle.textContent = `${voice.count} ${voice.count === 1 ? 'fragmento citado' : 'fragmentos citados'} · ${voice.minYear}–${voice.maxYear} · cada eje = proporción de fragmentos con mención directa`;
+    const corpusVoice = corpusActor(voice.name);
+    const sampleNote = corpusVoice?.apta
+      ? ' · muestra apta para comparar'
+      : ' · muestra descriptiva: bajo el mínimo de 100 intervenciones para comparar perfiles';
+    profileSubtitle.textContent = `${Number(corpusVoice?.n || 0).toLocaleString('es-CL')} intervenciones en ${Number(corpusVoice?.reuniones || 0).toLocaleString('es-CL')} reuniones del corpus · muestra curada visible: ${voice.count} fragmentos${sampleNote}`;
     drawVoiceRadar(profiles, voice.name);
     topicList.innerHTML = '';
     profiles.forEach((profile) => {
@@ -243,22 +228,33 @@ export function initVoiceExplorer({ quotes, openQuote, closeQuotePanel }) {
       row.type = 'button';
       row.className = 'voice-topic-row' + (profile.definition.id === activeTopicId ? ' is-active' : '');
       row.setAttribute('aria-pressed', String(profile.definition.id === activeTopicId));
-      row.setAttribute('aria-label', `${profile.definition.label}: ${Math.round(profile.value)} por ciento de los fragmentos`);
+      const metric = profile.comparisonEligible
+        ? `${Number(profile.index ?? 0).toFixed(0)} por cada 100 del corpus`
+        : 'índice comparativo omitido: muestra menor a 100 intervenciones';
+      const sourceDescription = profile.rows.length
+        ? `ejemplo léxico en ${profile.rows.length} de ${voice.count} citas curadas; no es asignación NMF de esta voz`
+        : 'la muestra curada no contiene una coincidencia léxica';
+      row.setAttribute('aria-label', `${profile.definition.label}: ${profile.value.toFixed(1).replace('.', ',')} por ciento de los tópicos asignados del corpus completo. ${metric}. ${sourceDescription}.`);
       row.innerHTML = `
         <span class="voice-topic-row-top"><span></span><strong></strong></span>
         <span class="voice-topic-meter"><i></i></span>
         <span class="voice-topic-terms"></span>`;
       row.querySelector('.voice-topic-row-top span').textContent = profile.definition.label;
-      row.querySelector('.voice-topic-row-top strong').textContent = `${Math.round(profile.value)}%`;
-      row.querySelector('.voice-topic-meter i').style.width = `${profile.value}%`;
-      row.querySelector('.voice-topic-terms').textContent = profile.termCounts.length
-        ? profile.termCounts.slice(0, 3).map((item) => item.term).join(' · ')
-        : 'sin coincidencia directa en los fragmentos citados';
+      row.querySelector('.voice-topic-row-top strong').textContent = `${profile.value.toFixed(1).replace('.', ',')}%`;
+      row.querySelector('.voice-topic-meter i').style.width = `${Math.max(0, Math.min(100, profile.value))}%`;
+      const comparison = profile.comparisonEligible
+        ? `${Number(profile.index ?? 0).toFixed(0)} por cada 100 del corpus`
+        : `muestra de ${fmtNum(profile.sampleSize)}; índice comparativo oculto (<100 intervenciones)`;
+      const components = profile.components.map((component) => component.nombre).join(' · ');
+      const detailDescription = profile.rows.length
+        ? `ejemplo léxico en ${profile.rows.length} citas curadas`
+        : 'sin coincidencia léxica en las citas curadas';
+      row.querySelector('.voice-topic-terms').textContent = `${comparison} · ${components || 'componentes no disponibles'} · ${detailDescription}; no es asignación NMF de una cita.`;
       row.addEventListener('click', () => renderVoiceProfile(voice, profile.definition.id));
       topicList.appendChild(row);
     });
     const activeProfile = profiles.find((profile) => profile.definition.id === activeTopicId);
-    setProfileEvidence(voice, activeProfile?.rows || voice.rows);
+    setProfileEvidence(voice, activeTopicId ? (activeProfile?.rows || []) : voice.rows, activeProfile?.definition.label || null, !activeTopicId);
   }
 
   function openVoiceProfile(voice) {
@@ -267,6 +263,7 @@ export function initVoiceExplorer({ quotes, openQuote, closeQuotePanel }) {
     profileReturnFocus = document.activeElement;
     profilePanel.hidden = false;
     profilePanel.setAttribute('aria-hidden', 'false');
+    profilePanel.removeAttribute('inert');
     document.body.classList.add('voice-profile-modal-open');
     requestAnimationFrame(() => profilePanel.classList.add('is-open'));
     profileClose.focus({ preventScroll: true });
@@ -276,6 +273,7 @@ export function initVoiceExplorer({ quotes, openQuote, closeQuotePanel }) {
     if (profilePanel.hidden) return;
     profilePanel.classList.remove('is-open');
     profilePanel.setAttribute('aria-hidden', 'true');
+    profilePanel.setAttribute('inert', '');
     document.body.classList.remove('voice-profile-modal-open');
     clearTimeout(profileCloseTimer);
     profileCloseTimer = setTimeout(() => {
@@ -286,12 +284,44 @@ export function initVoiceExplorer({ quotes, openQuote, closeQuotePanel }) {
       profileReturnFocus = null;
     }, 340);
   }
+
+  const moveEvidenceToAct = (detail) => window.dispatchEvent(new CustomEvent('open-act-date', { detail }));
+  const focusableInProfile = () => [...profilePanel.querySelectorAll('a[href], button:not([disabled]):not([hidden]), [tabindex]:not([tabindex="-1"])')]
+    .filter((element) => !element.hidden && !element.closest('[hidden]') && !element.closest('[inert]')
+      && (element.getClientRects().length > 0 || (window.getComputedStyle(element).display !== 'none' && window.getComputedStyle(element).visibility !== 'hidden')));
+  profilePanel.setAttribute('inert', '');
+  profilePanel.addEventListener('click', (event) => {
+    if (event.target === profilePanel) closeVoiceProfile();
+  });
   profileClose.addEventListener('click', closeVoiceProfile);
   profilePanel.querySelectorAll('[data-voice-profile-close]').forEach((element) => element.addEventListener('click', closeVoiceProfile));
+  profilePanel.querySelector('.voice-profile-dialog')?.addEventListener('keydown', (event) => {
+    if (event.key !== 'Enter' && event.key !== ' ') return;
+    if (!(event.target instanceof Element) || !event.target.matches('.voice-topic-row')) return;
+    event.preventDefault();
+    event.target.click();
+  });
   window.addEventListener('keydown', (event) => {
     if (event.key === 'Escape' && !profilePanel.hidden) {
       event.preventDefault();
       closeVoiceProfile();
+      return;
+    }
+    if (event.key !== 'Tab' || profilePanel.hidden) return;
+    const focusable = focusableInProfile();
+    if (!focusable.length) {
+      event.preventDefault();
+      profileClose.focus({ preventScroll: true });
+      return;
+    }
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+    if (event.shiftKey && (document.activeElement === first || !profilePanel.contains(document.activeElement))) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && (document.activeElement === last || !profilePanel.contains(document.activeElement))) {
+      event.preventDefault();
+      first.focus();
     }
   });
 
@@ -372,6 +402,23 @@ export function initVoiceExplorer({ quotes, openQuote, closeQuotePanel }) {
   profileOpen.addEventListener('click', () => {
     const voice = activeName ? voices.find((item) => item.name === activeName) : null;
     openVoiceProfile(voice);
+  });
+
+  exploreAct.addEventListener('click', () => {
+    const detail = {
+      date: exploreAct.dataset.date,
+      participant: exploreAct.dataset.participant,
+      quoteId: exploreAct.dataset.quoteId,
+    };
+    if (!detail.date) return;
+    closeVoiceProfile();
+    window.__pendingVoiceEvidence = detail;
+    clearTimeout(profileCloseTimer);
+    profileCloseTimer = window.setTimeout(() => {
+      profilePanel.hidden = true;
+      profileReturnFocus = null;
+      moveEvidenceToAct(detail);
+    }, 340);
   });
 
   voices.forEach((voice, index) => {

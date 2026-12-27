@@ -5,7 +5,7 @@
 /* ─── STAGE 10 — Closing ─── */
 .stage-closing {
   position: relative; z-index: 4;
-  min-height: 80vh;
+  min-height: 140vh;
   display: flex; flex-direction: column;
   align-items: center; justify-content: center;
   padding: var(--space-section) 10%;
@@ -345,6 +345,7 @@
 .quote-kind { color: var(--color-text-faint); }
 
 @media (max-width: 768px) {
+  .stage-closing { min-height: 170vh; }
   .closing-quotes { grid-template-columns: 1fr; gap: 16px; }
   .quote-card { padding: 20px 20px; }
   .quote-card::after { display: none; }

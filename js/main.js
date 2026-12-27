@@ -3335,8 +3335,9 @@ const cameraChoreographyStops = [
      monotonía recorre este array, así que si el orden no coincide con el del
      documento la cámara retrocede en el punto equivocado. */
   { id: 'stagePipeline',      pos: [1.50, 0.80, 4.90], look: [0.00, 0.66, 0.00] },
+  /* stageTimeline vive dentro del panorama anual; la escena no debe hacer
+     un segundo stop como si el gráfico fuera un acto separado. */
   { id: 'stageResults',       pos: [0.00, 0.66, 5.55], look: [0.00, 0.70, 0.00] },
-  { id: 'stageTimeline',      pos: [-1.50, 0.80, 4.90], look: [0.00, 0.66, 0.00] },
   { id: 'stageVoices',        pos: [1.10, 0.74, 5.20], look: [0.00, 0.68, 0.00] },
   { id: 'stageActs',          pos: [-1.10, 0.74, 5.20], look: [0.00, 0.68, 0.00] },
   { id: 'stageClosing',       pos: [0.00, 0.60, 5.80], look: [0.00, 0.70, 0.00] },   // base
@@ -4859,9 +4860,8 @@ function initParticleStoryScroll() {
     });
   };
 
-  stageFor('#stageVoices', 'voices');
+  stageFor('.voice-profile-phase', 'voices');
   stageFor('#stageActs', 'acts');
-  stageFor('#stageTimeline', 'timeline');
 }
 
 // Global scroll scrubber
@@ -5290,7 +5290,7 @@ const voiceExplorer = document.getElementById('voiceExplorer');
 if (voicesIntro && voiceExplorer) {
   gsap.timeline({
     scrollTrigger: {
-      trigger: '#stageVoices',
+      trigger: '.voice-profile-phase',
       start: 'top 85%',
       end: 'bottom bottom',
       scrub: true,
@@ -5496,7 +5496,7 @@ objTimeline
    llama una vez a refreshLayout() (al final de este archivo), que recalcula
    todos los trigger contra el documento ya definitivo. */
 deferBoot(async () => {
-  const [{ initTimeline }] = await Promise.all([import('./sections/timeline.js?v=4'), loadD3()]);
+  const [{ initTimeline }] = await Promise.all([import('./sections/timeline.js?v=7'), loadD3()]);
   initTimeline();
 });
 
@@ -5594,7 +5594,6 @@ const bgSections = [
   { trigger: '#stageRoom', color: '#0b0f1c' },
   { trigger: '#stagePipeline', color: '#0c1020' },
   { trigger: '#stageResults', color: '#0b0f1c' },
-  { trigger: '#stageTimeline', color: '#0a0e1a' },
   { trigger: '#stageVoices', color: '#0b101c' },
   { trigger: '#stageClosing', color: '#0a0e1a' },
 ];
@@ -5638,7 +5637,6 @@ const ambientStates = [
   { trigger: '#stageRoom',     alpha: 0.07 },
   { trigger: '#stagePipeline', alpha: 0.018 },
   { trigger: '#stageResults',  alpha: 0.035 },
-  { trigger: '#stageTimeline', alpha: 0.035 },
   { trigger: '#stageVoices',   alpha: 0.035 },
   { trigger: '#stageClosing',  alpha: 0.08 },
 ];
