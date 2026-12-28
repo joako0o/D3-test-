@@ -78,13 +78,14 @@ test('el arco de actos en index.html sigue docs/NARRATIVA.md', () => {
   );
 });
 
-test('el pipeline describe W+C+600 y el alcance de las citas y del score', () => {
+test('el pipeline describe el modelo y el alcance de las citas y del score', () => {
   const html = read('index.html');
   assert.ok(!/confianza del ejemplo/i.test(html));
-  assert.ok(!/few-shot/i.test(html), 'W+C+600 no es una guía few-shot');
+  assert.ok(!/few-shot/i.test(html), 'el modelo no es una guía few-shot');
   assert.ok(html.includes('score de la intervenci&oacute;n'));
   assert.ok(html.includes('intervenci&oacute;n completa'));
-  assert.ok(html.includes('W+C+600'));
+  assert.ok(!html.includes('W+C+600'), 'no debe exponerse el nombre interno del modelo');
+  assert.ok(html.includes('predicciones del modelo'));
   assert.ok(html.includes('9.724'));
   assert.ok(/no est&aacute; calibrado/.test(html), 'falta la advertencia de calibración del score');
 });
