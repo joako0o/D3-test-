@@ -13,6 +13,7 @@
     "check": "node scripts/build-css.mjs --check && node scripts/build-js.mjs --check && node tools/smoke-test.mjs",
     "test:data": "python3 -m unittest discover -s tests -p 'test_*.py'",
     "test": "npm run test:data && node --test tests/*.test.mjs",
+    "test:browser": "node --test tests/*.browser.mjs",
     "shots": "node scripts/screenshots/capture.mjs",
     "hero:check": "node scripts/screenshots/hero-check.mjs",
     "perf": "node scripts/perf/measure.mjs",

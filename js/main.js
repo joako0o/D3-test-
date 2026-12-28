@@ -2836,6 +2836,9 @@ function updateOrbitals(t, mix) {
 const roomVoiceNav = document.getElementById('roomVoiceNav');
 const roomVoiceNavList = document.getElementById('roomVoiceNavList');
 let roomVoiceNavOn = null;
+/* Durante el retorno programado del foco no se debe convertir ese focus en
+   un nuevo peek: hacerlo reabriría el panel que acaba de cerrarse. */
+let restoringQuoteFocus = false;
 
 function initRoomVoiceNav() {
   if (!roomVoiceNav || !roomVoiceNavList || orbitParams.length === 0) return;
@@ -2865,6 +2868,7 @@ function initRoomVoiceNav() {
     /* Enfocar = "pasar el cursor": abre la cita sin robar el foco, para que
        se pueda recorrer la lista entera con el tabulador. */
     btn.addEventListener('focus', () => {
+      if (restoringQuoteFocus) return;
       peekQuote(p.quoteIndex);
       syncQuotePanel();
     });
@@ -2884,6 +2888,7 @@ function initRoomVoiceNav() {
   /* Al salir de la lista con el tabulador, el "peek" se retira igual que
      cuando el cursor abandona la nube. */
   roomVoiceNav.addEventListener('focusout', (e) => {
+    if (restoringQuoteFocus) return;
     if (roomVoiceNav.contains(e.relatedTarget)) return;
     if (isPinned()) return;
     clearPeek();
@@ -4717,7 +4722,16 @@ function closeQuotePanel() {
   }, 360);
   clearSelection();
   particleFocus.index = -1;
-  if (focusReturn.card) { focusReturn.card.focus({ preventScroll: true }); focusReturn.card = null; }
+  const returnCard = focusReturn.card;
+  focusReturn.card = null;
+  if (returnCard) {
+    restoringQuoteFocus = true;
+    try {
+      returnCard.focus({ preventScroll: true });
+    } finally {
+      restoringQuoteFocus = false;
+    }
+  }
 }
 document.getElementById('quotePanelClose').addEventListener('click', closeQuotePanel);
 window.addEventListener('resize', () => {
