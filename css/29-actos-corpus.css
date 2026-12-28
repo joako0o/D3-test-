@@ -339,25 +339,42 @@
   .timeline-note { margin: 0 auto 16px; }
 }
 
-#stageActs .acts-shell { width: min(1000px,100%); margin: 0 auto; gap: clamp(14px,2.2vh,22px); }
-#stageActs .acts-intro { display: block; width: min(720px,100%); margin: 0 auto 18px; opacity: 1; transform: none; }
-#stageActs .meeting-evidence-card {
-  width: min(920px,100%);
-  margin: 0 auto;
-  padding: clamp(20px,3vw,34px);
-  border: 1px solid rgba(255,215,106,0.20);
-  border-radius: 16px;
-  background: linear-gradient(145deg,rgba(255,255,255,0.055),rgba(255,255,255,0.018));
-  box-shadow: 0 24px 90px rgba(0,0,0,0.24),inset 0 1px 0 rgba(255,255,255,0.04);
+/* ── Navegador de actas en teléfono angosto ────────────────────────────
+   A 390 px la ficha (índice + lector + evidencia + términos) medía 1008 px
+   y desbordaba el pin de 100svh: los botones de acción y la nota final
+   quedaban bajo el pliegue. Los participantes pasan a una sola línea con
+   scroll horizontal (como la lista de actas) y la nota-sólo-escritorio se
+   oculta, donde ya no hace falta. */
+@media (max-width: 430px) {
+  .acts-shell { gap: 6px; }
+  .acts-lead { margin-top: 5px; font-size: 13px; line-height: 1.32; }
+  .acts-browser { gap: 6px; padding: 10px; }
+  .acts-index { padding-bottom: 7px; }
+  .acts-index-head { margin-bottom: 6px; }
+  .act-list-item { min-height: 62px; }
+  .act-participants {
+    flex-wrap: nowrap;
+    max-height: none;
+    margin-top: 4px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding-bottom: 2px;
+  }
+  .act-participant { white-space: nowrap; }
+  .act-reading { padding: 8px 9px 9px; }
+  .acts-browser-note { display: none; }
 }
-.meeting-evidence-card h3 { margin: 0; color: var(--color-text-primary); font-family: var(--font-display); font-size: clamp(22px,2.8vw,32px); line-height: 1.2; }
-.meeting-evidence-card > p { margin: 5px 0 0; color: var(--color-text-muted); font-size: var(--fs-micro); }
-.meeting-evidence-card blockquote { margin: 22px 0 9px; color: var(--color-text-primary); font-family: var(--font-display); font-size: clamp(19px,2vw,26px); line-height: 1.45; }
-.meeting-evidence-card cite { display: block; color: var(--color-text-muted); font-size: var(--fs-small); font-style: normal; }
-.meeting-evidence-card > a { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; margin-top: 18px; padding: 8px 13px; border: 1px solid rgba(255,215,106,0.34); border-radius: 999px; color: var(--color-gold); text-decoration: none; }
-.meeting-evidence-card > a[hidden] { display: none; }
-.meeting-evidence-card > a:hover { background: rgba(255,215,106,0.1); }
-@media (max-width:768px) {
-  .meeting-evidence-card { padding: 18px; }
-  .meeting-evidence-card blockquote { margin-top: 16px; font-size: 19px; }
+
+@media (max-width: 430px) {
+  .act-reading-label { font-size: 10px; letter-spacing: 1px; line-height: 1.3; }
+  .act-evidence-heading span:first-child { font-size: 9px; letter-spacing: 0.8px; }
+  .act-evidence-actions { flex-wrap: wrap; justify-content: stretch; gap: 5px; }
+  .act-evidence-actions > * { flex: 1 1 calc(50% - 3px); min-width: 0; justify-content: center; padding-inline: 7px; white-space: normal; text-align: center; line-height: 1.2; }
+}
+
+/* El rótulo «02 · Sigue la señal · Acta seleccionada» se cortaba a media
+   palabra (ellipsis) porque compartía línea con la insignia de era. */
+@media (max-width: 430px) {
+  .act-reader-kicker { padding-right: 0; white-space: normal; line-height: 1.3; }
+  .act-reader-kicker span { display: inline-block; margin-left: 4px; letter-spacing: 1.4px; }
 }
