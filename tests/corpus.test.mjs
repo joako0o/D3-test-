@@ -12,8 +12,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { JSDOM } from 'jsdom';
-import { renderAnnualDetail, bindAnnualPointInteractions, getTimelineNote, getAnnualComposition, annualPointLabel } from '../js/sections/timeline.js';
-import { renderCompactMeetingEvidence, initActBrowser } from '../js/sections/act-browser.js';
+import {
+  renderAnnualDetail,
+  bindAnnualPointInteractions,
+  getTimelineNote,
+  getAnnualComposition,
+  annualPointLabel,
+} from '../js/sections/timeline.js';
+import { initActBrowser } from '../js/sections/act-browser.js';
 import { wrapQuote, isComunicado } from '../js/core/utils.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -51,11 +57,23 @@ test('corpus.js trae el corpus real: 11 años, 132 reuniones, 55 actores', () =>
       relevantesAnalizables: summary.relevantes_analizables,
       noDecidibles: summary.no_decidibles,
     },
-    'web corpus summary mirrors the canonical source summary',
+    'web corpus summary mirrors the canonical source summary'
   );
-  assert.equal(summary.filas - summary.filas_validas, summary.no_decidibles, 'the one undecidable row is excluded from valid H/D/N rows');
-  assert.equal(summary.relevantes_analizables + summary.irrelevantes, summary.filas_validas, 'analyzable relevant and irrelevant rows partition the 9,724 valid rows');
-  assert.equal(summary.relevantes - summary.relevantes_analizables, summary.no_decidibles, 'all-relevance count includes the single undecidable row');
+  assert.equal(
+    summary.filas - summary.filas_validas,
+    summary.no_decidibles,
+    'the one undecidable row is excluded from valid H/D/N rows'
+  );
+  assert.equal(
+    summary.relevantes_analizables + summary.irrelevantes,
+    summary.filas_validas,
+    'analyzable relevant and irrelevant rows partition the 9,724 valid rows'
+  );
+  assert.equal(
+    summary.relevantes - summary.relevantes_analizables,
+    summary.no_decidibles,
+    'all-relevance count includes the single undecidable row'
+  );
   const aptos = corpus.actores.filter((a) => a.apta);
   assert.equal(aptos.length, 9, '9 consejeros con ≥100 intervenciones');
   for (const actor of aptos) assert.equal(actor.radar.length, 6);
@@ -87,13 +105,29 @@ test('la fila no decidible de FASE_2 queda fuera del H/D/N analizable', () => {
       relevantesAnalizables: summary.relevantes_analizables,
       noDecidibles: summary.no_decidibles,
     },
-    'web corpus summary mirrors the canonical source summary',
+    'web corpus summary mirrors the canonical source summary'
   );
-  assert.equal(summary.filas - summary.filas_validas, summary.no_decidibles, 'the one undecidable row is excluded from valid H/D/N rows');
-  assert.equal(summary.relevantes_analizables + summary.irrelevantes, summary.filas_validas, 'analyzable relevant and irrelevant rows partition the 9,724 valid rows');
-  assert.equal(summary.relevantes - summary.relevantes_analizables, summary.no_decidibles, 'all-relevance count includes the single undecidable row');
+  assert.equal(
+    summary.filas - summary.filas_validas,
+    summary.no_decidibles,
+    'the one undecidable row is excluded from valid H/D/N rows'
+  );
+  assert.equal(
+    summary.relevantes_analizables + summary.irrelevantes,
+    summary.filas_validas,
+    'analyzable relevant and irrelevant rows partition the 9,724 valid rows'
+  );
+  assert.equal(
+    summary.relevantes - summary.relevantes_analizables,
+    summary.no_decidibles,
+    'all-relevance count includes the single undecidable row'
+  );
   const csv = read('data/fase-2/resultados/clasificacion_wc600_9725.csv');
-  const rows = csv.trim().split(/\r?\n/).slice(1).map((line) => line.split(','));
+  const rows = csv
+    .trim()
+    .split(/\r?\n/)
+    .slice(1)
+    .map((line) => line.split(','));
   const header = csv.split(/\r?\n/, 1)[0].split(',');
   const relevanceIndex = header.indexOf('pred_relevancia_v3');
   const damagedIndex = header.indexOf('flag_texto_danado');
@@ -104,7 +138,11 @@ test('la fila no decidible de FASE_2 queda fuera del H/D/N analizable', () => {
   assert.equal(predictions.length, summary.filas);
   assert.equal(predictions.filter((row) => row.relevant === '1').length, 7806);
   assert.equal(predictions.filter((row) => row.relevant === '0').length, 1919);
-  assert.equal(predictions.filter((row) => row.relevant === '0' && row.damaged === 'True').length, 8, 'the 8 damaged rows account for the difference between summary counts and v3 predictions');
+  assert.equal(
+    predictions.filter((row) => row.relevant === '0' && row.damaged === 'True').length,
+    8,
+    'the 8 damaged rows account for the difference between summary counts and v3 predictions'
+  );
 });
 
 test('the voice profile keeps only the six FASE_2 axes and discloses excluded components separately', () => {
@@ -113,26 +151,38 @@ test('the voice profile keeps only the six FASE_2 axes and discloses excluded co
   const axes = actor.perfilTematico.ejes;
   assert.equal(axes.length, 6);
   assert.ok(Math.abs(axes.reduce((sum, axis) => sum + axis.prop, 0) - 1) < 0.001);
-  assert.deepEqual(axes.map((axis) => axis.id), [
-    'actividad_demanda_ciclo',
-    'mercado_laboral_empleo',
-    'inflacion_expectativas_meta',
-    'entorno_externo_commodities_economias',
-    'tipo_cambio_real_nominal',
-    'tasas_interes_plazos',
-  ]);
-  assert.equal(actor.perfilTematico.otrosComponentes.reduce((sum, topic) => sum + topic.proporcionSobre14, 0), actor.perfilTematico.otrosProp);
-  assert.ok(Math.abs(actor.perfilTematico.otrosProp - 0.2457) < 0.0001, 'the residual keeps its original fourteen-topic denominator, separate from six-axis normalization');
+  assert.deepEqual(
+    axes.map((axis) => axis.id),
+    [
+      'actividad_demanda_ciclo',
+      'mercado_laboral_empleo',
+      'inflacion_expectativas_meta',
+      'entorno_externo_commodities_economias',
+      'tipo_cambio_real_nominal',
+      'tasas_interes_plazos',
+    ]
+  );
+  assert.equal(
+    actor.perfilTematico.otrosComponentes.reduce((sum, topic) => sum + topic.proporcionSobre14, 0),
+    actor.perfilTematico.otrosProp
+  );
+  assert.ok(
+    Math.abs(actor.perfilTematico.otrosProp - 0.2457) < 0.0001,
+    'the residual keeps its original fourteen-topic denominator, separate from six-axis normalization'
+  );
   assert.equal(actor.perfilTematico.otrosComponentes.length, 6);
-  assert.deepEqual(actor.perfilTematico.otrosComponentes.map((item) => item.id), [
-    'tema_nmf_04', 'tema_nmf_05', 'tema_nmf_06', 'tema_nmf_07', 'tema_nmf_11', 'tema_nmf_14',
-  ]);
+  assert.deepEqual(
+    actor.perfilTematico.otrosComponentes.map((item) => item.id),
+    ['tema_nmf_04', 'tema_nmf_05', 'tema_nmf_06', 'tema_nmf_07', 'tema_nmf_11', 'tema_nmf_14']
+  );
   const radarCsv = read('data/fase-2/resultados/analisis_descriptivo/radar_tematico_actores.csv');
   const rows = radarCsv.trim().split(/\r?\n/);
   const header = rows[0].split(',');
   const data = rows.slice(1).map((line) => line.split(','));
-  const councilRows = data.filter((columns) => columns[header.indexOf('tipo_actor')] === 'miembro_consejo'
-    && columns[header.indexOf('actor')] === actor.actor);
+  const councilRows = data.filter(
+    (columns) =>
+      columns[header.indexOf('tipo_actor')] === 'miembro_consejo' && columns[header.indexOf('actor')] === actor.actor
+  );
   for (const axis of axes) {
     const source = councilRows.find((columns) => columns[header.indexOf('eje_radar')] === axis.id);
     assert.ok(source, `FASE_2 provides canonical radar row ${axis.id}`);
@@ -145,111 +195,6 @@ test('the requested footer is removed without leaving visible metadata', () => {
   const html = read('index.html');
   assert.doesNotMatch(html, /<footer class="footer"[\s\S]*?<\/footer>/i);
   assert.doesNotMatch(html, /class="footer-sep"/);
-});
-
-test('compact meeting evidence keeps date, meeting/fragment signal distinction, attribution and original source', () => {
-  const { window } = new JSDOM(`<!doctype html><section id="compact">
-    <h3 id="activeMeetingDate"></h3><p id="activeMeetingMeta"></p>
-    <p id="activeMeetingSignal"></p><blockquote id="activeMeetingQuote"></blockquote>
-    <cite id="activeMeetingCitation"></cite><a id="activeActSourceLink"></a>
-  </section>`);
-  const documentRef = window.document;
-  renderCompactMeetingEvidence(documentRef, {
-    participant: 'Jorge Desormeaux Jiménez',
-    formatted_date: '9 de octubre de 2008',
-    date: '2008-10-09',
-    text: 'La incertidumbre que persiste en torno a la crisis financiera…',
-    source: 'https://www.bcentral.cl/areas/politica-monetaria/reunion-de-politica-monetaria-rpm#RPM-2008-10-09',
-  });
-  assert.equal(documentRef.getElementById('activeMeetingDate').textContent, '9 de octubre de 2008');
-  assert.equal(documentRef.getElementById('activeMeetingMeta').textContent, 'Acta de Reunión de Política Monetaria');
-  assert.equal(documentRef.getElementById('activeMeetingSignal').textContent, '');
-  assert.match(documentRef.getElementById('activeMeetingQuote').textContent, /incertidumbre que persiste/);
-  assert.match(documentRef.getElementById('activeMeetingCitation').textContent, /Jorge Desormeaux Jiménez/);
-  assert.match(documentRef.getElementById('activeActSourceLink').href, /^https:\/\/www\.bcentral\.cl\/.*#RPM-2008-10-09$/);
-  assert.equal(documentRef.getElementById('activeActSourceLink').hidden, false);
-  window.close();
-});
-
-test('compact evidence initializes from profile quote handoff and updates from later profile events', () => {
-  const { window } = new JSDOM(`<!doctype html><article id="activeMeetingEvidence">
-    <h3 id="activeMeetingDate"></h3><p id="activeMeetingMeta"></p>
-    <blockquote id="activeMeetingQuote"></blockquote><cite id="activeMeetingCitation"></cite>
-    <a id="activeActSourceLink"></a>
-  </article>`);
-  const quote = {
-    id: 'RPM-2009-02-12:2373:1',
-    date: '2009-02-12',
-    formatted_date: '12 de febrero de 2009',
-    participant: 'Enrique Marshall Rivera',
-    text: 'La demanda y la inflación muestran una trayectoria que requiere cautela.',
-    source: 'https://www.bcentral.cl/areas/politica-monetaria/reunion-de-politica-monetaria-rpm#RPM-2009-02-12',
-  };
-  window.__pendingVoiceEvidence = { date: quote.date, quoteId: quote.id, participant: quote.participant };
-  initActBrowser({ quotes: [quote], windowRef: window });
-  assert.equal(window.document.getElementById('activeMeetingDate').textContent, quote.formatted_date);
-  assert.match(window.document.getElementById('activeMeetingQuote').textContent, /demanda y la inflación/);
-  assert.match(window.document.getElementById('activeMeetingCitation').textContent, /Enrique Marshall Rivera/);
-  assert.match(window.document.getElementById('activeActSourceLink').href, /#RPM-2009-02-12$/);
-  assert.equal(window.__pendingVoiceEvidence, null);
-
-  const nextQuote = { ...quote, id: 'RPM-2009-03-12:2438:2', date: '2009-03-12', formatted_date: '12 de marzo de 2009', text: 'El Consejo acordó reducir la tasa de política monetaria.' };
-  const bothQuotes = [quote, nextQuote];
-  const { window: updatedWindow } = new JSDOM(`<!doctype html><article id="activeMeetingEvidence">
-    <h3 id="activeMeetingDate"></h3><p id="activeMeetingMeta"></p>
-    <blockquote id="activeMeetingQuote"></blockquote><cite id="activeMeetingCitation"></cite>
-    <a id="activeActSourceLink"></a>
-  </article>`);
-  initActBrowser({ quotes: bothQuotes, windowRef: updatedWindow });
-  updatedWindow.dispatchEvent(new updatedWindow.CustomEvent('open-act-date', { detail: { date: nextQuote.date, quoteId: nextQuote.id } }));
-  assert.equal(updatedWindow.document.getElementById('activeMeetingDate').textContent, nextQuote.formatted_date);
-  assert.match(updatedWindow.document.getElementById('activeMeetingQuote').textContent, /acordó reducir la tasa/);
-  assert.match(updatedWindow.document.getElementById('activeActSourceLink').href, /#RPM-2009-02-12$/);
-  updatedWindow.close();
-});
-
-test('compact evidence initializes with a source from the currently selected voice', () => {
-  const { window } = new JSDOM(`<!doctype html><article id="activeMeetingEvidence">
-    <h3 id="activeMeetingDate"></h3><p id="activeMeetingMeta"></p>
-    <blockquote id="activeMeetingQuote"></blockquote><cite id="activeMeetingCitation"></cite>
-    <a id="activeActSourceLink"></a>
-  </article><h3 id="voiceDetailName">Enrique Marshall Rivera</h3>`);
-  const quotes = [
-    {
-      id: 'RPM-2007-06-14:1306:1', date: '2007-06-14', formatted_date: '14 de junio de 2007',
-      participant: 'Jorge Desormeaux Jiménez', text: 'Cita de Jorge.',
-      source: 'https://www.bcentral.cl/areas/politica-monetaria/reunion-de-politica-monetaria-rpm#RPM-2007-06-14',
-    },
-    {
-      id: 'RPM-2009-02-12:2373:1', date: '2009-02-12', formatted_date: '12 de febrero de 2009',
-      participant: 'Enrique Marshall Rivera', text: 'Cita seleccionada de Enrique.',
-      source: 'https://www.bcentral.cl/areas/politica-monetaria/reunion-de-politica-monetaria-rpm#RPM-2009-02-12',
-    },
-  ];
-  initActBrowser({ quotes, windowRef: window });
-  assert.equal(window.document.getElementById('activeMeetingCitation').textContent, '— Enrique Marshall Rivera, 12 de febrero de 2009');
-  assert.match(window.document.getElementById('activeMeetingQuote').textContent, /Cita seleccionada de Enrique/);
-  assert.match(window.document.getElementById('activeActSourceLink').href, /#RPM-2009-02-12$/);
-  window.close();
-});
-
-test('compact evidence clears stale content and rejects non-official source URLs', () => {
-  const { window } = new JSDOM(`<!doctype html><section id="compact">
-    <h3 id="activeMeetingDate"></h3><p id="activeMeetingMeta"></p>
-    <p id="activeMeetingSignal"></p><blockquote id="activeMeetingQuote"></blockquote>
-    <cite id="activeMeetingCitation"></cite><a id="activeActSourceLink"></a>
-  </section>`);
-  const documentRef = window.document;
-  renderCompactMeetingEvidence(documentRef, {
-    participant: 'persona', formatted_date: '9 de octubre de 2008', date: '2008-10-09',
-    text: 'Texto atribuido', source: 'https://evil.example/acta',
-  });
-  assert.equal(documentRef.getElementById('activeActSourceLink').hidden, true);
-  assert.equal(documentRef.getElementById('activeActSourceLink').getAttribute('href'), null);
-  renderCompactMeetingEvidence(documentRef, null);
-  assert.equal(documentRef.getElementById('activeMeetingDate').textContent, '—');
-  assert.equal(documentRef.getElementById('activeMeetingQuote').textContent, 'Selecciona una intervención atribuida en el perfil para ver su acta.');
-  window.close();
 });
 
 test('el arco de actos en index.html sigue docs/NARRATIVA.md', () => {
@@ -268,19 +213,18 @@ test('el arco de actos en index.html sigue docs/NARRATIVA.md', () => {
   );
 });
 
-test('compact evidence replaces the meeting browser in the default reading path', () => {
+test('el navegador de actas es el camino de lectura tras el perfil de voz', () => {
   const html = read('index.html');
   const stageStart = html.indexOf('id="stageActs"');
   const stageEnd = html.indexOf('id="stageClosing"');
   const stage = html.slice(stageStart, stageEnd);
-  assert.ok(stage.includes('id="activeMeetingDate"'));
-  assert.ok(stage.includes('id="activeMeetingQuote"'));
-  assert.ok(stage.includes('id="activeMeetingCitation"'));
-  assert.ok(stage.includes('id="activeActSourceLink"'));
-  assert.ok(!stage.includes('id="actsBrowser"'), 'the act browser is removed, not merely hidden in a disclosure');
-  assert.ok(!stage.includes('id="actsList"'));
-  assert.ok(!stage.includes('id="actYearFilter"'));
-  assert.match(stage, /blockquote id="activeMeetingQuote"/);
+  assert.ok(stage.includes('id="actsBrowser"'), 'el explorador por reunión está presente');
+  assert.ok(stage.includes('id="actsList"'), 'índice de reuniones');
+  assert.ok(stage.includes('id="actYearFilter"'), 'filtro por año');
+  assert.ok(stage.includes('id="actEvidenceList"'), 'evidencia atribuida por intervención');
+  assert.ok(stage.includes('id="actSourceLink"'), 'enlace a la fuente oficial');
+  assert.ok(stage.includes('Elige una reunión'), 'paso 01 del recorrido');
+  assert.ok(!stage.includes('id="activeMeetingEvidence"'), 'la tarjeta compacta ya no reemplaza al explorador');
 });
 
 test('annual composition chart uses the analyzable H/D/N total as denominator for each year', () => {
@@ -296,7 +240,10 @@ test('annual composition chart uses the analyzable H/D/N total as denominator fo
   assert.equal(year2009.total, 1093);
   assert.equal(year2009.dovish, 91);
   assert.ok(Math.abs(Object.values(year2009.shares).reduce((sum, share) => sum + share, 0) - 1) < 0.000001);
-  assert.equal(years.reduce((sum, row) => sum + row.n, 0), loadCorpus().resumen.filasValidas);
+  assert.equal(
+    years.reduce((sum, row) => sum + row.n, 0),
+    loadCorpus().resumen.filasValidas
+  );
 });
 
 test('annual composition chart normalizes safely when a year row is empty', () => {
@@ -312,7 +259,10 @@ test('annual explanatory note uses analyzable rows, not raw archive size, and av
   assert.ok(note.includes('1 no decidible queda fuera'));
   assert.ok(note.includes('señal textual, no una medición de la decisión efectiva'));
   assert.ok(note.includes('91,2 %'), 'neutral share uses 8,865 / 9,724, not the raw archive size');
-  assert.equal(corpus.anios.reduce((sum, row) => sum + row.n, 0), corpus.resumen.filasValidas);
+  assert.equal(
+    corpus.anios.reduce((sum, row) => sum + row.n, 0),
+    corpus.resumen.filasValidas
+  );
   const timeline = read('js/sections/timeline.js');
   const html = read('index.html');
   assert.doesNotMatch(timeline, /Crisis financiera externa/, 'the 2008 annotation needs a cited source before use');
@@ -354,12 +304,13 @@ test('annual detail renders exact yearly counts and accessible H/D/N composition
   assert.match(window.document.getElementById('timelineCompositionText').textContent, /Hawkish 4/);
   assert.match(window.document.getElementById('timelineCompositionText').textContent, /Dovish 91/);
   assert.match(window.document.getElementById('timelineCompositionText').textContent, /Neutral 998/);
-  assert.equal(window.document.querySelector('#timelineHawkish').style.width, `${4 / 1093 * 100}%`);
+  assert.equal(window.document.querySelector('#timelineHawkish').style.width, `${(4 / 1093) * 100}%`);
   window.close();
 });
 
 test('annual detail accepts chart rows and synchronizes the selected year and signal', () => {
-  const { window } = new JSDOM(`<!doctype html><select id="timelineYearSelect"><option value="2005">2005</option><option value="2009">2009</option></select>
+  const { window } =
+    new JSDOM(`<!doctype html><select id="timelineYearSelect"><option value="2005">2005</option><option value="2009">2009</option></select>
     <strong id="timelineSelectedYear"></strong><p id="timelineSelectedSummary"></p>
     <i id="timelineHawkish"></i><i id="timelineDovish"></i><i id="timelineNeutral"></i>
     <p id="timelineCompositionText"></p>`);
@@ -368,12 +319,14 @@ test('annual detail accepts chart rows and synchronizes the selected year and si
   assert.equal(window.document.getElementById('timelineSelectedYear').textContent, '2009');
   assert.equal(window.document.getElementById('timelineYearSelect').value, '2009');
   assert.match(window.document.getElementById('timelineSelectedSummary').textContent, /−0,080/);
-  assert.equal(window.document.getElementById('timelineDovish').style.width, `${91 / 1093 * 100}%`);
+  assert.equal(window.document.getElementById('timelineDovish').style.width, `${(91 / 1093) * 100}%`);
   window.close();
 });
 
 test('native year selector updates annual detail through the same selection handler', () => {
-  const { window } = new JSDOM('<!doctype html><select id="timelineYearSelect"><option value="2005">2005</option><option value="2006">2006</option></select><svg><circle></circle><circle></circle></svg>');
+  const { window } = new JSDOM(
+    '<!doctype html><select id="timelineYearSelect"><option value="2005">2005</option><option value="2006">2006</option></select><svg><circle></circle><circle></circle></svg>'
+  );
   const points = [...window.document.querySelectorAll('circle')];
   const rows = [{ year: 2005 }, { year: 2006 }];
   const selected = [];
@@ -389,7 +342,9 @@ test('native year selector updates annual detail through the same selection hand
 });
 
 test('annual composition buttons and signal points remain one synchronized selection', () => {
-  const { window } = new JSDOM('<!doctype html><select id="timelineYearSelect"><option value="2005">2005</option><option value="2006">2006</option></select><svg><circle></circle><circle></circle></svg><div><button></button><button></button></div>');
+  const { window } = new JSDOM(
+    '<!doctype html><select id="timelineYearSelect"><option value="2005">2005</option><option value="2006">2006</option></select><svg><circle></circle><circle></circle></svg><div><button></button><button></button></div>'
+  );
   const circles = [...window.document.querySelectorAll('circle')];
   const bars = [...window.document.querySelectorAll('button')];
   const rows = [{ year: 2005 }, { year: 2006 }];
@@ -404,18 +359,30 @@ test('annual composition buttons and signal points remain one synchronized selec
 });
 
 test('annual chart rebuild preserves the currently selected year after a viewport resize', () => {
-  const { window } = new JSDOM('<!doctype html><select id="timelineYearSelect"><option value="2005">2005</option><option value="2006">2006</option></select><svg id="plot"><circle></circle><circle></circle></svg>');
+  const { window } = new JSDOM(
+    '<!doctype html><select id="timelineYearSelect"><option value="2005">2005</option><option value="2006">2006</option></select><svg id="plot"><circle></circle><circle></circle></svg>'
+  );
   const rows = [{ year: 2005 }, { year: 2006 }];
   const selector = window.document.getElementById('timelineYearSelect');
   const initialSelection = [];
-  bindAnnualPointInteractions([...window.document.querySelectorAll('circle')], rows, (row) => initialSelection.push(row.year));
+  bindAnnualPointInteractions([...window.document.querySelectorAll('circle')], rows, (row) =>
+    initialSelection.push(row.year)
+  );
   selector.value = '2006';
   selector.dispatchEvent(new window.Event('change', { bubbles: true }));
 
   const plot = window.document.getElementById('plot');
-  plot.replaceChildren(window.document.createElementNS('http://www.w3.org/2000/svg', 'circle'), window.document.createElementNS('http://www.w3.org/2000/svg', 'circle'));
+  plot.replaceChildren(
+    window.document.createElementNS('http://www.w3.org/2000/svg', 'circle'),
+    window.document.createElementNS('http://www.w3.org/2000/svg', 'circle')
+  );
   const restoredSelection = [];
-  bindAnnualPointInteractions([...plot.querySelectorAll('circle')], rows, (row) => restoredSelection.push(row.year), selector.value);
+  bindAnnualPointInteractions(
+    [...plot.querySelectorAll('circle')],
+    rows,
+    (row) => restoredSelection.push(row.year),
+    selector.value
+  );
 
   assert.deepEqual(initialSelection, [2005, 2006]);
   assert.deepEqual(restoredSelection, [2006]);
@@ -426,7 +393,9 @@ test('annual chart rebuild preserves the currently selected year after a viewpor
 });
 
 test('annual pointer composition and keyboard selection work without breaking scroll-scrub', () => {
-  const { window } = new JSDOM('<!doctype html><div id="points"><button></button><button></button><button></button></div>');
+  const { window } = new JSDOM(
+    '<!doctype html><div id="points"><button></button><button></button><button></button></div>'
+  );
   const points = [...window.document.querySelectorAll('button')];
   const rows = [2005, 2006, 2007].map((anio) => ({ anio }));
   const selected = [];
@@ -446,20 +415,36 @@ test('annual pointer composition and keyboard selection work without breaking sc
   window.close();
 });
 
-
 test('después del Acto IV el lector sigue el hilo: panorama, voz y su evidencia', () => {
   const html = read('index.html').replace(/<!--[\s\S]*?-->/g, '');
   const sections = [...html.matchAll(/<section\b[^>]*\bid="([^"]+)"/g)].map((match) => match[1]);
   const order = ['stagePipeline', 'stageResults', 'stageVoices', 'stageClosing'];
   const positions = order.map((id) => sections.indexOf(id));
-  assert.ok(positions.every((position) => position >= 0), 'the method, results, voice journey, and closing sections exist');
-  assert.deepEqual(positions, [...positions].sort((a, b) => a - b), 'the post-method story moves from results to voice to closing');
+  assert.ok(
+    positions.every((position) => position >= 0),
+    'the method, results, voice journey, and closing sections exist'
+  );
+  assert.deepEqual(
+    positions,
+    [...positions].sort((a, b) => a - b),
+    'the post-method story moves from results to voice to closing'
+  );
   for (const id of ['stageTimeline', 'stageActs']) {
     assert.equal((html.match(new RegExp(`\\bid="${id}"`, 'g')) || []).length, 1, `${id} stays as one integrated beat`);
-    assert.equal((html.match(new RegExp(`<section[^>]*\\bid="${id}"`, 'g')) || []).length, 0, `${id} is no longer a detached section`);
+    assert.equal(
+      (html.match(new RegExp(`<section[^>]*\\bid="${id}"`, 'g')) || []).length,
+      0,
+      `${id} is no longer a detached section`
+    );
   }
-  assert.ok(html.indexOf('id="stageResults"') < html.indexOf('id="stageTimeline"'), 'the annual overview follows its results doorway');
-  assert.ok(html.indexOf('id="stageVoices"') < html.indexOf('id="stageActs"'), 'the act evidence follows the voice profile');
+  assert.ok(
+    html.indexOf('id="stageResults"') < html.indexOf('id="stageTimeline"'),
+    'the annual overview follows its results doorway'
+  );
+  assert.ok(
+    html.indexOf('id="stageVoices"') < html.indexOf('id="stageActs"'),
+    'the act evidence follows the voice profile'
+  );
 });
 
 test('the voice profile and meeting evidence are sequential sibling scroll phases', () => {
@@ -468,43 +453,88 @@ test('the voice profile and meeting evidence are sequential sibling scroll phase
   const evidence = window.document.querySelector('#stageActs');
   assert.ok(profile, 'the voice profile phase exists');
   assert.ok(evidence, 'the meeting evidence phase exists');
-  assert.equal(profile.parentElement, evidence.parentElement, 'the profile and evidence phases must be siblings, not nested overlapping sticky regions');
-  assert.ok(profile.compareDocumentPosition(evidence) & window.Node.DOCUMENT_POSITION_FOLLOWING, 'evidence follows the profile phase');
+  assert.equal(
+    profile.parentElement,
+    evidence.parentElement,
+    'the profile and evidence phases must be siblings, not nested overlapping sticky regions'
+  );
+  assert.ok(
+    profile.compareDocumentPosition(evidence) & window.Node.DOCUMENT_POSITION_FOLLOWING,
+    'evidence follows the profile phase'
+  );
   window.close();
 });
 
 test('new post-Act-IV narration preserves the historical Act IV notes and all mandatory caveats', () => {
   const narrative = read('docs/NARRATIVA.md');
-  for (const phrase of ['## 6. Recorte de 2026-12 — primer recorte', '### Acto IV · contenido metodológico', '## 7. Arco actualizado después del Acto IV']) {
+  for (const phrase of [
+    '## 6. Recorte de 2026-12 — primer recorte',
+    '### Acto IV · contenido metodológico',
+    '## 7. Arco actualizado después del Acto IV',
+  ]) {
     assert.ok(narrative.includes(phrase), `preserve and distinguish documentation section: ${phrase}`);
   }
   const html = read('index.html');
   const { window } = new JSDOM(read('index.html'));
   const results =
-    window.document.querySelector('#stageResults .stage-results-note')?.textContent.replace(
-      /\s+/g,
-      ' ',
-    ) || '';
+    window.document.querySelector('#stageResults .stage-results-note')?.textContent.replace(/\s+/g, ' ') || '';
   window.close();
-  assert.ok(results.includes('una no decidible') && results.includes('9.724 analizables'), 'separate the 9,725 raw rows from valid H/D/N rows');
-  assert.ok(results.includes('regla canónica') && results.includes('tabla_maestra.csv') && results.includes('relevancia_analisis'), 'apply and disclose the canonical label and relevance rule');
-  assert.ok(results.includes('salidas crudas difieren en 68 etiquetas y 10 relevancias'), 'keep the raw-versus-master discrepancy visible');
+  assert.ok(
+    results.includes('una no decidible') && results.includes('9.724 analizables'),
+    'separate the 9,725 raw rows from valid H/D/N rows'
+  );
+  assert.ok(
+    results.includes('regla canónica') &&
+      results.includes('tabla_maestra.csv') &&
+      results.includes('relevancia_analisis'),
+    'apply and disclose the canonical label and relevance rule'
+  );
+  assert.ok(
+    results.includes('salidas crudas difieren en 68 etiquetas y 10 relevancias'),
+    'keep the raw-versus-master discrepancy visible'
+  );
   assert.ok(results.includes('9.725 filas brutas'));
   const voices = html.slice(html.indexOf('id="stageVoices"'), html.indexOf('id="stageClosing"'));
-  assert.ok(voices.includes('id="activeMeetingDate"') && voices.includes('id="activeMeetingQuote"') && voices.includes('id="activeActSourceLink"'), 'the compact evidence keeps the date, attributed quote and direct source link');
-  assert.doesNotMatch(voices, /id="actsList"|id="actYearFilter"|id="actEvidenceList"/, 'the default Act V no longer renders an acts browser or its repeated filters/list');
+  assert.ok(
+    voices.includes('id="actsBrowser"') &&
+      voices.includes('id="actEvidenceQuote"') &&
+      voices.includes('id="actSourceLink"'),
+    'el explorador por reunión conserva la fecha, la cita atribuida y el enlace directo a la fuente'
+  );
+  assert.ok(
+    voices.includes('id="actsList"') &&
+      voices.includes('id="actYearFilter"') &&
+      voices.includes('id="actEvidenceList"'),
+    'el índice, el filtro anual y la evidencia por intervención siguen en el Acto V'
+  );
   const profileMarkup = html.slice(html.indexOf('id="voiceProfilePanel"'), html.indexOf('id="canvas"'));
   assert.ok(profileMarkup.includes('id="voiceTopicList"') && profileMarkup.includes('id="voiceTopicOther"'));
   assert.match(profileMarkup, /id="voiceTopicLegend"[^>]*>[\s\S]*la cita vinculada al perfil es de la misma voz/i);
   assert.doesNotMatch(profileMarkup, /id="voiceRadar"/);
   assert.match(read('css/19-stage-closing.css'), /min-height:\s*\d+vh/);
-  assert.match(read('css/17-stage-timeline.css'), /min-height:\s*270vh/, 'annual profile pin gets a 1.7-viewport chart runway instead of a near-instant pass');
+  assert.match(
+    read('css/17-stage-timeline.css'),
+    /min-height:\s*270vh/,
+    'annual profile pin gets a 1.7-viewport chart runway instead of a near-instant pass'
+  );
   assert.match(read('css/16-stage-voices.css'), /\.voice-profile-phase\s*\{[^}]*height:\s*180vh/s);
-  assert.match(read('css/16-stage-voices.css'), /\.voice-evidence-phase\s*\{[^}]*height:\s*180vh/s, 'profile and evidence get comparable visual dwell');
+  assert.match(
+    read('css/16-stage-voices.css'),
+    /\.voice-evidence-phase\s*\{[^}]*height:\s*180vh/s,
+    'profile and evidence get comparable visual dwell'
+  );
   const appMarkup = read('index.html');
-  assert.equal((appMarkup.match(/js\/app\.js\?v=133/g) || []).length, 2, 'preload and module script use the same fresh app bundle version');
-  assert.ok(!appMarkup.includes('js/app.js?v=102'), 'no stale module app version remains in HTML');
-  assert.equal((appMarkup.match(/css\/bundle\.css\?v=134/g) || []).length, 1, 'HTML points to the freshly rebuilt stylesheet bundle');
+  assert.equal(
+    (appMarkup.match(/js\/app\.js\?v=135/g) || []).length,
+    2,
+    'preload and module script use the same fresh app bundle version'
+  );
+  assert.ok(!appMarkup.includes('js/app.js?v=133'), 'no stale module app version remains in HTML');
+  assert.equal(
+    (appMarkup.match(/css\/bundle\.css\?v=135/g) || []).length,
+    1,
+    'HTML points to the freshly rebuilt stylesheet bundle'
+  );
   for (const section of ['#stageResults', '#stageTimeline', '.voice-profile-phase', '#stageActs']) {
     assert.ok(read('js/main.js').includes(section), `animation choreography includes ${section}`);
   }
@@ -521,23 +551,40 @@ test('FASE_2 voice explorer uses the audited six axes plus an explicit residual,
   assert.ok(eligible.every((actor) => actor.perfilTematico.ejes.length === 6));
   const axes = eligible[0].perfilTematico.ejes;
   assert.equal(eligible[0].perfilTematico.otrosComponentes.length, 6);
-  assert.equal(new Set(axes.flatMap((axis) => axis.componentes)).size, 8, 'selected axes only expose the eight components FASE_2 assigns to comparable economic axes');
+  assert.equal(
+    new Set(axes.flatMap((axis) => axis.componentes)).size,
+    8,
+    'selected axes only expose the eight components FASE_2 assigns to comparable economic axes'
+  );
   for (const actor of eligible) {
     const sixAxisSum = actor.perfilTematico.ejes.reduce((total, axis) => total + axis.prop, 0);
-    assert.ok(Math.abs(sixAxisSum - 1) < 0.002, `${actor.actor} six-axis proportions normalize within the comparable profile`);
+    assert.ok(
+      Math.abs(sixAxisSum - 1) < 0.002,
+      `${actor.actor} six-axis proportions normalize within the comparable profile`
+    );
     const otherShare = actor.perfilTematico.otrosComponentes.reduce((sum, topic) => sum + topic.proporcionSobre14, 0);
-    assert.ok(Math.abs(otherShare - actor.perfilTematico.otrosProp) < 0.001, `${actor.actor} excluded component shares reconstruct the residual NMF mass`);
+    assert.ok(
+      Math.abs(otherShare - actor.perfilTematico.otrosProp) < 0.001,
+      `${actor.actor} excluded component shares reconstruct the residual NMF mass`
+    );
     assert.equal(actor.perfilTematico.otrosComponentes.length, 6);
   }
 
-  const html = `${read('index.html')}\n${read('js/sections/voice-explorer.js')}\n${read('js/data/corpus.js')}\n${read('scripts/build-web-corpus.py')}`.toLowerCase();
+  const html =
+    `${read('index.html')}\n${read('js/sections/voice-explorer.js')}\n${read('js/data/corpus.js')}\n${read('scripts/build-web-corpus.py')}`.toLowerCase();
   assert.ok(html.includes('otros componentes'), 'the residual NMF mass remains separately disclosed');
   assert.ok(html.includes('énfasis temático'), 'the chart must be described as thematic emphasis');
   assert.ok(html.includes('no miden habilidad'), 'the display must reject a skill rating interpretation');
-  assert.ok(html.includes('reuniones del corpus') && html.includes('muestra curada visible'), 'profile sample size and scope must be visible');
+  assert.ok(
+    html.includes('reuniones del corpus') && html.includes('muestra curada visible'),
+    'profile sample size and scope must be visible'
+  );
   assert.ok(html.includes('fuente del acta'), 'the profile must hand off to the primary document');
   assert.ok(html.includes('abrir esta intervención en la reunión'), 'profile action must lead to a matching meeting');
-  assert.ok(html.includes('minimocomparativo') && html.includes('100'), 'the profile stores the comparison sample threshold');
+  assert.ok(
+    html.includes('minimocomparativo') && html.includes('100'),
+    'the profile stores the comparison sample threshold'
+  );
   assert.ok(html.includes('open-act-date'), 'the meeting handoff is connected to the act browser');
   assert.ok(html.includes('reunión'), 'the act evidence should be framed as the voice-to-meeting connection');
 });
@@ -547,9 +594,12 @@ test('el Acto IV explica la clasificación y la evaluación ciega con sus límit
   const stagePipelineStart = html.indexOf('<section class="stage-pipeline"');
   const stageResultsStart = html.indexOf('<section class="stage-results"', stagePipelineStart);
   const method = html.slice(stagePipelineStart, stageResultsStart).replace(/&[a-z]+;/gi, ' ');
-  for (const claim of ['W+C+600', '1.596', 'irrelevante', 'TF', '299', 'Macro', 'calibrados']) {
+  for (const claim of ['el modelo', '1.596', 'irrelevante', 'TF', '299', 'Macro', 'calibrados']) {
     assert.ok(method.toLowerCase().includes(claim.toLowerCase()), `la metodología debe cubrir: ${claim}`);
   }
+  /* «W+C+600» es el nombre interno del ensamble: vive en la documentación
+     técnica, no en la pieza pública. */
+  assert.ok(!html.includes('W+C+600'), 'el nombre interno del modelo no aparece en la página pública');
   assert.ok(method.includes('0,746'), 'macro-F1 reportado para el gold congelado v2');
   assert.ok(method.includes('0,663'), 'F1 H/D reportado para el gold congelado v2');
   assert.ok(method.includes('21 dovish'), 'debe advertir que el gold ciego contiene solo 21 ejemplos dovish');
@@ -572,7 +622,6 @@ test('el Acto IV organiza método y evaluación en cuatro pasos comprensibles', 
   }
 });
 
-
 test('wrapQuote no anida comillas dobles y el comunicado se cita sin envolver', () => {
   assert.equal(wrapQuote('texto normal'), '\u201Ctexto normal\u201D');
   assert.equal(wrapQuote('actividad \u201Cresto\u201D'), '«actividad \u201Cresto\u201D»');
@@ -580,4 +629,110 @@ test('wrapQuote no anida comillas dobles y el comunicado se cita sin envolver', 
   assert.equal(wrapQuote(comunicado), `«${comunicado}»`);
   assert.equal(isComunicado({ text: comunicado }), true);
   assert.equal(isComunicado({ text: 'El Consejo acordó' }), false);
+});
+
+test('el navegador de actas agrupa por reunión y deja la evidencia atribuida con su fuente', () => {
+  const { window } = new JSDOM(`<!doctype html><div id="stageActs">
+    <header class="acts-intro"></header>
+    <div id="actsBrowser">
+      <span id="actsIndexMeta"></span>
+      <select id="actYearFilter"><option value="all">Todos</option></select>
+      <div id="actsList"></div>
+      <h3 id="actDate"></h3><div id="actDateSub"></div><span id="actEra"></span>
+      <strong id="actSignalName"></strong><span id="actSignalCount"></span>
+      <i id="actHawkishBar"></i><i id="actDovishBar"></i><i id="actNeutralBar"></i>
+      <p id="actSignalExplanation"></p>
+      <div id="actParticipants"></div>
+      <svg id="actTermNetwork"></svg><div id="actTermList"></div>
+      <div id="actEvidenceList"></div><span id="actEvidenceMeta"></span>
+      <blockquote id="actEvidenceQuote"></blockquote><cite id="actEvidenceCitation"></cite>
+      <button id="actOpenEvidence" type="button"></button>
+      <a id="actSourceLink" hidden></a>
+    </div>
+  </div>`);
+  const previousDocument = globalThis.document;
+  const previousWindow = globalThis.window;
+  const previousGsap = globalThis.gsap;
+  const previousCustomEvent = globalThis.CustomEvent;
+  globalThis.document = window.document;
+  globalThis.window = window;
+  /* En el navegador CustomEvent y window.CustomEvent son el mismo; bajo jsdom
+     el global de Node no es un Event de jsdom y dispatchEvent lo rechaza. */
+  globalThis.CustomEvent = window.CustomEvent;
+  globalThis.gsap = {
+    timeline: () => ({
+      fromTo() {
+        return this;
+      },
+      to() {
+        return this;
+      },
+    }),
+  };
+  const quotes = [
+    {
+      id: 'RPM-2009-02-12:1:1',
+      participant: 'Voz Uno',
+      date: '2009-02-12',
+      formatted_date: '12 de febrero de 2009',
+      year: 2009,
+      label: 'dovish',
+      text: 'la tasa de interés baja por la crisis internacional',
+      source: 'https://www.bcentral.cl/acta-2009-02',
+    },
+    {
+      id: 'RPM-2009-02-12:2:1',
+      participant: 'Voz Dos',
+      date: '2009-02-12',
+      formatted_date: '12 de febrero de 2009',
+      year: 2009,
+      label: 'dovish',
+      text: 'expectativas de inflación a la baja',
+      source: 'https://www.bcentral.cl/acta-2009-02',
+    },
+    {
+      id: 'RPM-2010-05-13:3:1',
+      participant: 'Voz Uno',
+      date: '2010-05-13',
+      formatted_date: '13 de mayo de 2010',
+      year: 2010,
+      label: 'hawkish',
+      text: 'presiones de precios y demanda interna',
+      source: 'https://www.bcentral.cl/acta-2010-05',
+    },
+  ];
+  try {
+    initActBrowser({ quotes, openQuote: () => {} });
+    const doc = window.document;
+    const items = [...doc.querySelectorAll('#actsList > button')];
+    assert.equal(items.length, 2, 'una tarjeta por reunión');
+    assert.equal(doc.getElementById('actsIndexMeta').textContent, 'Actas con fragmento citado: 2 · 3 fragmentos');
+    const years = [...doc.getElementById('actYearFilter').options].map((o) => o.value);
+    assert.deepEqual(years, ['all', '2009', '2010'], 'filtro de años desde el corpus');
+    /* El acta por defecto es 2010-05-13 (regla del navegador). */
+    assert.equal(doc.getElementById('actDate').textContent, '13 de mayo de 2010');
+    assert.equal(doc.getElementById('actSignalName').textContent, 'Hawkish');
+    const source = doc.getElementById('actSourceLink');
+    assert.equal(source.hidden, false, 'la fuente oficial queda visible');
+    assert.ok(source.href.startsWith('https://www.bcentral.cl/'), 'la fuente es el sitio oficial');
+    /* Abrir el acta de 2009 desde la lista: señal y evidencia se actualizan. */
+    items[0].click();
+    assert.equal(doc.getElementById('actDate').textContent, '12 de febrero de 2009');
+    assert.equal(doc.getElementById('actSignalName').textContent, 'Dovish');
+    assert.equal(doc.getElementById('actSignalCount').textContent, '2/2 fragmentos');
+    assert.equal(doc.querySelectorAll('#actEvidenceList .act-evidence-row').length, 2);
+    assert.ok(doc.getElementById('actEvidenceQuote').textContent.includes('crisis internacional'));
+    /* El deep-link del perfil de voz llega por evento y apunta a la fila exacta. */
+    window.dispatchEvent(
+      new window.CustomEvent('open-act-date', { detail: { date: '2009-02-12', quoteId: 'RPM-2009-02-12:2:1' } })
+    );
+    const rows = [...doc.querySelectorAll('#actEvidenceList .act-evidence-row')];
+    assert.equal(rows[1].getAttribute('aria-current'), 'true', 'la fila de la cita queda activa');
+  } finally {
+    globalThis.document = previousDocument;
+    globalThis.window = previousWindow;
+    globalThis.CustomEvent = previousCustomEvent;
+    globalThis.gsap = previousGsap;
+    window.close();
+  }
 });

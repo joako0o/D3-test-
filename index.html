@@ -12,7 +12,18 @@
   <meta property="og:type" content="website" />
   <meta property="og:locale" content="es_CL" />
   <meta property="og:site_name" content="En la sala donde ocurre la política monetaria" />
+  <!-- URL canónica y tarjeta social: og-image.jpg (1200×630) ya vive en la
+       raíz del deploy; sin estas etiquetas las vistas previas salen sin imagen. -->
+  <link rel="canonical" href="https://joako0o.github.io/D3-test-/" />
+  <meta property="og:url" content="https://joako0o.github.io/D3-test-/" />
+  <meta property="og:image" content="https://joako0o.github.io/D3-test-/og-image.jpg" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="Moneda dorada de la RPM bajo el arco de piedra del Banco Central de Chile" />
   <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:image" content="https://joako0o.github.io/D3-test-/og-image.jpg" />
+  <!-- iOS no admite el favicon SVG al guardar en pantalla de inicio. -->
+  <link rel="apple-touch-icon" href="apple-touch-icon.png" />
   <meta name="twitter:title" content="En la sala donde ocurre la política monetaria" />
   <meta name="twitter:description" content="Once años de deliberación del Banco Central de Chile (2005–2015), leídos mediante etiquetas de análisis y un score descriptivo del clasificador (no calibrado): cada partícula es una intervención de lo que se dijo a puerta cerrada." />
   <meta name="robots" content="index, follow, max-image-preview:large" />
@@ -76,7 +87,7 @@
        y `npm run check` avisa si quedó viejo. Ver scripts/build-css.mjs y
        css/README.md. Las fuentes siguen siendo self-hosted: sin Google Fonts,
        el render no cambia entre local, CI y producción y funciona offline. -->
-  <link rel="stylesheet" href="css/bundle.css?v=134" />
+  <link rel="stylesheet" href="css/bundle.css?v=135" />
 
   <!-- UNA SOLA ENTRADA DE JS: js/app.js es el bundle de main.js + three.js
        (tree-shaken desde el fuente modular) + addons + core/scene/sections,
@@ -92,7 +103,7 @@
        El <script type=module> real vive al final del <body> (el bundle
        depende de los vendor con `defer`, que se ejecutan en orden de
        documento); aquí solo se ADELANTA la descarga. -->
-  <link rel="modulepreload" href="js/app.js?v=133" />
+  <link rel="modulepreload" href="js/app.js?v=135" />
 
   <!-- Los dos GLB que siempre se usan (moneda y puerta): se empiezan a bajar
        mientras el JS aún se está parseando, no después. La URL (query
@@ -447,7 +458,7 @@
             <h3>Una unidad: la intervención completa</h3>
             <p class="pipe-p">Se analizan las actas de las Reuniones de Política Monetaria del Banco Central de Chile entre 2005 y 2015. El corpus contiene 9.725 filas brutas de 132 reuniones: 9.724 son analizables para H/D/N y una es no decidible. La etiqueta describe la dirección monetaria doméstica respaldada por el texto; no mide sentimiento ni el resultado económico posterior.</p>
             <div class="method-flow" id="methodDataFlow" aria-label="Procedencia de las 9.725 intervenciones">
-              <div><strong>7.829</strong><span>predicciones W+C+600</span></div>
+              <div><strong>7.829</strong><span>predicciones del modelo</span></div>
               <div><strong>1.596</strong><span>intervenciones en entrenamiento</span></div>
               <div><strong>299</strong><span>casos evaluables en el conjunto ciego</span></div>
               <div><strong>1</strong><span>caso no decidible, excluido de la evaluación</span></div>
@@ -474,9 +485,9 @@
         <li class="pipe-step" data-pipe-step="3">
           <span class="pipe-index" aria-hidden="true">03</span>
           <div class="pipe-body">
-            <div class="pipe-label">Clasificador W+C+600</div>
+            <div class="pipe-label">El modelo</div>
             <h3>Dos decisiones de texto; una señal por intervención</h3>
-            <p class="pipe-p">No es una consulta <em>few-shot</em>: W+C+600 es un ensamble de cinco miembros de regresión logística con características TF‑IDF de palabras y caracteres. Primero estima si la intervención aporta contenido monetario o contexto sustantivo evaluable; luego clasifica su postura.</p>
+            <p class="pipe-p">No es una consulta <em>few-shot</em>: el modelo es un ensamble de cinco miembros de regresión logística con características TF‑IDF de palabras y caracteres. Primero estima si la intervención aporta contenido monetario o contexto sustantivo evaluable; luego clasifica su postura.</p>
             <div class="method-model-flow">
               <div><span>Etapa A</span><strong>¿Es relevante?</strong><small>Contenido monetario o contexto evaluable</small></div>
               <span class="method-arrow" aria-hidden="true">→</span>
@@ -492,7 +503,7 @@
           <div class="pipe-body">
             <div class="pipe-label">Evaluación ciega</div>
             <h3>¿Qué tan bien reproduce las etiquetas de referencia?</h3>
-            <p class="pipe-p">El artefacto de evaluación reporta 299 intervenciones evaluables de reuniones no vistas durante el entrenamiento. En ese conjunto, W+C+600 obtuvo 85,6&nbsp;% de exactitud, 0,746 de Macro‑F1 y 0,663 de F1 para las clases direccionales H/D.</p>
+            <p class="pipe-p">El artefacto de evaluación reporta 299 intervenciones evaluables de reuniones no vistas durante el entrenamiento. En ese conjunto, el modelo obtuvo 85,6&nbsp;% de exactitud, 0,746 de Macro‑F1 y 0,663 de F1 para las clases direccionales H/D.</p>
             <div class="method-eval-grid" id="methodEvaluation" aria-label="Métricas de evaluación ciega">
               <div><strong>85,6&nbsp;%</strong><span>exactitud</span></div>
               <div><strong>0,746</strong><span>Macro‑F1 · promedio de las tres clases</span></div>
@@ -599,22 +610,90 @@
       </div>
 
     <div class="voice-evidence-phase stage-acts" id="stageActs" aria-labelledby="actsTitle">
+      <div class="acts-pin-wrapper">
       <div class="acts-shell">
         <header class="acts-intro">
           <div class="acts-kicker">La voz vuelve a su reunión</div>
-          <h2 class="acts-title" id="actsTitle">De la frase, a la fuente.</h2>
-          <p class="acts-lead">La cita conserva su autoría, fecha y enlace al acta. La orientación corresponde al fragmento; no demuestra por sí sola una preferencia permanente ni causalidad.</p>
+          <h2 class="acts-title" id="actsTitle">De la reunión, a la frase que puedes comprobar.</h2>
+          <p class="acts-lead">Parte desde la cita del perfil o explora otra intervención. La atribución y el enlace a la fuente quedan junto a la evidencia.</p>
         </header>
 
-        <article class="meeting-evidence-card" id="activeMeetingEvidence" aria-label="Cita atribuida y fuente de la reunión">
-          <h3 id="activeMeetingDate">—</h3>
-          <p id="activeMeetingMeta"></p>
-          <blockquote id="activeMeetingQuote">Selecciona una intervención atribuida en el perfil para ver su acta.</blockquote>
-          <cite id="activeMeetingCitation"></cite>
-          <a id="activeActSourceLink" target="_blank" rel="noopener noreferrer" hidden>Ver acta original <span aria-hidden="true">↗</span></a>
-        </article>
+        <div class="acts-browser" id="actsBrowser">
+          <aside class="acts-index" aria-label="Índice de actas disponibles">
+            <div class="acts-index-head">
+              <div>
+                <span class="acts-index-label">01 · Elige una reunión</span>
+                <span class="acts-index-meta" id="actsIndexMeta">Actas disponibles: — · — fragmentos</span>
+              </div>
+              <div class="acts-year-control">
+                <label for="actYearFilter">Año</label>
+                <select class="acts-year-filter" id="actYearFilter" aria-label="Filtrar actas por año">
+                  <option value="all">Todos</option>
+                </select>
+              </div>
+            </div>
+            <div class="acts-list" id="actsList" role="list" aria-label="Reuniones de política monetaria"></div>
+          </aside>
+
+          <article class="act-reader" id="actReader" aria-live="polite">
+            <div class="act-reader-head">
+              <div>
+                <div class="act-reader-kicker">02 · Sigue la señal <span>Acta seleccionada</span></div>
+                <h3 class="act-date" id="actDate">—</h3>
+                <div class="act-date-sub" id="actDateSub">—</div>
+              </div>
+              <span class="act-era-badge" id="actEra">—</span>
+            </div>
+
+            <div class="act-facts">
+              <div class="act-fact">
+                <div class="act-fact-label">Señal de la reunión</div>
+                <div class="act-signal-line">
+                  <strong class="act-signal-name" id="actSignalName">—</strong>
+                  <span class="act-signal-count" id="actSignalCount">—</span>
+                </div>
+                <div class="act-signal-track" aria-hidden="true">
+                  <i class="hawkish" id="actHawkishBar"></i><i class="dovish" id="actDovishBar"></i><i class="neutral" id="actNeutralBar"></i>
+                </div>
+              </div>
+              <div class="act-fact">
+                <div class="act-fact-label">Participantes</div>
+                <div class="act-participants" id="actParticipants"></div>
+              </div>
+            </div>
+
+            <div class="act-reading">
+              <span class="act-reading-label">03 · Por qué aparece esta señal</span>
+              <p class="act-signal-explanation" id="actSignalExplanation">Selecciona una intervención para ver qué términos acompañan la señal.</p>
+
+              <div class="act-evidence-heading">
+                <span>04 · Lee la evidencia atribuida</span>
+                <span id="actEvidenceMeta">— fragmentos</span>
+              </div>
+              <div class="act-evidence-grid">
+                <div class="act-evidence-list" id="actEvidenceList" role="list" aria-label="Intervenciones del acta"></div>
+                <div class="act-selected-evidence">
+                  <blockquote class="act-evidence-quote" id="actEvidenceQuote">—</blockquote>
+                  <cite class="act-evidence-citation" id="actEvidenceCitation">—</cite>
+                  <div class="act-evidence-actions">
+                    <button class="act-open-evidence" id="actOpenEvidence" type="button">Leer intervención completa <span aria-hidden="true">↗</span></button>
+                    <a class="act-source-link" id="actSourceLink" target="_blank" rel="noopener noreferrer" hidden>Ver acta en bcentral.cl <span aria-hidden="true">↗</span></a>
+                  </div>
+                </div>
+              </div>
+
+              <div class="act-support-label">Términos que acompañan esta lectura</div>
+              <div class="act-term-network-wrap" aria-label="Relación entre la señal y los términos del fragmento">
+                <svg id="actTermNetwork" viewBox="0 0 520 86" role="img" aria-label="Términos que acompañan la señal del fragmento"></svg>
+              </div>
+              <div class="act-term-list" id="actTermList" aria-label="Términos observados en el acta"></div>
+            </div>
+          </article>
+        </div>
+        <p class="acts-browser-note">La fecha y la atribución vuelven a la fuente disponible. Los términos son una lectura exploratoria de estos extractos; no sustituyen el acta completa.</p>
       </div>
-    </div>
+      </div>
+  </section>
 
   <!-- ═══════ Cierre — volver del perfil a la voz y a la fuente ═══════ -->
   <section class="stage-closing" id="stageClosing">
@@ -676,7 +755,7 @@
   <!-- quotes.min.js es DERIVADO de js/data/quotes.js (script clásico, define
        window.QUOTES): lo regenera `npm run build:js` y `npm run check` avisa
        si quedó viejo. En el repo se edita siempre el .js. -->
-  <script type="module" src="js/app.js?v=133"></script>
+  <script type="module" src="js/app.js?v=135"></script>
 
 
 </body>

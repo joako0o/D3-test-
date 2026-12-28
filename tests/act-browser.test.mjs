@@ -8,7 +8,14 @@ function createViewport({ left, right }, { left: itemLeft, right: itemRight }) {
   const list = window.document.getElementById('list');
   const item = window.document.getElementById('item');
   list.getBoundingClientRect = () => ({ left, right, top: 0, bottom: 100, width: right - left, height: 100 });
-  item.getBoundingClientRect = () => ({ left: itemLeft, right: itemRight, top: 0, bottom: 40, width: itemRight - itemLeft, height: 40 });
+  item.getBoundingClientRect = () => ({
+    left: itemLeft,
+    right: itemRight,
+    top: 0,
+    bottom: 40,
+    width: itemRight - itemLeft,
+    height: 40,
+  });
   return { window, list, item };
 }
 

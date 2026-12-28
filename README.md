@@ -31,8 +31,10 @@ npm run format:check # Prettier sobre scripts/, tools/ y los JSON (format → lo
 npm test             # tests unitarios (node:test): período, taxonomía, eje de citas
 ```
 
-La integración continua (`.github/workflows/ci.yml`) corre `npm ci`, lint,
-formato, tests, build y `npm run check` en cada push a `main` y en cada PR.
+La integración continua está lista para activar: `docs/ci-github-actions.yml`
+es el workflow completo (corre `npm ci`, lint, formato, tests, build y
+`npm run check` en cada push a `main` y en cada PR); para encenderlo basta
+copiarlo a `.github/workflows/ci.yml` desde la web de GitHub.
 
 `npm run check` necesita las dependencias de desarrollo una sola vez
 (`npm install`).
