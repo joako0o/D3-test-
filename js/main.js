@@ -181,12 +181,14 @@ function liftCurtain() {
     return;
   }
   /* Sin WebGL la cortina no se esconde: se convierte en una franja compacta
-     superior. Así el aviso sigue visible y el relato queda debajo, sin tocar
-     las animaciones ni el layout de las secciones. */
+     superior. `fixed` es esencial: `absolute` la ancla al documento y, al
+     hacer scroll, el aviso sale de la pantalla. El aviso no intercepta el
+     scroll ni los controles del relato. */
   loadEl.classList.remove('hidden');
   loadEl.style.cssText = [
-    'position: absolute',
+    'position: fixed',
     'inset: 0 0 auto',
+    'box-sizing: border-box',
     'z-index: 100',
     'display: flex',
     'flex-direction: row',
@@ -367,6 +369,10 @@ let perfAvgMs = 0;
 
 if (!renderer) {
   showWebGLFallback();
+  /* Sin renderer no hay escena ni GLB que valga la pena esperar: no dejar
+     la portada tapada por la cortina hasta los GLB o al timeout. Los datos
+     diferidos siguen construyéndose en su cola habitual. */
+  liftCurtain();
 }
 
 // WebGL context loss handler
