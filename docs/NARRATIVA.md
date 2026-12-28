@@ -146,10 +146,13 @@ sección y viaja con ella.
 ### Nota sobre los datos (afecta a lo que se puede prometer en Resultados)
 
 `js/data/quotes.js`: capa visual de fragmentos citados (no se anuncia como
-tamaño de muestra; los resultados salen del corpus completo), **2005–2015** (sin huecos),
+tamaño de muestra; los resultados salen del universo H/D/N analizable del corpus), **2005–2015** (sin huecos),
 **33 hawkish / 33 dovish / 33 neutral**, cada cita con `id`, `meeting_id` y
-`source` que enlaza a la RPM original, y `score` real del modelo (con signo:
-positivo = hawkish, negativo = dovish).
+`source` que identifica la RPM original. El `source` no debe presentarse como
+un ancla profunda verificada hasta comprobar los anchors del Banco Central.
+El `score` es real del modelo, pero corresponde a la **intervención completa**,
+no a una recalculación sobre el extracto visible (con signo: positivo = hawkish,
+negativo = dovish). Las marcas del demo son una lectura editorial.
 
 > Actualización 2026-12-16: la nota anterior decía «17 participantes,
 > 2001–2015, 35/35/29, 0 citas con `source`, score maqueta». Ya no es cierto:

@@ -11,7 +11,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { wrapQuote, isComunicado } from '../js/core/utils.js';
+import { wrapQuote, isComunicado, corpusAnalysisCount } from '../js/core/utils.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
@@ -35,6 +35,14 @@ test('corpus.js trae el corpus real: 11 años, 132 reuniones, 55 actores', () =>
   const aptos = corpus.actores.filter((a) => a.apta);
   assert.equal(aptos.length, 9, '9 consejeros con ≥100 intervenciones');
   for (const a of aptos) assert.equal(a.radar.length, 6);
+});
+
+test('el universo H/D/N excluye la fila no decidible', () => {
+  const corpus = loadCorpus();
+  assert.equal(corpusAnalysisCount(corpus.resumen), 9724);
+  assert.equal(corpusAnalysisCount({ hawkish: 1, dovish: 2, neutral: 3 }), 6);
+  assert.equal(corpusAnalysisCount(null), null);
+  assert.equal(corpus.resumen.filas - corpusAnalysisCount(corpus.resumen), 1);
 });
 
 test('las advertencias obligatorias están en corpus.advertencias', () => {
@@ -70,10 +78,14 @@ test('el arco de actos en index.html sigue docs/NARRATIVA.md', () => {
   );
 });
 
-test('el pipeline habla de score, no de confianza, y cita su falta de calibración', () => {
+test('el pipeline describe W+C+600 y el alcance de las citas y del score', () => {
   const html = read('index.html');
   assert.ok(!/confianza del ejemplo/i.test(html));
-  assert.ok(html.includes('score del ejemplo'));
+  assert.ok(!/few-shot/i.test(html), 'W+C+600 no es una guía few-shot');
+  assert.ok(html.includes('score de la intervenci&oacute;n'));
+  assert.ok(html.includes('intervenci&oacute;n completa'));
+  assert.ok(html.includes('W+C+600'));
+  assert.ok(html.includes('9.724'));
   assert.ok(/no est&aacute; calibrado/.test(html), 'falta la advertencia de calibración del score');
 });
 

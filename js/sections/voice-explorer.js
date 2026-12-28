@@ -316,7 +316,7 @@ export function initVoiceExplorer({ quotes, openQuote, closeQuotePanel }) {
     content.hidden = false;
     detailName.textContent = voice.name;
     detailMeta.textContent = `${voice.count} ${voice.count === 1 ? 'fragmento citado' : 'fragmentos citados'} · ${voice.minYear}–${voice.maxYear}`;
-    detailSummary.textContent = `Señales detectadas en sus fragmentos citados: ${toneSummary}.`;
+    detailSummary.textContent = `Etiquetas de las intervenciones de sus fragmentos citados: ${toneSummary}.`;
     detailQuote.textContent = wrapQuote(sample.q.text || 'Sin texto disponible');
     detailCitation.textContent = `— ${sample.q.participant || voice.name}, ${sample.q.formatted_date || sample.q.date || sample.q.year || 'fecha no especificada'}`;
     voiceFocus.quoteIndex = sample.index;

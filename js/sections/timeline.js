@@ -1,11 +1,12 @@
 /* timeline.js — "Orientación por año": el plano general del Acto V.
  *
- * Una sola serie: el tono anual del CORPUS COMPLETO (9.725 intervenciones;
+ * Una sola serie: el tono anual del universo H/D/N analizable (9.724 filas;
  * window.CORPUS.anios, de data/fase-2). Se mide como (hawkish − dovish) sobre
  * el total de intervenciones de cada año, incluidas las neutrales (9 de cada
  * 10), así que la curva vive entre ±0,25 y no en ±1. La escala Y se ajusta al
  * rango real de los datos y la nota lo declara: el score del modelo no está
- * calibrado.
+ * calibrado. Las 9.725 filas brutas incluyen un caso `no_puedo_decidir`,
+ * excluido de esta serie.
  *
  * Hasta ahora había un conmutador con una segunda serie («Fragmentos
  * citados», el índice de los extractos de quotes.js). Se retiró: esos 99
@@ -19,15 +20,21 @@
    navegador instancia DOS módulos viewport.js, cada uno con su snapshot. */
 import { getViewportSize } from '../core/viewport.js?v=2';
 import { PERIOD_START, PERIOD_END, PERIOD_DATE_START, PERIOD_DATE_END } from '../core/period.js';
-import { corpusYears, corpusSummary } from '../core/utils.js';
+import { corpusYears, corpusSummary, corpusAnalysisCount } from '../core/utils.js';
 
 const SERIES_COPY = {
-  aria: 'Tono anual del corpus completo: (hawkish − dovish) sobre el total de intervenciones de cada año',
-  note: (summary) =>
-    `Serie oficial del corpus: <strong>(hawkish − dovish) / total de intervenciones del año</strong> sobre las ` +
-    `${summary ? summary.filas.toLocaleString('es-CL') : '9.725'} intervenciones (incluye las neutrales, que son ` +
-    `${summary && summary.filas ? ((summary.neutral / summary.filas) * 100).toFixed(1).replace('.', ',') : '91,2'} %). ` +
-    `El <em>score</em> del modelo no está calibrado: la escala se ajusta a los datos (±0,3), no a ±1.`,
+  aria: 'Tono anual del universo H/D/N analizable: (hawkish − dovish) sobre el total de intervenciones de cada año',
+  note: (summary) => {
+    const analysisRows = corpusAnalysisCount(summary) ?? 9724;
+    const rawRows = summary?.filas ?? 9725;
+    const neutral = summary?.neutral ?? 8865;
+    const excluded = Math.max(0, rawRows - analysisRows);
+    const excludedCopy = excluded ? ` (${rawRows.toLocaleString('es-CL')} filas brutas; ${excluded} fuera de H/D/N)` : '';
+    return `Serie oficial del corpus: <strong>(hawkish − dovish) / total de intervenciones del año</strong> sobre las ` +
+      `${analysisRows.toLocaleString('es-CL')} intervenciones analizables${excludedCopy} (incluye las neutrales, que son ` +
+      `${((neutral / analysisRows) * 100).toFixed(1).replace('.', ',')} %). ` +
+      `El <em>score</em> del modelo no está calibrado: la escala se ajusta a los datos (±0,3), no a ±1.`;
+  },
 };
 
 export function initTimeline() {
