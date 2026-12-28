@@ -4,11 +4,13 @@
 
 /* ─── STAGE 10 — Closing ─── */
 .stage-closing {
+  /* data-pin: misma convención que .stage-timeline. */
   position: relative; z-index: 4;
-  /* 175vh (era 140): era la sección con más movimiento por tramo de toda
-     la pieza (13,6 px/250 px medidos): texto, cartas y CTA llegaban de
-     seguidilla tras el dwell largo de voces. */
-  min-height: 175vh;
+  /* 148vh: compacta el cierre. 175vh (fijado cuando la sección tenía mucho
+     más movimiento) dejaba un tramo muerto bajo el CTA hasta el final del
+     pin. Sigue por encima del 140vh original, que apretujaba texto, cartas
+     y CTA (13,6 px/250 px medidos). */
+  min-height: 148vh;
   display: flex; flex-direction: column;
   align-items: center; justify-content: center;
   padding: var(--space-section) 10%;
@@ -348,7 +350,9 @@
 .quote-kind { color: var(--color-text-faint); }
 
 @media (max-width: 768px) {
-  .stage-closing { min-height: 170vh; }
+  /* 150vh: columna única apilada llena menos alto; compacta como el desktop
+     (148vh) en vez de dejar el tramo muerto bajo el CTA. */
+  .stage-closing { min-height: 150vh; }
   .closing-quotes { grid-template-columns: 1fr; gap: 16px; }
   .quote-card { padding: 20px 20px; }
   .quote-card::after { display: none; }

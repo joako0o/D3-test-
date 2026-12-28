@@ -487,12 +487,17 @@ test('new post-Act-IV narration preserves the historical Act IV notes and all ma
     'el dwell del perfil de voces respira (era 180vh: rebalanceo de ritmo 2026-12)'
   );
   const appMarkup = read('index.html');
+  /* El ?v= lo sube solo scripts/build-js.mjs, así que NO se fija el número:
+     lo que se exige es que el modulepreload y el <script> compartan EXACTAMENTE
+     la misma versión (si difieren, el navegador trata el preload como otro
+     recurso y baja app.js dos veces en frío). */
+  const appVersions = [...appMarkup.matchAll(/js\/app\.js\?v=(\d+)/g)].map((m) => m[1]);
+  assert.equal(appVersions.length, 2, 'preload and module script both reference the app bundle');
   assert.equal(
-    (appMarkup.match(/js\/app\.js\?v=135/g) || []).length,
-    2,
-    'preload and module script use the same fresh app bundle version'
+    new Set(appVersions).size,
+    1,
+    `preload and module script use the same fresh app bundle version (found ${appVersions.join(' vs ')})`
   );
-  assert.ok(!appMarkup.includes('js/app.js?v=133'), 'no stale module app version remains in HTML');
   const bundleVersion = appMarkup.match(/css\/bundle\.css\?v=(\d+)/);
   assert.ok(bundleVersion, 'HTML points to the stylesheet bundle with a cache version');
   assert.ok(

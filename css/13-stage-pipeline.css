@@ -579,7 +579,11 @@
   grid-template-columns: 25px 1fr;
   gap: 12px;
   align-items: start;
-  opacity: 0.38;
+  /* 0.38 dejaba el h3 inactivo por debajo de 4.5:1 sobre el navy (auditoría
+     móvil de la demo): la señal apagada seguía siendo texto que hay que
+     poder leer. 0.62 mantiene el salto claro hacia el estado activo
+     (dorado/azul + translateX) sin sacrificar la lectura en reposo. */
+  opacity: 0.62;
   transform: translateX(0);
   transition: opacity 0.45s ease, transform 0.45s ease;
 }
