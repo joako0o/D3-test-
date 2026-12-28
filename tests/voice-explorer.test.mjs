@@ -31,7 +31,6 @@ function createExplorer() {
         <p class="voice-topic-legend" id="voiceTopicLegend"></p>
         <div id="voiceTopicList"></div><div id="voiceTopicOther"></div><blockquote id="voiceProfileEvidenceQuote"></blockquote>
         <cite id="voiceProfileEvidenceCitation"></cite><a id="voiceProfileSource" hidden></a>
-        <button id="voiceProfileExploreAct"></button>
       </section>
     </div>
   </body></html>`;
@@ -109,7 +108,7 @@ test('profile dialog exposes six comparable FASE_2 axes, a separate residual, an
     assert.match(otherDetails.textContent, /no se suman como un solo eje/i);
     assert.ok(document.getElementById('voiceProfileSubtitle').textContent.includes('muestra curada visible'));
     assert.match(document.getElementById('voiceProfileSource').href, /^https:\/\/www\.bcentral\.cl\//);
-    assert.equal(document.getElementById('voiceProfileExploreAct').hidden, false);
+    assert.equal(document.getElementById('voiceProfileSource').hidden, false, 'la fuente oficial queda como la acción de la evidencia');
   } finally {
     restoreGlobals(previous);
     window.close();
@@ -152,7 +151,7 @@ test('profile dialog traps Tab, closes with Escape, and restores focus', async (
     );
     const topicRow = document.querySelector('.voice-topic-row');
     assert.ok(topicRow, 'a topic row is interactive');
-    const last = document.getElementById('voiceProfileExploreAct');
+    const last = document.getElementById('voiceProfileSource');
     last.focus();
     const tab = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true });
     window.dispatchEvent(tab);
@@ -169,30 +168,14 @@ test('profile dialog traps Tab, closes with Escape, and restores focus', async (
   }
 });
 
-test('profile action emits the exact meeting and quote IDs for compact evidence', async () => {
+test('profile evidence closes at the official source once the meeting explorer is retired', async () => {
   const { window, previous } = createExplorer();
   try {
     const { document } = window;
     document.getElementById('voiceProfileOpen').click();
-    const button = document.getElementById('voiceProfileExploreAct');
-    const expected = {
-      date: button.dataset.date,
-      participant: button.dataset.participant,
-      quoteId: button.dataset.quoteId,
-    };
-    let received = null;
-    window.addEventListener(
-      'open-act-date',
-      (event) => {
-        received = event.detail;
-      },
-      { once: true }
-    );
-    button.click();
-    await new Promise((resolve) => window.setTimeout(resolve, 360));
-    assert.deepEqual(JSON.parse(JSON.stringify(received)), expected);
-    assert.ok(received.date && received.quoteId);
-    assert.equal(window.__pendingVoiceEvidence, undefined, 'the handoff uses the event and has no stale global state');
+    const source = document.getElementById('voiceProfileSource');
+    assert.ok(source.href.startsWith('https://www.bcentral.cl/'), 'la evidencia enlaza el acta oficial');
+    assert.equal(document.getElementById('voiceProfileExploreAct'), null, 'sin botón hacia el explorador retirado');
   } finally {
     restoreGlobals(previous);
     window.close();

@@ -625,8 +625,9 @@ lector pueda tocar nada (TBT).
    dos, con una dispersión enorme entre corridas). El `await` está acotado a
    100 ms, así que el peor caso es ese: la pinta anticipada se gana o no, pero
    nunca se paga más.
-3. **Las tres secciones de datos se construyen después de la primera pinta**
-   (`js/core/deferred-boot.js`): navegador de actas, voces y línea de tiempo. Son ~1.500 nodos que
+3. **Las secciones de datos se construyen después de la primera pinta**
+   (`js/core/deferred-boot.js`): voces y línea de tiempo (hasta 2026-12 también
+   el explorador por reunión, retirado entonces del recorrido). Son nodos que
    nadie ve en la portada. La cola es FIFO —el orden en que se crean los
    ScrollTrigger es parte del contrato—, corre una tarea por hueco y la cortina
    de carga **no se levanta hasta que están listas**.
@@ -680,11 +681,12 @@ real (o con `npm run lh -- --origin=<origen>`).
 ### Dos cosas que aparecieron al medir
 
 - **El CLS no era de las fuentes.** Instrumentando `layout-shift` con sus
-  `sources` salió un salto de 0,029 a los 7,8 s protagonizado por `.acts-shell`:
-  el `scrollIntoView` del navegador de actas mueve el DOCUMENTO, no solo la
-  lista, y al construirse la sección después nadie lo devolvía a la portada (el
-  `load` de `main.js` lo hacía antes, por casualidad). Ahora mueve solo el scroll
-  interno de la lista. CLS local: 0,029 → 0,0001.
+  `sources` salió un salto de 0,029 a los 7,8 s protagonizado por `.acts-shell`
+  del entonces navegador de actas (sección retirada en 2026-12): su
+  `scrollIntoView` movía el DOCUMENTO, no solo la lista, y al construirse
+  después nadie lo devolvía a la portada. La lección sigue vigente para las
+  secciones diferidas que quedan: el scroll interno de un panel no debe
+  mover el documento. CLS local: 0,029 → 0,0001.
 - **Una sección no puede construirse con la cortina ya levantada.** La cola
   espera huecos para no competir con el arranque del 3D, pero cuando los GLB
   terminan pasa a modo apuro (`flushDeferredBoot()`) y la cortina espera a

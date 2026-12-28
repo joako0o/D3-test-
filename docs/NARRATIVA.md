@@ -174,7 +174,7 @@ Orden real de `index.html` tras el primer recorte (8 `<section>`):
 | 3 | `stagePipeline` | Acto IV · El método | intuición conceptual + universo, criterio, clasificador y evaluación |
 | 4 | `stageResults` | Acto V · Resultados | portada: alcance del corpus y sus cifras |
 | 5 | `stageTimeline` | Acto V · El plano general | tono anual del corpus, integrado en resultados |
-| 6 | `stageVoices` + `stageActs` | Acto V · Las voces → la reunión | directorio y perfil; debajo, el navegador para comprobar la cita en su reunión |
+| 6 | `stageVoices` | Acto V · Las voces | directorio y perfil; la cita curada de la ficha enlaza al acta oficial |
 | 7 | `stageClosing` | — | una cita final atribuida y vuelta al comienzo |
 
 Retiradas en ese recorte, con su motivo:
@@ -186,6 +186,7 @@ Retiradas en ese recorte, con su motivo:
 - `stageQuotes` — el epílogo de dos tarjetas se redujo a las mismas dos tarjetas dentro de `stageClosing` (misma hidratación por `data-quote-id`).
 - Panel 04 del pipeline (trazabilidad) — `stageActs` ya demuestra ese mismo recorrido con datos reales.
 - Conmutador «Corpus completo / Fragmentos citados» de `stageTimeline` — los 99 fragmentos son un recurso visual, no una segunda muestra comparable; su carácter ilustrativo se explica en `stagePipeline`.
+- Explorador por reunión (`stageActs`, 2026-12-28) — índice, filtro anual y lector de citas. Tras una restauración temporal se retira del camino principal: la verificación de cada cita queda en su enlace directo al acta oficial desde la ficha de la voz.
 
 ### Acto IV · contenido metodológico
 
@@ -199,9 +200,9 @@ Este documento describe el recorrido vigente y los puentes entre actos. Los acto
 
 ### Idea central
 
-**Una señal abre el mapa; una voz, una reunión y su acta devuelven la lectura a su contexto.**
+**Una señal abre el mapa; una voz y su acta devuelven la lectura a su contexto.**
 
-La chispa que aterriza en El Método se vuelve una línea temporal. El plano agregado conduce a un perfil temático; el perfil selecciona una cita curada; la cita lleva a una reunión y desde allí al acta. Ningún cambio de cámara ni rótulo debe sugerir que un tema explica por sí solo la postura de un consejero.
+La chispa que aterriza en El Método se vuelve una línea temporal. El plano agregado conduce a un perfil temático; el perfil selecciona una cita curada; la cita enlaza directamente con su acta oficial. Ningún cambio de cámara ni rótulo debe sugerir que un tema explica por sí solo la postura de un consejero.
 
 ### Recorrido
 
@@ -212,13 +213,13 @@ La chispa que aterriza en El Método se vuelve una línea temporal. El plano agr
 | III | `stageRoom` | La sala donde ocurre la deliberación. | Una chispa sale de la escena hacia la demostración metodológica. |
 | IV | `stagePipeline` | Universo, criterio, clasificador y evaluación con límites. | La chispa se transforma en una serie anual, no en un ranking. |
 | V-A | `stageResults` + `stageTimeline` | Alcance del corpus y orientación anual completa. | Selector anual y serie comparten el estado; la composición H/D/N conecta el plano agregado con las voces. |
-| V-B | `stageVoices` | Elegir un miembro del Consejo y explorar su mezcla temática estimada. | La selección de una voz conduce a una cita; una cita de la muestra curada puede saltar a su reunión. |
-| V-C | `stageActs` dentro de `stageVoices` | Evidencia compacta: fecha/reunión, cita atribuida y enlace directo a la fuente oficial. No hay navegador de actas ni segundo filtro/listado por defecto. | La evidencia vuelve al documento institucional. |
+| V-B | `stageVoices` | Elegir un miembro del Consejo y explorar su mezcla temática estimada. | La selección de una voz conduce a una cita curada con su atribución y fecha. |
+| V-C | `stageClosing` | La evidencia compacta vive en la ficha de la voz: cita atribuida y enlace directo a la fuente oficial. | La evidencia vuelve al documento institucional. |
 | Cierre | `stageClosing` | Una última cita atribuida, fuente y regreso al comienzo. | El círculo narrativo se cierra en la moneda. |
 
 El timeline ahora añade un selector anual sincronizado con los puntos del gráfico. La ficha del año muestra conteos H/D/N, participación porcentual y barras de composición; todas las proporciones usan las filas clasificables de ese año como denominador. La selección debe conservarse con teclado, puntero y al reconstruir el gráfico tras un resize. No es una segunda muestra: orienta la lectura del mismo corpus anual y su scroll-scrub sigue siendo reversible.
 
-La sección V-C dejó de ser un navegador de actas. El recorrido normal presenta una cita de la voz seleccionada, su atribución, fecha y un enlace directo a la RPM oficial. El selector/listado y el lector de citas se retiraron del camino principal; la trazabilidad se concentra en esa tarjeta compacta. El enlace solo se habilita para una fuente HTTPS del dominio oficial del Banco Central.
+La sección V-C vive dentro de la ficha de la voz: una cita de la voz seleccionada, su atribución, fecha y un enlace directo a la RPM oficial. El explorador por reunión (índice, filtro anual y lector) se restauró una vez y finalmente se retiró del camino principal (2026-12-28); la trazabilidad se concentra en esa tarjeta compacta. El enlace solo se habilita para una fuente HTTPS del dominio oficial del Banco Central.
 
 El gráfico anual ya no funciona como sección aislada: es el tramo de panorama dentro de la portada de resultados. La evidencia compacta tampoco es otro acto independiente: cierra el perfil devolviendo la cita a su acta. El perfil conserva un enlace directo a la fuente cuando la cita curada lo trae.
 

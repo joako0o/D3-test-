@@ -152,8 +152,6 @@ body::after {
 #canvas.hidden-stage { opacity: 0; pointer-events: none; }
 
 .stage-voices,
-.voice-evidence-phase,
-.stage-acts,
 .stage-pipeline,
 .stage-timeline,
 .stage-closing {
@@ -163,12 +161,7 @@ body::after {
 #timelineContainer,
 .voice-explorer,
 .voice-card,
-.voice-detail button,
-.acts-browser,
-.act-list-item,
-.act-term-chip,
-.act-evidence-row,
-.act-open-evidence {
+.voice-detail button {
   pointer-events: auto;
 }
 
