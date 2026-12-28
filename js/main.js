@@ -983,21 +983,6 @@ loader.load('monedav7-draco.glb', (gltf) => {
     [object.material].flat().forEach((m) => {
       if (!m || !('metalness' in m)) return;
       m.side = THREE.FrontSide;
-      /* La v7 trae texturas PBR propias (baseColor + metallic/roughness) y
-         color base BLANCO: con metalness 1 el tono lo da casi todo el
-         env-map, y con la luz tenue del hero el grabado «RPM» se veía NEGRO
-         (medido: color #ffffff, emissive #000000 → la cara se apagaba). Se
-         tiñe de dorado y se le da un emissive cálido para que el relieve y
-         el canto estriado lean como moneda de museo, no como metal a oscuras.
-         Con mapa, el color base MULTIPLICA la textura → el dorado se aplica
-         sobre el grabado sin borrarlo. */
-      /* Como la v5 de antes: metalness TOTAL (1.0) → espejo metálico real.
-         La diferencia con la primera versión de v7 (que se veía negra) no es
-         el metalness sino el COLOR BASE: la v7 viene BLANCA de fábrica, así
-         que con metalness 1 el tono lo daba el env-map tenue y se apagaba.
-         Al teñirla de dorado y darle emissive cálido, metalness 1 vuelve a
-         ser el oro espejado de la v5 — pero con el grabado y estriado fino
-         de la v7. (Medido por luminancia del píxel central.) */
       /* La moneda v7 trae el oro DENTRO de sus texturas PBR (fondo #D6A64E,
          letras #FFDE92, canto #FAD076, sombras #966428) — no tintar ni dar
          emissive, que pisaría ese color y aplanaría el grabado. El artista la
@@ -1011,6 +996,17 @@ loader.load('monedav7-draco.glb', (gltf) => {
     });
   });
   coin.add(model);
+  /* Rim light cálido y tenue, SOLO en el lockup del hero y solo para la
+     moneda: de canto un metal puro (metalness 1) no emite luz propia, solo
+     refleja el entorno — y detrás de ella está la puerta oscura y el vacío,
+     así que la cara caía a negro al girar. Una PointLight suave desde
+     atrás-derecha roza el borde metálico y el grabado cuando gira, sin
+     quemar el frente (ya perfecto) ni tocar la puerta de piedra. */
+  if (HERO_DOOR_LOCKUP) {
+    const coinRim = new THREE.PointLight(0xffd9a0, 0.55, 12, 1.8);
+    coinRim.position.set(3.2, 1.6, -2.6);
+    coin.add(coinRim);
+  }
 }, undefined, (err) => {
   /* Sin renderer el GLB no se usa: no mostrar un error de moneda que
      contradiga el aviso de versión simplificada. */
