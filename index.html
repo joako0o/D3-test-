@@ -458,7 +458,7 @@
             <h3>Una unidad: la intervención completa</h3>
             <p class="pipe-p">Se analizan las actas de las Reuniones de Política Monetaria del Banco Central de Chile entre 2005 y 2015. El corpus contiene 9.725 filas brutas de 132 reuniones: 9.724 son analizables para H/D/N y una es no decidible. La etiqueta describe la dirección monetaria doméstica respaldada por el texto; no mide sentimiento ni el resultado económico posterior.</p>
             <div class="method-flow" id="methodDataFlow" aria-label="Procedencia de las 9.725 intervenciones">
-              <div><strong>7.829</strong><span>predicciones W+C+600</span></div>
+              <div><strong>7.829</strong><span>predicciones del modelo</span></div>
               <div><strong>1.596</strong><span>intervenciones en entrenamiento</span></div>
               <div><strong>299</strong><span>casos evaluables en el conjunto ciego</span></div>
               <div><strong>1</strong><span>caso no decidible, excluido de la evaluación</span></div>
@@ -485,9 +485,9 @@
         <li class="pipe-step" data-pipe-step="3">
           <span class="pipe-index" aria-hidden="true">03</span>
           <div class="pipe-body">
-            <div class="pipe-label">Clasificador W+C+600</div>
+            <div class="pipe-label">El modelo</div>
             <h3>Dos decisiones de texto; una señal por intervención</h3>
-            <p class="pipe-p">No es una consulta <em>few-shot</em>: W+C+600 es un ensamble de cinco miembros de regresión logística con características TF‑IDF de palabras y caracteres. Primero estima si la intervención aporta contenido monetario o contexto sustantivo evaluable; luego clasifica su postura.</p>
+            <p class="pipe-p">No es una consulta <em>few-shot</em>: el modelo es un ensamble de cinco miembros de regresión logística con características TF‑IDF de palabras y caracteres. Primero estima si la intervención aporta contenido monetario o contexto sustantivo evaluable; luego clasifica su postura.</p>
             <div class="method-model-flow">
               <div><span>Etapa A</span><strong>¿Es relevante?</strong><small>Contenido monetario o contexto evaluable</small></div>
               <span class="method-arrow" aria-hidden="true">→</span>
@@ -503,7 +503,7 @@
           <div class="pipe-body">
             <div class="pipe-label">Evaluación ciega</div>
             <h3>¿Qué tan bien reproduce las etiquetas de referencia?</h3>
-            <p class="pipe-p">El artefacto de evaluación reporta 299 intervenciones evaluables de reuniones no vistas durante el entrenamiento. En ese conjunto, W+C+600 obtuvo 85,6&nbsp;% de exactitud, 0,746 de Macro‑F1 y 0,663 de F1 para las clases direccionales H/D.</p>
+            <p class="pipe-p">El artefacto de evaluación reporta 299 intervenciones evaluables de reuniones no vistas durante el entrenamiento. En ese conjunto, el modelo obtuvo 85,6&nbsp;% de exactitud, 0,746 de Macro‑F1 y 0,663 de F1 para las clases direccionales H/D.</p>
             <div class="method-eval-grid" id="methodEvaluation" aria-label="Métricas de evaluación ciega">
               <div><strong>85,6&nbsp;%</strong><span>exactitud</span></div>
               <div><strong>0,746</strong><span>Macro‑F1 · promedio de las tres clases</span></div>

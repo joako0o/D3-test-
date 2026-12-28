@@ -594,9 +594,12 @@ test('el Acto IV explica la clasificación y la evaluación ciega con sus límit
   const stagePipelineStart = html.indexOf('<section class="stage-pipeline"');
   const stageResultsStart = html.indexOf('<section class="stage-results"', stagePipelineStart);
   const method = html.slice(stagePipelineStart, stageResultsStart).replace(/&[a-z]+;/gi, ' ');
-  for (const claim of ['W+C+600', '1.596', 'irrelevante', 'TF', '299', 'Macro', 'calibrados']) {
+  for (const claim of ['el modelo', '1.596', 'irrelevante', 'TF', '299', 'Macro', 'calibrados']) {
     assert.ok(method.toLowerCase().includes(claim.toLowerCase()), `la metodología debe cubrir: ${claim}`);
   }
+  /* «W+C+600» es el nombre interno del ensamble: vive en la documentación
+     técnica, no en la pieza pública. */
+  assert.ok(!html.includes('W+C+600'), 'el nombre interno del modelo no aparece en la página pública');
   assert.ok(method.includes('0,746'), 'macro-F1 reportado para el gold congelado v2');
   assert.ok(method.includes('0,663'), 'F1 H/D reportado para el gold congelado v2');
   assert.ok(method.includes('21 dovish'), 'debe advertir que el gold ciego contiene solo 21 ejemplos dovish');
