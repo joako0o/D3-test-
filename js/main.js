@@ -254,7 +254,7 @@ const stageObserver = new IntersectionObserver((entries) => {
   });
 }, { threshold: 0.45 });
 stageObserver.observe(heroEl);
-document.querySelectorAll('.stage-voices, .stage-acts, .stage-pipeline, .stage-timeline, .stage-closing, .stage-results, #stageObjective, #stageRoomContainer')
+document.querySelectorAll('.stage-voices, .stage-pipeline, .stage-timeline, .stage-closing, .stage-results, #stageObjective, #stageRoomContainer')
   .forEach(el => stageObserver.observe(el));
 
 const scene = new THREE.Scene();
@@ -2000,7 +2000,7 @@ function onPointerUp() { isDragging = false; }
    bloquear el contenido ni el scroll. En touch sólo se usa pointerdown para
    fijar el panel; el hover queda reservado al mouse. */
 const isInteractiveTarget = (e) => !!(e.target && e.target.closest &&
-  e.target.closest('a, button, .signal-card, #quotePanel, #timelineContainer, .closing-cta, .jargon-term, .voice-explorer, .voice-card, .voice-detail, .voice-profile-panel, .acts-browser, .act-list-item, .act-term-chip, .act-evidence-row, .act-open-evidence'));
+  e.target.closest('a, button, .signal-card, #quotePanel, #timelineContainer, .closing-cta, .jargon-term, .voice-explorer, .voice-card, .voice-detail, .voice-profile-panel'));
 window.addEventListener('pointermove', (e) => {
   if (e.pointerType === 'touch' || isInteractiveTarget(e)) return;
   lastPointerX = e.clientX;
@@ -2056,23 +2056,13 @@ const pPos = new Float32Array(PCOUNT * 3);
 const pOriginalPos = new Float32Array(PCOUNT * 3);
 const pScatterPos = new Float32Array(PCOUNT * 3);
 /* Targets narrativos: una misma partícula puede pasar de memoria a plano,
-   voz, acta o timeline sin crear otra geometría. Todos se rellenan después
-   de construir las escalas D3. */
+   voz o timeline sin crear otra geometría. Todos se rellenan después de
+   construir las escalas D3. */
 const pVoiceFocusPos = new Float32Array(PCOUNT * 3);
-const pActFocusPos = new Float32Array(PCOUNT * 3);
 const pTimelinePos = new Float32Array(PCOUNT * 3);
 const pColors = new Float32Array(PCOUNT * 3);
 const pParticipantRank = new Int16Array(PCOUNT);
 const pParticipantCount = new Int16Array(PCOUNT);
-const pActRank = new Int16Array(PCOUNT);
-const pActCount = new Int16Array(PCOUNT);
-const pActKeys = quotes.map((q) => {
-  const yearMatch = String(q?.date || '').match(/^(\d{4})/);
-  const year = yearMatch ? Number(yearMatch[1]) : Number(q?.year);
-  return /^\d{4}-\d{2}-\d{2}$/.test(String(q?.date || ''))
-    ? q.date
-    : `${Number.isFinite(year) ? year : 0}-01-01`;
-});
 
 const SW = CONFIG.room?.swarm ?? {};
 
@@ -2276,8 +2266,8 @@ swarm.add(points);
 /* Cache del color de la nube: con la escena quieta (o sin selección activa)
    el color no cambia y no hay que recorrer los 100 puntos cada frame. */
 const particleColorCache = {
-  roomWarm: -1, voiceFocusMix: -1, actFocusMix: -1, quoteStageMix: -1,
-  focusName: null, activeQuoteIndex: -1, selectedActDate: null,
+  roomWarm: -1, voiceFocusMix: -1, quoteStageMix: -1,
+  focusName: null, activeQuoteIndex: -1,
 };
 
 /* ═══════════════════════════════════════════════════════════
@@ -3179,23 +3169,15 @@ let doorTarget = HERO_DOOR_LOCKUP ? 1 : 0;
 /* Máquina de estados visual: ScrollTrigger escribe los objetivos y el loop
    único de GSAP interpola. Así la nube puede volver atrás sin saltos y una
    sola geometría representa memoria, plano, voz, acta y timeline. */
-const particleStoryKeys = ['voices', 'acts', 'timeline'];
-const particleStoryTarget = { voices: 0, acts: 0, timeline: 0 };
-const particleStoryMix = { voices: 0, acts: 0, timeline: 0 };
-let selectedActDate = null;
-let actFocusMix = 0;
+const particleStoryKeys = ['voices', 'timeline'];
+const particleStoryTarget = { voices: 0, timeline: 0 };
+const particleStoryMix = { voices: 0, timeline: 0 };
 let particleTargetsReady = false;
 
 const setParticleStoryTarget = (key, value) => {
   if (!(key in particleStoryTarget)) return;
   particleStoryTarget[key] = THREE.MathUtils.clamp(Number(value) || 0, 0, 1);
 };
-
-/* La selección del navegador de actas vive dentro de su propio módulo. Un
-   evento pequeño evita acoplar el lector documental con la escena 3D. */
-window.addEventListener('particle-act-focus', (event) => {
-  selectedActDate = event.detail?.date || null;
-});
 
 /* La Sala (b1) — estado del cruce del umbral.
    DOOR_MODE = 'doorway' activa la coreografía nueva; 'classic' restaura
@@ -3356,7 +3338,6 @@ const cameraChoreographyStops = [
      un segundo stop como si el gráfico fuera un acto separado. */
   { id: 'stageResults',       pos: [0.00, 0.66, 5.55], look: [0.00, 0.70, 0.00] },
   { id: 'stageVoices',        pos: [1.10, 0.74, 5.20], look: [0.00, 0.68, 0.00] },
-  { id: 'stageActs',          pos: [-1.10, 0.74, 5.20], look: [0.00, 0.68, 0.00] },
   { id: 'stageClosing',       pos: [0.00, 0.60, 5.80], look: [0.00, 0.70, 0.00] },   // base
 ];
 
@@ -3608,9 +3589,9 @@ function animate() {
   updateCoin(time);
   const doorVisOpacity = updateDoor(frameDt);
   const { roomSwarmT, roomSwarmLead, roomWarm } = updateSwarm({ roomPresence, time });
-  const { focusName, activeQuoteIndex, voiceStageMix, actStageMix } = updateFocus(frameDt);
-  updateParticleColors({ roomWarm, voiceStageMix, actStageMix, focusName, activeQuoteIndex });
-  updateParticlePositions({ roomSwarmT, frameDt, time, voiceStageMix, actStageMix, focusName });
+  const { focusName, activeQuoteIndex, voiceStageMix } = updateFocus(frameDt);
+  updateParticleColors({ roomWarm, voiceStageMix, focusName, activeQuoteIndex });
+  updateParticlePositions({ roomSwarmT, frameDt, time, voiceStageMix, focusName });
   updateLights(doorVisOpacity);
   updateCamera({ roomSwarmLead, roomSwarmT, crossEff, roomExitT });
   updateRoomLight(roomPresence);
@@ -4153,8 +4134,7 @@ const baseSwirl = time * 0.12 + scatterProgress * 0.8;
 const roomSway = roomSwarmT * Math.sin(time * 0.35) * 0.06;
 const storyLock = Math.max(
   particleStoryMix.timeline,
-  particleStoryMix.voices * voiceFocusMix,
-  particleStoryMix.acts * actFocusMix
+  particleStoryMix.voices * voiceFocusMix
 );
 swarm.rotation.y = baseSwirl * (1 - roomSwarmT) * (1 - storyLock) + roomSway;
 
@@ -4175,32 +4155,26 @@ function updateFocus(frameDt) {
    jamás las filas vecinas. */
 const focusName = voiceFocus.participant || voiceFocus.rendered;
 voiceFocusMix = frameDamp(voiceFocusMix, voiceFocus.participant ? 1 : 0, reduceMotion ? 1 : 0.08, frameDt);
-actFocusMix = frameDamp(actFocusMix, selectedActDate ? 1 : 0, reduceMotion ? 1 : 0.08, frameDt);
 if (!voiceFocus.participant && voiceFocusMix < 0.005) voiceFocus.rendered = null;
 const activeQuoteIndex = particleFocus.index >= 0 ? particleFocus.index : -1;
 const voiceStageMix = particleStoryMix.voices * voiceFocusMix;
-const actStageMix = particleStoryMix.acts * actFocusMix;
-  return { focusName, activeQuoteIndex, voiceStageMix, actStageMix };
+  return { focusName, activeQuoteIndex, voiceStageMix };
 }
 
 
-function updateParticleColors({ roomWarm, voiceStageMix, actStageMix, focusName, activeQuoteIndex }) {
+function updateParticleColors({ roomWarm, voiceStageMix, focusName, activeQuoteIndex }) {
 /* Solo se reescribe el color si algo cambió: con roomWarm, foco y quote
    estables el coste de la nube baja casi a cero (las posiciones sí se
    actualizan siempre porque hay deriva/ondulación). */
 const colorDirty =
   Math.abs(roomWarm - particleColorCache.roomWarm) > 1e-4 ||
   Math.abs(voiceFocusMix - particleColorCache.voiceFocusMix) > 1e-3 ||
-  Math.abs(actFocusMix - particleColorCache.actFocusMix) > 1e-3 ||
   focusName !== particleColorCache.focusName ||
-  activeQuoteIndex !== particleColorCache.activeQuoteIndex ||
-  selectedActDate !== particleColorCache.selectedActDate;
+  activeQuoteIndex !== particleColorCache.activeQuoteIndex;
 particleColorCache.roomWarm = roomWarm;
 particleColorCache.voiceFocusMix = voiceFocusMix;
-particleColorCache.actFocusMix = actFocusMix;
 particleColorCache.focusName = focusName;
 particleColorCache.activeQuoteIndex = activeQuoteIndex;
-particleColorCache.selectedActDate = selectedActDate;
 /* Desvanecer lo que se pega a la lente: una partícula a 0,07 de la cámara
    proyecta una mancha de 600 px. Con blending aditivo la contribución es
    alfa × color, así que escalar el color la apaga sin tocar el material.
@@ -4223,20 +4197,16 @@ if (colorDirty || nearFadeDirty) {
     const idx = i * 3;
     const q = quotes[i];
     const isVoiceFocus = !!(focusName && q && q.participant === focusName);
-    const isActFocus = !!(selectedActDate && pActKeys[i] === selectedActDate);
     const isQuoteFocus = i === activeQuoteIndex;
     const voiceVisibility = focusName
       ? THREE.MathUtils.lerp(1, isVoiceFocus ? 1 : 0.10, voiceStageMix)
-      : 1;
-    const actVisibility = selectedActDate
-      ? THREE.MathUtils.lerp(1, isActFocus ? 1 : 0.16, actStageMix)
       : 1;
     /* La cita abierta (panel flotante) se ilumina sobre el resto: 0,55 es
        el peso heredado del antiguo capítulo de citas, que ya no existe. */
     const quoteVisibility = activeQuoteIndex >= 0
       ? THREE.MathUtils.lerp(1, isQuoteFocus ? 1.15 : 0.28, 0.55)
       : 1;
-    const visibility = voiceVisibility * actVisibility * quoteVisibility;
+    const visibility = voiceVisibility * quoteVisibility;
     const warm = roomWarm * 0.22;
     const litR = THREE.MathUtils.lerp(pColors[idx], 1.00, warm);
     const litG = THREE.MathUtils.lerp(pColors[idx + 1], 0.80, warm);
@@ -4260,7 +4230,7 @@ if (colorDirty || nearFadeDirty) {
 }
 
 
-function updateParticlePositions({ roomSwarmT, frameDt, time, voiceStageMix, actStageMix, focusName }) {
+function updateParticlePositions({ roomSwarmT, frameDt, time, voiceStageMix, focusName }) {
 /* La misma nube cambia de gramática por acto. El plano y el timeline se
    alinean sin jitter; voz y acta solo convergen con la selección activa. */
 const positions = pGeo.attributes.position.array;
@@ -4269,7 +4239,7 @@ const timelineMix = particleTargetsReady ? particleStoryMix.timeline : 0;
 /* t del frame para el enjambre: un solo Math.pow por frame en vez de
    297 (99 × 3). Con reduceMotion salta directo al objetivo. */
 const particleT = frameDampT(reduceMotion ? 1 : 0.16, frameDt);
-const ambientLock = Math.max(timelineMix, voiceStageMix, actStageMix);
+const ambientLock = Math.max(timelineMix, voiceStageMix);
 /* Embudo del umbral: el mismo estado de acompañamiento que sigue al lector
    abre y cierra los carriles. Así el enjambre se reúne durante la apertura,
    cruza distribuido por el vano y solo recupera su forma interior una vez
@@ -4303,12 +4273,6 @@ for (let i = 0; i < PCOUNT; i++) {
     targetY = THREE.MathUtils.lerp(targetY, pVoiceFocusPos[idx + 1], voiceStageMix);
     targetZ = THREE.MathUtils.lerp(targetZ, pVoiceFocusPos[idx + 2], voiceStageMix);
   }
-  if (actStageMix > 0 && selectedActDate && pActKeys[i] === selectedActDate) {
-    targetX = THREE.MathUtils.lerp(targetX, pActFocusPos[idx], actStageMix);
-    targetY = THREE.MathUtils.lerp(targetY, pActFocusPos[idx + 1], actStageMix);
-    targetZ = THREE.MathUtils.lerp(targetZ, pActFocusPos[idx + 2], actStageMix);
-  }
-
   /* Embudo del umbral: cuando esta partícula va a pasar por el plano del
      vano, su lateral se estruja hacia su carril dentro del hueco —entra
      por la puerta contigo— y al salir se abre de nuevo hacia su sitio. */
@@ -4547,7 +4511,6 @@ function updateParticleOpacity({ roomSwarmT, veilShape }) {
    atm&oacute;sfera queda como profundidad, no como ruido sobre el dato. */
 const stageDensity = Math.max(
   particleStoryMix.voices * 0.72,
-  particleStoryMix.acts * 0.64,
   particleStoryMix.timeline * 0.78
 );
 /* El dato contextual se atenúa, pero nunca se apaga: la Sala es UN solo
@@ -4787,26 +4750,16 @@ function buildParticleStoryTargets() {
   if (!quotes.length) return;
 
   const participantGroups = new Map();
-  const actGroups = new Map();
   quotes.forEach((q, index) => {
     const participant = q?.participant || 'Participante anónimo';
-    const actKey = pActKeys[index];
     if (!participantGroups.has(participant)) participantGroups.set(participant, []);
-    if (!actGroups.has(actKey)) actGroups.set(actKey, []);
     participantGroups.get(participant).push(index);
-    actGroups.get(actKey).push(index);
   });
 
   participantGroups.forEach((indices) => {
     indices.forEach((index, rank) => {
       pParticipantRank[index] = rank;
       pParticipantCount[index] = indices.length;
-    });
-  });
-  actGroups.forEach((indices) => {
-    indices.forEach((index, rank) => {
-      pActRank[index] = rank;
-      pActCount[index] = indices.length;
     });
   });
 
@@ -4819,12 +4772,6 @@ function buildParticleStoryTargets() {
     pVoiceFocusPos[idx] = (participantRank - (participantCount - 1) / 2) * 0.18;
     pVoiceFocusPos[idx + 1] = 0.66 + toneLift + (particleRandom(index, 13) - 0.5) * 0.12;
     pVoiceFocusPos[idx + 2] = -1.35 + (particleRandom(index, 14) - 0.5) * 0.28;
-
-    const actCount = Math.max(pActCount[index], 1);
-    const actRank = pActRank[index];
-    pActFocusPos[idx] = (actRank - (actCount - 1) / 2) * 0.22;
-    pActFocusPos[idx + 1] = 0.60 + toneLift * 0.8 + (particleRandom(index, 15) - 0.5) * 0.15;
-    pActFocusPos[idx + 2] = -1.05 + (particleRandom(index, 16) - 0.5) * 0.22;
 
     const yearMatch = String(q?.date || '').match(/^(\d{4})/);
     const year = THREE.MathUtils.clamp(Number(yearMatch ? yearMatch[1] : q?.year) || PERIOD_START, PERIOD_START, PERIOD_END);
@@ -4887,7 +4834,6 @@ function initParticleStoryScroll() {
   };
 
   stageFor('.voice-profile-phase', 'voices');
-  stageFor('#stageActs', 'acts');
 }
 
 // Global scroll scrubber
@@ -4896,16 +4842,19 @@ const tsBar = document.getElementById('tsBar');
 const tsMarker = document.getElementById('tsMarker');
 const tsSection = document.getElementById('tsSection');
 
+/* Posiciones reales medidas sobre el documento tras retirar el explorador
+   por reunión (2026-12, total ~20.242 px a 800 vh): el indicador de sección
+   iba desfasado desde el recorte anterior — results mostraba 0,42 cuando la
+   sección empieza en 0,69 del recorrido. */
 const sections = [
   { label: 'hero', start: 0 },
   { label: 'door', start: 0.04 },
-  ...(DOOR_MODE === 'doorway' ? [{ label: 'sala', start: 0.13 }] : []),
-  { label: 'pipeline', start: 0.28 },
-  { label: 'results', start: 0.42 },
-  { label: 'timeline', start: 0.48 },
-  { label: 'voices', start: 0.58 },
-  { label: 'acts', start: 0.70 },
-  { label: 'closing', start: 0.88 }
+  ...(DOOR_MODE === 'doorway' ? [{ label: 'sala', start: 0.12 }] : []),
+  { label: 'pipeline', start: 0.41 },
+  { label: 'results', start: 0.69 },
+  { label: 'timeline', start: 0.72 },
+  { label: 'voices', start: 0.84 },
+  { label: 'closing', start: 0.93 }
 ];
 
 const progressBar = document.getElementById('progressBar');
@@ -4975,14 +4924,6 @@ updateScrubber();
    sobre el relato de partículas, cuestan nada y la escena los consulta desde
    el primer frame. */
 initParticleStoryScroll();
-/* "De la señal a la fuente" vive en js/sections/act-browser.js. Es la sección
-   más pesada de las cuatro: monta el índice de actas (una tarjeta por reunión)
-   más el lector y sus SVG. Va diferida igual que las demás. */
-deferBoot(async () => {
-  const { initActBrowser } = await import('./sections/act-browser.js');
-  initActBrowser({ quotes, openQuote });
-});
-
 /* Gancho de diagnóstico solo con ?debug: deja leer el estado de la escena
    (etapa, dispersión, visibilidad de la moneda, scroll) desde herramientas
    externas sin tocar el render. Sirvió para cazar el bug de "la moneda no
@@ -5465,6 +5406,31 @@ objTimeline
     });
   }
 
+  /* ── Continuidad dentro de cada meseta ──────────────────────────────
+     Los cuatro estados son discretos y el render() de arriba hace early-
+     return mientras no cambie el estado: cada tramo de ~80vh era una
+     pantalla fija sin respuesta al scroll (medición de ritmo: las mesetas
+     más largas de la pieza). Esta capa NO cambia el estado: solo da
+     respuesta continua — el relleno dorado de los botones de etapa se
+     ensancha con el progress y el caption se funde al acercarse al borde
+     del tramo (opacity 0 en el cruce disimula el corte de texto). */
+  const stepFills = steps.map((btn) => btn.querySelector('.demo-step-fill'));
+  function renderContinuo(progress) {
+    const seg = Math.min(3.9999, Math.max(0, progress * 4));
+    const stateF = Math.floor(seg);
+    const frac = seg - stateF;
+    /* Fundido solo alrededor de los CUCES: sin fade de entrada en el tramo
+       inicial (el caption ya venía visible) ni de salida en el final (no hay
+       cruce después de s3). */
+    const fadeIn = stateF === 0 ? Infinity : frac / 0.1;
+    const fadeOut = stateF < 3 ? (1 - frac) / 0.1 : Infinity;
+    caption.style.opacity = Math.min(1, fadeIn, fadeOut).toFixed(3);
+    stepFills.forEach((fill, i) => {
+      if (!fill) return;
+      fill.style.width = `${Math.round(Math.min(1, Math.max(0, seg - i)) * 100)}%`;
+    });
+  }
+
   /* Las etapas también se alcanzan con clic/teclado: cada botón lleva el
      scroll al punto medio de su estado. El desplazamiento va por Lenis (el
      mismo que usa el CTA de cierre): un `window.scrollTo({behavior:'smooth'})`
@@ -5491,6 +5457,7 @@ objTimeline
   render(0);
   if (reduced.matches) {
     render(3);
+    renderContinuo(1);
     return;
   }
 
@@ -5502,9 +5469,10 @@ objTimeline
     onUpdate: (self) => {
       const state = Math.min(3, Math.max(0, Math.floor(self.progress * 4)));
       render(state);
+      renderContinuo(self.progress);
     },
-    onLeaveBack: () => render(0),
-    onLeave: () => render(3),
+    onLeaveBack: () => { render(0); renderContinuo(0); },
+    onLeave: () => { render(3); renderContinuo(1); },
   });
 })();
 

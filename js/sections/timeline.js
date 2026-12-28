@@ -328,6 +328,49 @@ export function initTimeline() {
       .attr('stroke-dasharray', timelineTotalLen)
       .attr('stroke-dashoffset', timelineTotalLen);
 
+    /* ── La chispa: punto luminoso en la punta del trazo + año flotante ──
+       Antes el pin solo movía el dashoffset de una línea de 2,5 px: 1,7
+       pantallas de scroll con un único cambio visual tenue (medido: el 40 %
+       del recorrido de Resultados sin cambio visible). Ahora el MISMO
+       progress enciende la escena: chispa que recorre la curva, año que la
+       acompaña, puntos y etiquetas que se iluminan a su paso y el peine de
+       reuniones bajo el eje. Todo ligado al scroll (nada autónomo salvo el
+       pulso del halo, solo con prefers-reduced-motion: no-preference). */
+    const spark = g.append('g')
+      .attr('class', 'timeline-spark')
+      .attr('opacity', 0)
+      .attr('aria-hidden', 'true');
+    spark.append('circle').attr('class', 'timeline-spark-halo').attr('r', 9);
+    spark.append('circle').attr('class', 'timeline-spark-core').attr('r', 3.2);
+    const sparkYear = g.append('text')
+      .attr('class', 'timeline-spark-year')
+      .attr('text-anchor', 'middle')
+      .attr('aria-hidden', 'true');
+
+    /* Peine de reuniones: una marca por cada una de las 132 reuniones,
+       repartida en el tramo de su año. Es la densidad real del corpus, no
+       decoración: los años con más reuniones se ven más densos. */
+    const meetingData = [];
+    series.forEach((row) => {
+      const cx = x(row.date);
+      const half = innerW / (2 * Math.max(1, series.length - 1));
+      const count = Math.max(0, Number(row.reuniones) || 0);
+      for (let k = 0; k < count; k += 1) {
+        meetingData.push({ cx: cx - half + ((k + 0.5) / count) * 2 * half });
+      }
+    });
+    const meetingTicks = g.append('g')
+      .attr('class', 'timeline-meetings')
+      .attr('aria-hidden', 'true')
+      .selectAll('line')
+      .data(meetingData)
+      .enter()
+      .append('line')
+      .attr('x1', (d) => d.cx).attr('x2', (d) => d.cx)
+      .attr('y1', innerH - 8).attr('y2', innerH - 2)
+      .style('stroke', 'rgba(255,255,255,0.13)')
+      .style('stroke-width', 1.5);
+
     const toneColor = (d) => d.value > 0 ? '#ffd76a' : d.value < 0 ? '#8ab4f8' : '#cfd6e4';
     const points = g.append('g').attr('class', 'timeline-points')
       .selectAll('circle')
@@ -341,7 +384,9 @@ export function initTimeline() {
       .style('fill', toneColor)
       .style('stroke', '#0a0e1a')
       .style('stroke-width', 2)
-      .style('opacity', 0.95);
+      /* Atenuados hasta que la chispa los alcanza: el gráfico se CONSTRUYE
+         con el scroll en vez de estar ya montado debajo del trazo. */
+      .style('opacity', 0.16);
     const yearButtons = points.nodes();
     yearButtons.forEach((point, index) => {
       point.setAttribute('role', 'button');
@@ -357,7 +402,7 @@ export function initTimeline() {
        En pantallas estrechas solo se rotula un año de cada dos: 11 etiquetas
        de 5 caracteres no caben en 300 px y se pisaban («+0,060,07»). */
     const labelEvery = width < 520 ? 2 : 1;
-    g.append('g').attr('class', 'timeline-values')
+    const valueLabels = g.append('g').attr('class', 'timeline-values')
       .selectAll('text')
       .data(series.filter((_, index) => index % labelEvery === 0))
       .enter()
@@ -368,6 +413,8 @@ export function initTimeline() {
       .style('fill', 'rgba(232,236,245,0.62)')
       .style('font', '600 10px var(--font-body)')
       .style('font-variant-numeric', 'tabular-nums')
+      /* Igual que los puntos: apagadas hasta el paso de la chispa. */
+      .style('opacity', 0.08)
       .text((d) => `${d.value >= 0 ? '+' : '−'}${Math.abs(d.value).toFixed(decimals).replace('.', ',')}`);
 
     /* Los rótulos de dirección van al extremo DERECHO del área: a la izquierda
@@ -385,7 +432,32 @@ export function initTimeline() {
     gsap.to(container, { opacity: 1, duration: 0.3 });
     render = (progress) => {
       if (!timelinePath) return;
-      timelinePath.attr('stroke-dashoffset', timelineTotalLen * (1 - progress));
+      const clamped = Math.max(0, Math.min(1, progress));
+      const drawn = clamped * timelineTotalLen;
+      timelinePath.attr('stroke-dashoffset', timelineTotalLen - drawn);
+      const tip = timelinePath.node().getPointAtLength(drawn);
+      const tipX = tip.x;
+      spark
+        .attr('transform', `translate(${tip.x},${tip.y})`)
+        .attr('opacity', clamped > 0.004 ? 1 : 0);
+      /* El año es el último punto anual ALCANZADO por la chispa: cambia en
+         el mismo frame en que se enciende su punto. (No se interpola por
+         posición: los datos van a julio de cada año y el eje sobra por los
+         extremos, así que x/innerW desalinea el rótulo.) */
+      let yearNow = PERIOD_START;
+      for (let i = 0; i < series.length; i += 1) {
+        if (tipX >= x(series[i].date) - 0.5) yearNow = series[i].year;
+        else break;
+      }
+      sparkYear
+        .attr('x', Math.max(16, Math.min(innerW - 16, tipX)))
+        .attr('y', Math.max(14, tip.y - 16))
+        .text(String(yearNow));
+      const lit = (cx) => cx <= tipX + 0.5;
+      points.style('opacity', (d) => (lit(x(d.date)) ? 0.95 : 0.16));
+      valueLabels.style('opacity', (d) => (lit(x(d.date)) ? 1 : 0.08));
+      meetingTicks.style('stroke', (d) =>
+        (lit(d.cx) ? 'rgba(255,215,106,0.75)' : 'rgba(255,255,255,0.13)'));
     };
     syncTimelinePinHeight();
     if (!pinRefreshScheduled) {
@@ -417,7 +489,10 @@ export function initTimeline() {
     start: 'top top',
     end: 'bottom bottom',
     pin: '.timeline-pin-wrapper',
-    scrub: 1,
+    /* 0,5 en vez de 1: con scrub=1 el trazo perseguía al dedo con ~1 s de
+       retraso y, al scrollear a saltos (teclado/barra), la escena se veía
+       quieta un instante antes de reaccionar — justo en el clímax. */
+    scrub: 0.5,
     onUpdate: (self) => render(self.progress),
     onRefresh: () => {
       if (!timelineBuilt) buildTimeline();

@@ -35,12 +35,11 @@ export function initVoiceExplorer({ quotes, openQuote, closeQuotePanel }) {
   const evidenceQuote = document.getElementById('voiceProfileEvidenceQuote');
   const evidenceCitation = document.getElementById('voiceProfileEvidenceCitation');
   const evidenceSource = document.getElementById('voiceProfileSource');
-  const exploreAct = document.getElementById('voiceProfileExploreAct');
 
   const detailCorpus = document.getElementById('voiceDetailCorpus');
   const detailSource = document.getElementById('voiceDetailSource');
   const profileDialog = profilePanel?.querySelector('.voice-profile-dialog');
-  if (!rail || !meta || !empty || !content || !detailOpen || !profileOpen || !profilePanel || !profileDialog || !profileClose || !topicList || !topicOther || !evidenceQuote || !evidenceCitation || !evidenceSource || !exploreAct || !quotes.length) return;
+  if (!rail || !meta || !empty || !content || !detailOpen || !profileOpen || !profilePanel || !profileDialog || !profileClose || !topicList || !topicOther || !evidenceQuote || !evidenceCitation || !evidenceSource || !quotes.length) return;
 
   const getSourceYear = (q) => {
     const dateYear = String(q.date || '').match(/^(\d{4})/);
@@ -231,7 +230,6 @@ export function initVoiceExplorer({ quotes, openQuote, closeQuotePanel }) {
       evidenceCitation.textContent = '';
       evidenceSource.hidden = true;
       evidenceSource.removeAttribute('href');
-      exploreAct.hidden = true;
       return;
     }
     evidenceQuote.textContent = wrapQuote(sample.q.text || 'Sin texto disponible');
@@ -243,10 +241,6 @@ export function initVoiceExplorer({ quotes, openQuote, closeQuotePanel }) {
       evidenceSource.hidden = true;
       evidenceSource.removeAttribute('href');
     }
-    exploreAct.dataset.date = sample.q.date || '';
-    exploreAct.dataset.participant = sample.q.participant || voice.name;
-    exploreAct.dataset.quoteId = sample.q.id || '';
-    exploreAct.hidden = !sample.q.date || !sample.q.id;
   }
 
 
@@ -301,7 +295,6 @@ export function initVoiceExplorer({ quotes, openQuote, closeQuotePanel }) {
     }, 340);
   }
 
-  const moveEvidenceToAct = (detail) => window.dispatchEvent(new CustomEvent('open-act-date', { detail }));
   const focusableInProfile = () => [...profilePanel.querySelectorAll('a[href], button:not([disabled]):not([hidden]), [tabindex]:not([tabindex="-1"])')]
     .filter((element) => !element.hidden && !element.closest('[hidden]') && !element.closest('[inert]')
       && (element.getClientRects().length > 0 || (window.getComputedStyle(element).display !== 'none' && window.getComputedStyle(element).visibility !== 'hidden')));
@@ -418,22 +411,6 @@ export function initVoiceExplorer({ quotes, openQuote, closeQuotePanel }) {
   profileOpen.addEventListener('click', () => {
     const voice = activeName ? voices.find((item) => item.name === activeName) : null;
     openVoiceProfile(voice);
-  });
-
-  exploreAct.addEventListener('click', () => {
-    const detail = {
-      date: exploreAct.dataset.date,
-      participant: exploreAct.dataset.participant,
-      quoteId: exploreAct.dataset.quoteId,
-    };
-    if (!detail.date || !detail.quoteId) return;
-    closeVoiceProfile();
-    clearTimeout(profileCloseTimer);
-    profileCloseTimer = window.setTimeout(() => {
-      profilePanel.hidden = true;
-      profileReturnFocus = null;
-      moveEvidenceToAct(detail);
-    }, 340);
   });
 
   voices.forEach((voice, index) => {

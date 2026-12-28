@@ -244,7 +244,7 @@
   .pipe-shell { gap: 5vh; }
 }
 @media (max-width: 768px) and (min-height: 721px) {
-  .method-demo { height: 480vh; }
+  .method-demo { height: 400vh; } /* era 480: misma razón que el 320vh de escritorio */
   .demo-stage { gap: 10px; }
   .demo-stage .pipe-header { margin-bottom: 8px; }
   .demo-stage .pipe-header h2 { font-size: clamp(22px, 5.4vw, 28px); }
@@ -381,7 +381,11 @@
 
 .method-demo {
   position: relative;
-  height: 400vh; /* recorrido de los cuatro estados, como la maqueta */
+  /* 320vh (era 400): cada meseta entre estados medía ~100vh de pantalla
+     fija sin respuesta al scroll — el tramo más "quieto" de la pieza según
+     la medición de ritmo. 80vh por estado mantiene la lectura pausada sin
+     llegar a la espera. */
+  height: 320vh;
   margin-top: clamp(26px, 4vh, 44px);
 }
 .demo-stage {
@@ -641,6 +645,7 @@
 }
 .demo-steps { display: flex; gap: 7px; flex-shrink: 0; }
 .demo-steps button {
+  position: relative;
   width: 24px;
   height: 20px;
   padding: 0;
@@ -652,6 +657,18 @@
   font-size: 10px;
   cursor: pointer;
   transition: border-color 0.3s ease, color 0.3s ease;
+}
+/* Relleno continuo del tramo: el progress del scroll lo ensancha frame a
+   frame (sin transition: es scrub directo, no animación autónoma). Da
+   respuesta visual DENTRO de cada meseta entre estados. */
+.demo-step-fill {
+  position: absolute;
+  top: -2px;
+  left: 0;
+  width: 0;
+  height: 2px;
+  background: var(--color-gold);
+  pointer-events: none;
 }
 .demo-steps button[aria-current="step"] {
   border-color: var(--color-text-primary);
