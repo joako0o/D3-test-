@@ -173,7 +173,7 @@ Cinco capas. La regla es que cada una solo puede depender de las de arriba.
 │       ├── capture.mjs     `npm run shots`
 │       └── hero-check.mjs  `npm run hero:check`
 ├── figures/                balanza.glb (177 KB) · soporte.glb (28 KB) · README.md
-├── monedav5-draco.glb      434 KB · la moneda (se carga en el hero)
+├── monedav7-draco.glb      696 KB · la moneda (canto estriado realista; se carga en el hero)
 ├── Puerta_bcch_v3.glb      282 KB · la puerta BCCh que se carga hoy: hojas separadas
 │                           (Puerta_Izquierda/Derecha). OJO: main.js NO usa el GLB tal
 │                           cual — buildOpenableBcchDoor() descarta el muro (una losa
