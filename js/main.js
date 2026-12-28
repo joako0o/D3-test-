@@ -983,12 +983,27 @@ loader.load('monedav7-draco.glb', (gltf) => {
     [object.material].flat().forEach((m) => {
       if (!m || !('metalness' in m)) return;
       m.side = THREE.FrontSide;
-      m.metalness = CONFIG.coin.metalness;
+      /* La v7 trae texturas PBR propias (baseColor + metallic/roughness) y
+         color base BLANCO: con metalness 1 el tono lo da casi todo el
+         env-map, y con la luz tenue del hero el grabado «RPM» se veía NEGRO
+         (medido: color #ffffff, emissive #000000 → la cara se apagaba). Se
+         tiñe de dorado y se le da un emissive cálido para que el relieve y
+         el canto estriado lean como moneda de museo, no como metal a oscuras.
+         Con mapa, el color base MULTIPLICA la textura → el dorado se aplica
+         sobre el grabado sin borrarlo. */
+      if (m.color) m.color.set(CONFIG.coin.color);
+      /* metalness 1 → el tono lo da casi todo el env-map, y la luz ambiente
+         del hero es tenue: el dorado no levantaba y el grabado se veía
+         apagado (medido por luminancia del píxel central). Con metalness
+         0.62 el color base dorado TRABAJA: la moneda lee oro, y el relieve
+         del canto sigue marcando por roughness y el mapa metálico propio. */
+      m.metalness = 0.62;
       m.roughness = CONFIG.coin.roughness;
       m.envMapIntensity = CONFIG.coin.envMapIntensity;
+      if (m.emissive) m.emissive.set(CONFIG.coin.emissive);
+      m.emissiveIntensity = HERO_DOOR_LOCKUP ? 0.5 : (CONFIG.coin.emissiveIntensity ?? 0.3);
       if (HERO_DOOR_LOCKUP) {
-        m.emissiveIntensity = 0.14;
-        m.envMapIntensity = 1.25;
+        m.envMapIntensity = 1.4;
       }
       m.needsUpdate = true;
       coinMats.push(m);
