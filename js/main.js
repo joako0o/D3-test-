@@ -991,20 +991,21 @@ loader.load('monedav7-draco.glb', (gltf) => {
          el canto estriado lean como moneda de museo, no como metal a oscuras.
          Con mapa, el color base MULTIPLICA la textura → el dorado se aplica
          sobre el grabado sin borrarlo. */
-      if (m.color) m.color.set(CONFIG.coin.color);
-      /* metalness 1 → el tono lo da casi todo el env-map, y la luz ambiente
-         del hero es tenue: el dorado no levantaba y el grabado se veía
-         apagado (medido por luminancia del píxel central). Con metalness
-         0.62 el color base dorado TRABAJA: la moneda lee oro, y el relieve
-         del canto sigue marcando por roughness y el mapa metálico propio. */
-      m.metalness = 0.62;
-      m.roughness = CONFIG.coin.roughness;
-      m.envMapIntensity = CONFIG.coin.envMapIntensity;
-      if (m.emissive) m.emissive.set(CONFIG.coin.emissive);
-      m.emissiveIntensity = HERO_DOOR_LOCKUP ? 0.5 : (CONFIG.coin.emissiveIntensity ?? 0.3);
-      if (HERO_DOOR_LOCKUP) {
-        m.envMapIntensity = 1.4;
-      }
+      /* Como la v5 de antes: metalness TOTAL (1.0) → espejo metálico real.
+         La diferencia con la primera versión de v7 (que se veía negra) no es
+         el metalness sino el COLOR BASE: la v7 viene BLANCA de fábrica, así
+         que con metalness 1 el tono lo daba el env-map tenue y se apagaba.
+         Al teñirla de dorado y darle emissive cálido, metalness 1 vuelve a
+         ser el oro espejado de la v5 — pero con el grabado y estriado fino
+         de la v7. (Medido por luminancia del píxel central.) */
+      /* La moneda v7 trae el oro DENTRO de sus texturas PBR (fondo #D6A64E,
+         letras #FFDE92, canto #FAD076, sombras #966428) — no tintar ni dar
+         emissive, que pisaría ese color y aplanaría el grabado. El artista la
+         renderizó a exposición 1.0 y nuestra escena corre ~1.08, así que basta
+         respetar los mapas (metalness/roughness de fábrica) y darle un leve
+         realce ambiental, 1.15, solo a ella (la piedra de la puerta queda
+         intacta). */
+      m.envMapIntensity = 1.15;
       m.needsUpdate = true;
       coinMats.push(m);
     });
