@@ -5408,14 +5408,14 @@ objTimeline
 ──────────────────────────────── */
 /* Cuatro estados sobre una intervención REAL del corpus —RPM-2015-11-12:7132:1,
    Alberto Naudon Dell'Oro, score_hd_continuo = −0,0019, etiqueta neutral—.
-   Las marcas son una lectura editorial de dos direcciones posibles, no una
-   salida literal del modelo ni una prueba de que sea el único caso de este
-   tipo en el corpus:
+   Las marcas muestran dos lecturas editoriales posibles, no una salida literal
+   del modelo ni una prueba de que sea el único caso de este tipo en el corpus:
 
      0  la intervención tal cual,
-     1  se enciende la marca hawkish («las holguras se han estrechado»),
-     2  se enciende la marca dovish («no es lo suficientemente grande para
-        generar futuras presiones inflacionarias»),
+     1  se enciende la marca hawkish para mostrar una lectura restrictiva posible
+        («las holguras se han estrechado»),
+     2  se enciende la marca dovish para mostrar otra lectura posible («no es lo
+        suficientemente grande para generar futuras presiones inflacionarias»),
      3  las dos a la vez: se muestra el label y el score de la intervención
         completa, no una nueva clasificación de las marcas.
 
@@ -5434,10 +5434,10 @@ objTimeline
   const steps = [...document.querySelectorAll('#demoSteps button')];
 
   const captions = [
-    'La intervención contiene dos direcciones posibles; las marcas son una lectura editorial, no una salida literal del modelo.',
-    '«Las holguras se han estrechado»: una lectura editorial hacia el lado restrictivo (hawkish).',
-    'El riesgo inflacionario queda contenido: una lectura editorial hacia el lado expansivo (dovish).',
-    'Las marcas son editoriales. El label neutral y el score −0,002 corresponden a la intervención completa, no a una nueva clasificación de las marcas.',
+    'El pasaje describe holguras y riesgos; las marcas son lecturas editoriales, no una conclusión del modelo.',
+    '«Las holguras se han estrechado» permite una lectura restrictiva; es una interpretación editorial.',
+    'La segunda marca permite una lectura expansiva; también es una interpretación editorial.',
+    'El modelo clasifica la intervención completa como neutral (score −0,002); las marcas no cambian ese resultado.',
   ];
 
   let current = -1;
@@ -5530,7 +5530,7 @@ objTimeline
    llama una vez a refreshLayout() (al final de este archivo), que recalcula
    todos los trigger contra el documento ya definitivo. */
 deferBoot(async () => {
-  const [{ initTimeline }] = await Promise.all([import('./sections/timeline.js?v=4'), loadD3()]);
+  const [{ initTimeline }] = await Promise.all([import('./sections/timeline.js?v=5'), loadD3()]);
   initTimeline();
 });
 

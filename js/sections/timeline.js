@@ -11,7 +11,7 @@
  * Hasta ahora había un conmutador con una segunda serie («Fragmentos
  * citados», el índice de los extractos de quotes.js). Se retiró: esos 99
  * fragmentos son un recurso visual, no la muestra analítica, y ofrecerlos
- * junto a la serie oficial sugería dos lecturas comparables del mismo eje.
+ * junto a la serie principal sugería dos lecturas comparables del mismo eje.
  * El muestreo visual se explica en El método, donde sí corresponde.
  *
  * Sección autocontenida: DOM + D3 + GSAP. No toca la escena 3D.
@@ -30,7 +30,7 @@ const SERIES_COPY = {
     const neutral = summary?.neutral ?? 8865;
     const excluded = Math.max(0, rawRows - analysisRows);
     const excludedCopy = excluded ? ` (${rawRows.toLocaleString('es-CL')} filas brutas; ${excluded} fuera de H/D/N)` : '';
-    return `Serie oficial del corpus: <strong>(hawkish − dovish) / total de intervenciones del año</strong> sobre las ` +
+    return `Serie del corpus: <strong>(hawkish − dovish) / total de intervenciones del año</strong> sobre las ` +
       `${analysisRows.toLocaleString('es-CL')} intervenciones analizables${excludedCopy} (incluye las neutrales, que son ` +
       `${((neutral / analysisRows) * 100).toFixed(1).replace('.', ',')} %). ` +
       `El <em>score</em> del modelo no está calibrado: la escala se ajusta a los datos (±0,3), no a ±1.`;
