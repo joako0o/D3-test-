@@ -2,7 +2,20 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { getQuadraticPoint, getBridgeReveal, getQuadraticPoint3D, getTrailProgress, getOrbitOffset, getCameraOrbitOffset, getCompanionOffset, getHeraldPathProgress, getCompanionProgress, getDoorwaySwarmPhase, getDoorwayFunnelMix, getDoorwaySwarmLead } from '../js/core/transition-geometry.js';
+import {
+  getQuadraticPoint,
+  getBridgeReveal,
+  getQuadraticPoint3D,
+  getTrailProgress,
+  getOrbitOffset,
+  getCameraOrbitOffset,
+  getCompanionOffset,
+  getHeraldPathProgress,
+  getCompanionProgress,
+  getDoorwaySwarmPhase,
+  getDoorwayFunnelMix,
+  getDoorwaySwarmLead,
+} from '../js/core/transition-geometry.js';
 
 test('the Act IV demo only activates quote highlights through its own frame state', () => {
   const css = readFileSync(resolve('css/13-stage-pipeline.css'), 'utf8');
@@ -141,7 +154,11 @@ test('doorway swarm visibly advances ahead of the reader before settling back to
   assert.ok(crossing > before + 1.2, 'during transit the group moves noticeably deeper than its opening position');
   assert.ok(crossing > 2.6, 'the particle cloud leads the camera enough to read as crossing ahead');
   assert.ok(Math.abs(inside - 2.0) < 0.01, 'after release the normal in-room lead is restored');
-  assert.equal(getDoorwaySwarmLead(0.58, 0.7, 1.2, 2.8, 2.0), crossing, 'reverse scroll replays the same world-space placement');
+  assert.equal(
+    getDoorwaySwarmLead(0.58, 0.7, 1.2, 2.8, 2.0),
+    crossing,
+    'reverse scroll replays the same world-space placement'
+  );
 });
 
 test('two companions enter in staggered positions, orbit the leader, and settle reversibly', () => {
@@ -197,8 +214,13 @@ test('the Sala-to-Método bridge reserves a longer scroll runway for the particl
   const css = readFileSync(resolve('css/13-stage-pipeline.css'), 'utf8');
   const desktop = css.match(/\.stage-bridge\s*\{[^}]*height:\s*(\d+)vh/s);
   const mobile = css.match(/@media \(max-width: 768px\)\s*\{\s*\.stage-bridge\s*\{\s*height:\s*(\d+)vh/s);
-  const shortDesktop = css.match(/@media \(min-width: 769px\) and \(max-height: 760px\)\s*\{\s*\.stage-bridge\s*\{\s*height:\s*(\d+)vh/s);
+  const shortDesktop = css.match(
+    /@media \(min-width: 769px\) and \(max-height: 760px\)\s*\{\s*\.stage-bridge\s*\{\s*height:\s*(\d+)vh/s
+  );
   assert.ok(desktop && Number(desktop[1]) >= 350, 'desktop should budget at least 350vh to the passage');
   assert.ok(mobile && Number(mobile[1]) >= 310, 'mobile should budget at least 310vh to the passage');
-  assert.ok(shortDesktop && Number(shortDesktop[1]) >= 300, 'short desktop should budget at least 300vh to the passage');
+  assert.ok(
+    shortDesktop && Number(shortDesktop[1]) >= 300,
+    'short desktop should budget at least 300vh to the passage'
+  );
 });

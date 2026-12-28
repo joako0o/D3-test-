@@ -38,7 +38,11 @@ function createExplorer() {
   const dom = new JSDOM(markup, { url: 'https://example.test/' });
   const { window } = dom;
   window.CORPUS = loadCorpus();
-  window.gsap = { fromTo() { return { then() {} }; } };
+  window.gsap = {
+    fromTo() {
+      return { then() {} };
+    },
+  };
   const previous = {};
   for (const key of ['window', 'document', 'Element', 'CustomEvent', 'requestAnimationFrame', 'gsap']) {
     previous[key] = globalThis[key];
@@ -67,9 +71,15 @@ test('profile dialog exposes six comparable FASE_2 axes, a separate residual, an
   const { window, previous } = createExplorer();
   try {
     const { document } = window;
-    const card = [...document.querySelectorAll('.voice-card')].find((button) => button.textContent.includes('Enrique Marshall Rivera'));
+    const card = [...document.querySelectorAll('.voice-card')].find((button) =>
+      button.textContent.includes('Enrique Marshall Rivera')
+    );
     assert.ok(card, 'council member with curated quotes appears in the directory');
-    assert.equal(document.getElementById('voiceDetailName').textContent, 'Enrique Marshall Rivera', 'the default council profile is selected');
+    assert.equal(
+      document.getElementById('voiceDetailName').textContent,
+      'Enrique Marshall Rivera',
+      'the default council profile is selected'
+    );
     document.getElementById('voiceProfileOpen').click();
     const panel = document.getElementById('voiceProfilePanel');
     assert.equal(panel.hidden, false);
@@ -84,11 +94,17 @@ test('profile dialog exposes six comparable FASE_2 axes, a separate residual, an
     assert.ok(topicRows.every((row) => row.querySelector('.voice-topic-reference')));
     const legend = read('index.html').match(/<p class="voice-topic-legend"[^>]*>([\s\S]*?)<\/p>/)?.[1] || '';
     assert.match(legend, /la cita vinculada al perfil es de la misma voz/i);
-    assert.ok(topicRows.every((row) => !row.querySelector('.voice-topic-terms').textContent.includes('cita temática no atribuida')));
+    assert.ok(
+      topicRows.every(
+        (row) => !row.querySelector('.voice-topic-terms').textContent.includes('cita temática no atribuida')
+      )
+    );
     const otherDetails = document.querySelector('.voice-topic-other-details');
     assert.ok(otherDetails, 'excluded components have their own disclosure');
     assert.equal(otherDetails.querySelectorAll('[data-topic-component]').length, 6);
-    assert.ok([...otherDetails.querySelectorAll('.voice-topic-other-track i')].some((bar) => parseFloat(bar.style.width) > 0));
+    assert.ok(
+      [...otherDetails.querySelectorAll('.voice-topic-other-track i')].some((bar) => parseFloat(bar.style.width) > 0)
+    );
     assert.match(otherDetails.querySelector('summary').textContent, /Otros componentes · 6/);
     assert.match(otherDetails.textContent, /no se suman como un solo eje/i);
     assert.ok(document.getElementById('voiceProfileSubtitle').textContent.includes('muestra curada visible'));
@@ -104,11 +120,16 @@ test('profile dialog disclaims a council sample below the 100-intervention compa
   const { window, previous } = createExplorer();
   try {
     const { document } = window;
-    const card = [...document.querySelectorAll('.voice-card')].find((button) => button.textContent.includes('María Elena Ovalle Molina'));
+    const card = [...document.querySelectorAll('.voice-card')].find((button) =>
+      button.textContent.includes('María Elena Ovalle Molina')
+    );
     assert.ok(card, 'small-sample council member still appears in the directory');
     card.click();
     document.getElementById('voiceProfileOpen').click();
-    assert.ok(document.getElementById('voiceProfileSubtitle').textContent.includes('bajo el mínimo de 100'), 'small sample must be labelled descriptive only');
+    assert.ok(
+      document.getElementById('voiceProfileSubtitle').textContent.includes('bajo el mínimo de 100'),
+      'small sample must be labelled descriptive only'
+    );
   } finally {
     restoreGlobals(previous);
     window.close();
@@ -126,7 +147,9 @@ test('profile dialog traps Tab, closes with Escape, and restores focus', async (
     const summary = document.querySelector('.voice-topic-other-details summary');
     assert.ok(summary, 'the Other disclosure has an accessible keyboard summary');
     assert.equal(summary.tabIndex, 0);
-    assert.ok(summary.offsetParent || summary.getClientRects().length || window.getComputedStyle(summary).display !== 'none');
+    assert.ok(
+      summary.offsetParent || summary.getClientRects().length || window.getComputedStyle(summary).display !== 'none'
+    );
     const topicRow = document.querySelector('.voice-topic-row');
     assert.ok(topicRow, 'a topic row is interactive');
     const last = document.getElementById('voiceProfileExploreAct');
@@ -152,9 +175,19 @@ test('profile action emits the exact meeting and quote IDs for compact evidence'
     const { document } = window;
     document.getElementById('voiceProfileOpen').click();
     const button = document.getElementById('voiceProfileExploreAct');
-    const expected = { date: button.dataset.date, participant: button.dataset.participant, quoteId: button.dataset.quoteId };
+    const expected = {
+      date: button.dataset.date,
+      participant: button.dataset.participant,
+      quoteId: button.dataset.quoteId,
+    };
     let received = null;
-    window.addEventListener('open-act-date', (event) => { received = event.detail; }, { once: true });
+    window.addEventListener(
+      'open-act-date',
+      (event) => {
+        received = event.detail;
+      },
+      { once: true }
+    );
     button.click();
     await new Promise((resolve) => window.setTimeout(resolve, 360));
     assert.deepEqual(JSON.parse(JSON.stringify(received)), expected);
