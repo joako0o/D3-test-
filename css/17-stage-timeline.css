@@ -4,6 +4,8 @@
 
 /* ─── STAGE 8 — Timeline ─── */
 .stage-timeline {
+  /* data-pin: la franja superior de viñeta (20-breakpoints.css) marca
+     visualmente que la escena está fijada; aquí solo se declara. */
   position: relative; z-index: 4;
   min-height: 270vh;
   padding: 0;

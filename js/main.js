@@ -4981,6 +4981,13 @@ if (typeof ResizeObserver === 'function') {
   });
   bodyObserver.observe(document.documentElement);
 }
+/* data-pin: marca declarativa de las escenas con pin GSAP. La franja de
+   viñeta (20-breakpoints.css) la lee para señalar visualmente que la escena
+   está fijada; el pin real lo monta ScrollTrigger en cada sección. */
+document.getElementById('stageTimeline')?.setAttribute('data-pin', '');
+document.getElementById('stageVoices')?.setAttribute('data-pin', '');
+document.getElementById('stageClosing')?.setAttribute('data-pin', '');
+
 gsap.ticker.add((time) => { lenis.raf(time * 1000); });
 gsap.ticker.lagSmoothing(0);
 /* Solo con ?debug o en headless: las sondas de rendimiento

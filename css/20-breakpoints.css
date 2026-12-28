@@ -2,6 +2,27 @@
    Cortes tablet (768-1024), movil (<=768) y movil pequeno (<=430).
    Extraido de index.html — ver css/README.md para el orden de carga. */
 
+/* ─── Marca visual de pin ───
+   Las escenas fijadas por ScrollTrigger llevan `data-pin` (lo pone main.js
+   al arrancar). La franja superior en degradado le dice al lector "esta
+   escena está fijada: sigue haciendo scroll para recorrerla" — el mismo
+   lenguaje que la línea de progreso del hero, ahora visible en cada acto.
+   pointer-events:none: solo decora. En reduced-motion no añade movimiento,
+   así que no necesita guarda propia. */
+[data-pin]::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 3px;
+  background: linear-gradient(90deg,
+    rgba(240, 200, 90, 0) 0%,
+    rgba(240, 200, 90, 0.55) 50%,
+    rgba(240, 200, 90, 0) 100%);
+  opacity: 0.85;
+  pointer-events: none;
+  z-index: 6;
+}
+
 /* ─── Tablet: 768px-1024px ─── */
 @media (min-width: 769px) and (max-width: 1024px) {
   .stage-closing { min-height: 160vh; padding: 80px 8%; }

@@ -4,6 +4,7 @@
 
 /* ─── STAGE 10 — Closing ─── */
 .stage-closing {
+  /* data-pin: misma convención que .stage-timeline. */
   position: relative; z-index: 4;
   /* 175vh (era 140): era la sección con más movimiento por tramo de toda
      la pieza (13,6 px/250 px medidos): texto, cartas y CTA llegaban de

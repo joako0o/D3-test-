@@ -4,6 +4,7 @@
 
 /* ─── STAGE 5 — Las voces ─── */
 .stage-voices {
+  /* data-pin: misma convención que .stage-timeline. */
   position: relative;
   z-index: 30;
   /* 240vh: aloja la fase de perfil (230vh). Sin la fase de evidencia del

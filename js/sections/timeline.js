@@ -426,7 +426,9 @@ export function initTimeline() {
       .text('Hawkish · señal restrictiva +');
     g.append('text')
       .attr('class', 'timeline-direction timeline-direction--low')
-      .attr('x', innerW).attr('y', innerH - 6).attr('text-anchor', 'end')
+      /* innerH+26: a innerH−6 quedaba pisado por el peine de reuniones que
+         ahora vive sobre el eje (auditoría móvil). */
+      .attr('x', innerW).attr('y', innerH + 26).attr('text-anchor', 'end')
       .text('Dovish · señal expansiva −');
 
     gsap.to(container, { opacity: 1, duration: 0.3 });
@@ -443,15 +445,23 @@ export function initTimeline() {
       /* El año es el último punto anual ALCANZADO por la chispa: cambia en
          el mismo frame en que se enciende su punto. (No se interpola por
          posición: los datos van a julio de cada año y el eje sobra por los
-         extremos, así que x/innerW desalinea el rótulo.) */
+         extremos, así que x/innerW desalinea el rótulo.) Va al lado
+         OPUESTO de la etiqueta de valor del punto —que sube con valores ≥ 0
+         y baja con negativos— para que nunca se monten (medido en la
+         auditoría: «2010» pisaba «+0,06»). */
       let yearNow = PERIOD_START;
+      let yearValue = 0;
       for (let i = 0; i < series.length; i += 1) {
-        if (tipX >= x(series[i].date) - 0.5) yearNow = series[i].year;
-        else break;
+        if (tipX >= x(series[i].date) - 0.5) {
+          yearNow = series[i].year;
+          yearValue = series[i].value;
+        } else break;
       }
       sparkYear
         .attr('x', Math.max(16, Math.min(innerW - 16, tipX)))
-        .attr('y', Math.max(14, tip.y - 16))
+        .attr('y', yearValue >= 0
+          ? Math.min(innerH - 14, tip.y + 24)
+          : Math.max(14, tip.y - 22))
         .text(String(yearNow));
       const lit = (cx) => cx <= tipX + 0.5;
       points.style('opacity', (d) => (lit(x(d.date)) ? 0.95 : 0.16));
