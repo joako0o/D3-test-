@@ -36,7 +36,7 @@ import {
 } from './core/deferred-boot.js';
 import {
   particleRandom, getQuoteAxisSentiment, frameDamp, frameDampT,
-  wrapQuote, isComunicado, corpusSummary,
+  wrapQuote, isComunicado, corpusSummary, corpusAnalysisCount,
 } from './core/utils.js';
 import { PERIOD_START, PERIOD_END, PERIOD_YEARS, PERIOD_SPAN } from './core/period.js';
 
@@ -2193,16 +2193,19 @@ for (let i = 0; i < PCOUNT; i++) {
 
 
 /* ── Capa de corpus (js/data/corpus.js → window.CORPUS) ────────────────
-   Las cifras del corpus completo (9.725 intervenciones, 132 reuniones, 55
-   actores, 11 años, 91,2 % neutrales) se escriben desde el dato oficial y no
-   desde el marcado: si el corpus cambia, la portada de Resultados, el cierre y
-   la nota del mapa cambian con él. Sin CORPUS queda el respaldo del HTML. */
+   Las cifras brutas del corpus (9.725 intervenciones, 132 reuniones, 55
+   actores y 11 años) se escriben desde el dato oficial y no desde el marcado.
+   El porcentaje H/D/N usa el universo analizable: `no_puedo_decidir` queda
+   fuera, como en las series anuales de la fuente. Sin CORPUS queda el respaldo
+   del HTML. */
 const corpusMeta = corpusSummary();
 if (corpusMeta) {
   const fmtInt = (value) => Number(value).toLocaleString('es-CL');
-  const neutralPct = corpusMeta.filas ? ((corpusMeta.neutral / corpusMeta.filas) * 100).toFixed(1).replace('.', ',') : null;
+  const analysisRows = corpusAnalysisCount(corpusMeta);
+  const neutralPct = analysisRows ? ((corpusMeta.neutral / analysisRows) * 100).toFixed(1).replace('.', ',') : null;
   const statValues = {
     filas: fmtInt(corpusMeta.filas),
+    analizables: analysisRows ? fmtInt(analysisRows) : null,
     reuniones: fmtInt(corpusMeta.reuniones),
     actores: fmtInt(corpusMeta.actores),
     anios: String(PERIOD_YEARS.length),
@@ -2937,9 +2940,10 @@ function openQuote(i, anchor) {
   document.getElementById('qpWhen').textContent = q.formatted_date || q.date || 'Fecha no especificada';
   document.getElementById('qpText').textContent = wrapQuote(q.text || 'Sin texto disponible');
   document.getElementById('qpYear').textContent = q.year ? 'Año ' + q.year : 'Año no especificado';
-  /* Puntuación continua del clasificador real, conservada como señal
-     orientativa para la lectura del fragmento. */
+  /* Puntuación continua del clasificador de la intervención completa. El
+     texto visible puede ser solo un extracto; no se recalcula sobre él. */
   const scoreRow = document.getElementById('qpScore');
+  if (scoreRow) scoreRow.title = 'El score corresponde a la intervención completa; el texto visible puede ser un extracto.';
   if (scoreRow) {
     const sc = (typeof q.score === 'number') ? q.score : null;
     if (sc == null) {
@@ -5240,7 +5244,7 @@ objTimeline
    ventanas de animación (bounds). Ahora la sección es una lista
    vertical en flujo normal: cada paso se activa cuando entra en pantalla
    (ScrollTrigger sin pin, scrub 1) y avanza sus propios contadores. Las
-   piezas que dependen del progreso —líneas del acta, muestra de referencia,
+   piezas que dependen del progreso —líneas del acta, muestra visual de citas,
    sello del veredicto y barra del score— se mapean a un progreso 0→1 local
    de SU paso, así el comportamiento es el mismo que tenía cada panel y los
    ids del DOM (`wordCount`, `seedCount`, `confVal`…) no cambian. */
@@ -5257,7 +5261,7 @@ objTimeline
   const easeOut3 = (t) => 1 - Math.pow(1 - t, 3);
   const fmt = (n) => Math.round(n).toLocaleString('es-CL');
 
-  /* — Muestra de referencia (paso 02) — */
+  /* — Muestra visual de citas (paso 02) — */
   const seedGrid = document.getElementById('seedGrid');
   const seedDots = [];
   const labelledRows = quotes.filter((q) => ['hawkish', 'dovish', 'neutral'].includes(q.label));
@@ -5402,16 +5406,18 @@ objTimeline
 /* ────────────────────────────────
    Acto IV · demostración «de la frase a la señal»
 ──────────────────────────────── */
-/* Cuatro estados sobre un fragmento REAL del corpus —RPM-2015-11-12:7132:1,
-   Alberto Naudon Dell'Oro, score_hd_continuo = −0,0019, etiqueta neutral—,
-   el único caso limpio del corpus en que las dos señales conviven en una
-   misma intervención:
+/* Cuatro estados sobre una intervención REAL del corpus —RPM-2015-11-12:7132:1,
+   Alberto Naudon Dell'Oro, score_hd_continuo = −0,0019, etiqueta neutral—.
+   Las marcas son una lectura editorial de dos direcciones posibles, no una
+   salida literal del modelo ni una prueba de que sea el único caso de este
+   tipo en el corpus:
 
-     0  el fragmento tal cual,
+     0  la intervención tal cual,
      1  se enciende la marca hawkish («las holguras se han estrechado»),
      2  se enciende la marca dovish («no es lo suficientemente grande para
         generar futuras presiones inflacionarias»),
-     3  las dos a la vez: el modelo las pondera y devuelve neutral.
+     3  las dos a la vez: se muestra el label y el score de la intervención
+        completa, no una nueva clasificación de las marcas.
 
    Los estados viven como clases `s0…s3` en el marco (igual que la maqueta de
    referencia): el CSS decide qué se enciende, este código solo mueve el
@@ -5428,10 +5434,10 @@ objTimeline
   const steps = [...document.querySelectorAll('#demoSteps button')];
 
   const captions = [
-    'El mismo fragmento puede contener señales que empujan la decisión en direcciones distintas.',
-    '«Las holguras se han estrechado»: menos capacidad ociosa empuja al lado restrictivo. Una señal hawkish.',
-    'El riesgo inflacionario queda contenido: la lectura se inclina al lado expansivo. Una señal dovish.',
-    'Las dos señales conviven en una misma intervención. Aquí se compensan: el modelo devuelve neutral, con un score de −0,002.',
+    'La intervención contiene dos direcciones posibles; las marcas son una lectura editorial, no una salida literal del modelo.',
+    '«Las holguras se han estrechado»: una lectura editorial hacia el lado restrictivo (hawkish).',
+    'El riesgo inflacionario queda contenido: una lectura editorial hacia el lado expansivo (dovish).',
+    'Las marcas son editoriales. El label neutral y el score −0,002 corresponden a la intervención completa, no a una nueva clasificación de las marcas.',
   ];
 
   let current = -1;
