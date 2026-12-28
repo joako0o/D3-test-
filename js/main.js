@@ -4835,6 +4835,12 @@ function initParticleStoryScroll() {
   };
 
   stageFor('.voice-profile-phase', 'voices');
+  /* La curva de la timeline ya tiene destino calculado por cita (pTimelinePos:
+     año + sentimiento) pero nunca se disparaba — el «wow» de la nube
+     reordenándose en la curva de orientación anual existía a medias. Este
+     trigger lo enciende al entrar en el acto. Medido: la mezcla timeline
+     pasa de 0 a su pico dentro de la sección (sonda wow-check). */
+  stageFor('#stageTimeline', 'timeline');
 }
 
 // Global scroll scrubber
