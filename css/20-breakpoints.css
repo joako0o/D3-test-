@@ -25,7 +25,7 @@
 
 /* ─── Tablet: 768px-1024px ─── */
 @media (min-width: 769px) and (max-width: 1024px) {
-  .stage-closing { min-height: 160vh; padding: 80px 8%; }
+  .stage-closing { min-height: 140vh; padding: 80px 8%; }
   .timeline-pin-wrapper { padding: 80px 3%; }
 }
 
