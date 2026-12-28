@@ -13,14 +13,6 @@
    ════════════════════════════════════════════════════════════════ */
 @media (min-width: 769px) and (max-height: 760px) {
 
-  /* — Navegador de actas — */
-  .acts-pin-wrapper { padding: 20px 4%; }
-  .acts-shell { gap: 11px; }
-  .acts-title { font-size: clamp(24px, 2.5vw, 33px); margin-top: 5px; }
-  .acts-lead { margin-top: 7px; font-size: 13px; line-height: 1.45; }
-  .acts-browser { padding: 13px; border-radius: 14px; gap: 12px; }
-  .acts-list { max-height: clamp(190px, 30vh, 270px); }
-
   /* — Las voces — */
   .voices-pin-wrapper { padding: 20px 4%; }
   .voices-shell { gap: 14px; }
@@ -30,26 +22,3 @@
   .voice-explorer-head { margin-bottom: 10px; }
 }
 
-/* Tier intermedio (alturas 761–940px): compactación suave para que la
-   huella de vocabulario y el navegador de actas quepan enteros. */
-@media (min-width: 769px) and (min-height: 761px) and (max-height: 940px) {
-  .acts-shell { gap: clamp(11px, 1.8vh, 18px); }
-  .acts-list { max-height: clamp(230px, 36vh, 330px); }
-}
-
-/* El navegador de actas tiene dos columnas de alto variable (índice y
-   lector). Se limita la altura del panel y se deja que el lector haga
-   scroll interno, en vez de empujar la sección más allá del viewport. */
-@media (min-width: 769px) {
-  .acts-shell { max-height: 100%; min-height: 0; }
-  .acts-browser { flex: 1 1 auto; min-height: 0; grid-template-rows: minmax(0, 1fr); }
-  .acts-index, .act-reader { min-height: 0; overflow: hidden; }
-  .acts-list { max-height: none; flex: 1 1 auto; min-height: 0; overflow-y: auto; }
-  .act-reading {
-    min-height: 0;
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    scrollbar-width: thin;
-    scrollbar-color: rgba(255,215,106,0.35) transparent;
-  }
-}

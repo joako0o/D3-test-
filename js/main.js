@@ -8,6 +8,7 @@
  * js/core/ y el código no usado en js/legacy/.
  *
  * Ver README.md > "Como se trabaja en este repo" antes de anadir codigo.
+ * (El ?v= de app.js se sube solo en scripts/build-js.mjs; no tocar a mano.)
  */
 
 import * as THREE from 'three';
@@ -36,8 +37,9 @@ import {
 } from './core/deferred-boot.js';
 import {
   particleRandom, getQuoteAxisSentiment, frameDamp, frameDampT,
-  wrapQuote, isComunicado, corpusSummary, corpusAnalysisCount,
+  wrapQuote, isComunicado, corpusSummary, corpusAnalyzableTotal,
 } from './core/utils.js';
+import { getBridgeReveal, getCameraOrbitOffset, getCompanionOffset, getCompanionProgress, getDoorwayFunnelMix, getDoorwaySwarmLead, getDoorwaySwarmPhase, getHeraldPathProgress, getOrbitOffset, getQuadraticPoint3D, getTrailProgress, getViewportTarget } from './core/transition-geometry.js';
 import { PERIOD_START, PERIOD_END, PERIOD_YEARS, PERIOD_SPAN } from './core/period.js';
 
 /* D3 a pedido.
@@ -172,44 +174,9 @@ const loadEl = document.getElementById('load');
    warmUpScene() —que cede el hilo programa a programa— y el compositor
    queda libre para animar la moneda. */
 let curtainUp = false;
-let webglFallback = false;
 function liftCurtain() {
   curtainUp = true;
-  if (!loadEl) return;
-  if (!webglFallback) {
-    loadEl.classList.add('hidden');
-    return;
-  }
-  /* Sin WebGL la cortina no se esconde: se convierte en una franja compacta
-     superior. `fixed` es esencial: `absolute` la ancla al documento y, al
-     hacer scroll, el aviso sale de la pantalla. El aviso no intercepta el
-     scroll ni los controles del relato. */
-  loadEl.classList.remove('hidden');
-  loadEl.style.cssText = [
-    'position: fixed',
-    'inset: 0 0 auto',
-    'box-sizing: border-box',
-    'z-index: 100',
-    'display: flex',
-    'flex-direction: row',
-    'align-items: center',
-    'justify-content: center',
-    'gap: 0',
-    'padding: 12px 20px',
-    'background: rgba(10, 14, 26, 0.96)',
-    'opacity: 1',
-    'pointer-events: none',
-  ].join(';');
-}
-function showWebGLFallback() {
-  webglFallback = true;
-  if (canvas) canvas.style.display = 'none';
-  if (loadEl) {
-    loadEl.classList.remove('hidden');
-    loadEl.setAttribute('role', 'status');
-    loadEl.setAttribute('aria-live', 'polite');
-    loadEl.innerHTML = '<span style="opacity:.9;text-transform:none;letter-spacing:.02em">Tu dispositivo no soporta WebGL. Se muestra una versi&oacute;n simplificada.</span>';
-  }
+  if (loadEl) loadEl.classList.add('hidden');
 }
 const haloWrap = document.getElementById('haloWrap');
 const objectReflection = document.getElementById('objectReflection');
@@ -288,7 +255,7 @@ const stageObserver = new IntersectionObserver((entries) => {
   });
 }, { threshold: 0.45 });
 stageObserver.observe(heroEl);
-document.querySelectorAll('.stage-voices, .stage-acts, .stage-pipeline, .stage-timeline, .stage-closing, .stage-results, #stageObjective, #stageRoomContainer')
+document.querySelectorAll('.stage-voices, .stage-pipeline, .stage-timeline, .stage-closing, .stage-results, #stageObjective, #stageRoomContainer')
   .forEach(el => stageObserver.observe(el));
 
 const scene = new THREE.Scene();
@@ -368,11 +335,7 @@ let perfAvgMs = 0;
 }
 
 if (!renderer) {
-  showWebGLFallback();
-  /* Sin renderer no hay escena ni GLB que valga la pena esperar: no dejar
-     la portada tapada por la cortina hasta los GLB o al timeout. Los datos
-     diferidos siguen construyéndose en su cola habitual. */
-  liftCurtain();
+  loadEl.innerHTML = '<span style="opacity:.9">Tu dispositivo no soporta WebGL. Se muestra una versi&oacute;n simplificada.</span>';
 }
 
 // WebGL context loss handler
@@ -962,18 +925,19 @@ manager.onLoad = () => {
      `finally` y no `then` para que un fallo no deje la cortina puesta. */
   Promise.all([warmUpScene(), deferredBootDone()]).finally(() => {
     setTimeout(() => {
-      /* Con WebGL se levanta la cortina; sin WebGL liftCurtain la convierte
-         en el aviso compacto y deja visible el relato simplificado. */
+      /* Sin WebGL no hay escena que esperar, pero el DOM diferido sí debe
+         terminar antes de mostrar el relato simplificado. */
       liftCurtain();
       armAdaptive(); // el arranque ya no contamina la muestra de fps
-    }, 300);
+    }, renderer ? 300 : 1200);
   });
 };
 manager.onError = (url) => console.warn('Error cargando recurso:', url);
 
 // Loading timeout - show helpful message if loading takes too long
 setTimeout(() => {
-  /* El aviso de fallback no es un timeout de red: no debe reemplazarse. */
+  /* Sin WebGL el aviso de fallback es correcto; no debe convertirse en un
+     timeout de red que el lector no puede resolver. */
   if (renderer && loadEl && !loadEl.classList.contains('hidden')) {
     loadEl.innerHTML = '<span style="opacity:.9">La carga est&aacute; tomando m&aacute;s tiempo del esperado. Verifique su conexi&oacute;n a internet.</span>';
   }
@@ -981,8 +945,6 @@ setTimeout(() => {
 /* Red de seguridad: si a los 30s nada terminó de cargar, liberar la página igual.
    (Antes el overlay bloqueaba la página para siempre si un GLB fallaba.) */
 setTimeout(() => {
-  /* Sin WebGL liftCurtain mantiene el aviso y revela el contenido; con WebGL
-     cumple la función original de liberar la página si algo no termina. */
   if (loadEl && !loadEl.classList.contains('hidden')) liftCurtain();
   armAdaptive(); // si los GLB no llegan, el adaptable igualmente vigila
 }, 30000);
@@ -1027,13 +989,13 @@ loader.load('monedav5-draco.glb', (gltf) => {
   });
   coin.add(model);
 }, undefined, (err) => {
-  /* Sin renderer el GLB no se usa: no sustituir el aviso de fallback por un
-     error de moneda ni programar una segunda cortina que lo oculte. */
+  /* Sin renderer el GLB no se usa: no mostrar un error de moneda que
+     contradiga el aviso de versión simplificada. */
   if (renderer) {
     console.error('Error cargando GLB:', err);
     loadEl.innerHTML = '<span style="opacity:.9">No se pudo cargar la moneda</span>';
-    setTimeout(liftCurtain, 1200);
   }
+  setTimeout(liftCurtain, 1200);
 });
 
 /* ────────────────────────────────
@@ -2039,7 +2001,7 @@ function onPointerUp() { isDragging = false; }
    bloquear el contenido ni el scroll. En touch sólo se usa pointerdown para
    fijar el panel; el hover queda reservado al mouse. */
 const isInteractiveTarget = (e) => !!(e.target && e.target.closest &&
-  e.target.closest('a, button, .signal-card, #quotePanel, #timelineContainer, .closing-cta, .jargon-term, .voice-explorer, .voice-card, .voice-detail, .voice-profile-panel, .acts-browser, .act-list-item, .act-term-chip, .act-evidence-row, .act-open-evidence'));
+  e.target.closest('a, button, .signal-card, #quotePanel, #timelineContainer, .closing-cta, .jargon-term, .voice-explorer, .voice-card, .voice-detail, .voice-profile-panel'));
 window.addEventListener('pointermove', (e) => {
   if (e.pointerType === 'touch' || isInteractiveTarget(e)) return;
   lastPointerX = e.clientX;
@@ -2095,23 +2057,13 @@ const pPos = new Float32Array(PCOUNT * 3);
 const pOriginalPos = new Float32Array(PCOUNT * 3);
 const pScatterPos = new Float32Array(PCOUNT * 3);
 /* Targets narrativos: una misma partícula puede pasar de memoria a plano,
-   voz, acta o timeline sin crear otra geometría. Todos se rellenan después
-   de construir las escalas D3. */
+   voz o timeline sin crear otra geometría. Todos se rellenan después de
+   construir las escalas D3. */
 const pVoiceFocusPos = new Float32Array(PCOUNT * 3);
-const pActFocusPos = new Float32Array(PCOUNT * 3);
 const pTimelinePos = new Float32Array(PCOUNT * 3);
 const pColors = new Float32Array(PCOUNT * 3);
 const pParticipantRank = new Int16Array(PCOUNT);
 const pParticipantCount = new Int16Array(PCOUNT);
-const pActRank = new Int16Array(PCOUNT);
-const pActCount = new Int16Array(PCOUNT);
-const pActKeys = quotes.map((q) => {
-  const yearMatch = String(q?.date || '').match(/^(\d{4})/);
-  const year = yearMatch ? Number(yearMatch[1]) : Number(q?.year);
-  return /^\d{4}-\d{2}-\d{2}$/.test(String(q?.date || ''))
-    ? q.date
-    : `${Number.isFinite(year) ? year : 0}-01-01`;
-});
 
 const SW = CONFIG.room?.swarm ?? {};
 
@@ -2193,19 +2145,20 @@ for (let i = 0; i < PCOUNT; i++) {
 
 
 /* ── Capa de corpus (js/data/corpus.js → window.CORPUS) ────────────────
-   Las cifras brutas del corpus (9.725 intervenciones, 132 reuniones, 55
-   actores y 11 años) se escriben desde el dato oficial y no desde el marcado.
-   El porcentaje H/D/N usa el universo analizable: `no_puedo_decidir` queda
-   fuera, como en las series anuales de la fuente. Sin CORPUS queda el respaldo
-   del HTML. */
+   Se conservan las 9.725 filas brutas como total del corpus, pero los
+   porcentajes H/D/N usan las 9.724 filas analizables: la fila no decidible no
+   entra en esas series. Las cifras se escriben desde el dato oficial y no desde
+   el marcado; sin CORPUS queda el respaldo del HTML. */
 const corpusMeta = corpusSummary();
 if (corpusMeta) {
   const fmtInt = (value) => Number(value).toLocaleString('es-CL');
-  const analysisRows = corpusAnalysisCount(corpusMeta);
-  const neutralPct = analysisRows ? ((corpusMeta.neutral / analysisRows) * 100).toFixed(1).replace('.', ',') : null;
+  const analyzableTotal = corpusAnalyzableTotal();
+  const neutralPct = analyzableTotal ? ((corpusMeta.neutral / analyzableTotal) * 100).toFixed(1).replace('.', ',') : null;
   const statValues = {
     filas: fmtInt(corpusMeta.filas),
-    analizables: analysisRows ? fmtInt(analysisRows) : null,
+    filasValidas: analyzableTotal ? fmtInt(analyzableTotal) : null,
+    relevantesAnalizables: corpusMeta.relevantesAnalizables == null ? null : fmtInt(corpusMeta.relevantesAnalizables),
+    irrelevantesAnalizables: corpusMeta.irrelevantesAnalizables == null ? null : fmtInt(corpusMeta.irrelevantesAnalizables),
     reuniones: fmtInt(corpusMeta.reuniones),
     actores: fmtInt(corpusMeta.actores),
     anios: String(PERIOD_YEARS.length),
@@ -2314,8 +2267,8 @@ swarm.add(points);
 /* Cache del color de la nube: con la escena quieta (o sin selección activa)
    el color no cambia y no hay que recorrer los 100 puntos cada frame. */
 const particleColorCache = {
-  roomWarm: -1, voiceFocusMix: -1, actFocusMix: -1, quoteStageMix: -1,
-  focusName: null, activeQuoteIndex: -1, selectedActDate: null,
+  roomWarm: -1, voiceFocusMix: -1, quoteStageMix: -1,
+  focusName: null, activeQuoteIndex: -1,
 };
 
 /* ═══════════════════════════════════════════════════════════
@@ -2492,15 +2445,10 @@ orbitGroup.add(orbitPoints);
 ────────────────────────────────────────────────────────────────
    Un fragmento de la órbita se suelta y cruza el plano de la estatua
    rumbo a la lente. No es un adorno en DOM: es geometría de la escena, con
-   `depthTest`, así que la figura la TAPA cuando pasa por detrás y el cruce
-   tiene profundidad de verdad. El trazado se compone de tres piezas:
-     A  nace DETRÁS de la estatua (z más negativo que la figura),
-     B  se abre hacia el hombro derecho, ya en el aire de la sala,
-     C  termina delante de la lente, en coordenadas de CÁMARA —la cámara
-        retrocede hacia El Método mientras la chispa avanza, así que el
-        encuentro es rápido y se sale del cuadro por el borde superior—.
-   A y B son fijos en el mundo; C se recalcula cada frame, por eso la
-   chispa nunca se queda corta ni se pasa cuando el encuadre cambia. */
+   `depthTest`, así la figura la TAPA cuando pasa por detrás y el cruce
+   tiene profundidad real. Primero emerge desde la espalda de la estatua
+   hacia su hombro; después la cámara acompaña el vuelo y entrega el encuadre
+   a un punto de destino en la tipografía/evidencia del acto siguiente. */
 const HERALD_TRAIL = 110;
 const heraldGeo = new THREE.BufferGeometry();
 const heraldPos = new Float32Array(HERALD_TRAIL * 3);
@@ -2533,47 +2481,211 @@ heraldMat.uniforms.uMap.value = getParticleTexture();
 heraldMat.uniforms.uOpacity.value = 0;
 heraldMat.uniforms.uFocus.value = -1;
 const heraldBloomEl = document.getElementById('heraldBloom');
-const _heraldProj = new THREE.Vector3();
+const heraldCompanionNeutralBloom = document.getElementById('heraldCompanionNeutral');
+const heraldCompanionDovishBloom = document.getElementById('heraldCompanionDovish');
+const heraldProjectedHead = new THREE.Vector3();
+const heraldEmEl = document.querySelector('#stagePipeline .pipe-header h2 em');
+const heraldMarkEl = document.querySelector('#stagePipeline .demo-mark--hawk');
+const _heraldNdc = new THREE.Vector3();
 const heraldPoints = new THREE.Points(heraldGeo, heraldMat);
 heraldPoints.frustumCulled = false;
 heraldPoints.visible = false;
 scene.add(heraldPoints);
 
-/* Progreso del puente, 0..1, escrito por el ScrollTrigger de #stageBridge.
-   La escena lo lee en cada frame: el recorrido de la chispa ES el scroll,
-   no un temporizador propio (nada de scrolljacking). */
+const HERALD_COMPANION_TRAIL = 28;
+function createHeraldCompanion(color, bloomEl) {
+  const geometry = new THREE.BufferGeometry();
+  const positions = new Float32Array(HERALD_COMPANION_TRAIL * 3);
+  const colors = new Float32Array(HERALD_COMPANION_TRAIL * 3);
+  const sizes = new Float32Array(HERALD_COMPANION_TRAIL);
+  const fades = new Float32Array(HERALD_COMPANION_TRAIL);
+  const owners = new Float32Array(HERALD_COMPANION_TRAIL).fill(-99);
+  for (let i = 0; i < HERALD_COMPANION_TRAIL; i++) {
+    const progress = 1 - i / Math.max(1, HERALD_COMPANION_TRAIL - 1);
+    const offset = i * 3;
+    colors[offset] = color.r;
+    colors[offset + 1] = color.g;
+    colors[offset + 2] = color.b;
+    sizes[i] = i === 0 ? 0.23 : 0.085 * (0.35 + 0.65 * progress);
+    fades[i] = i === 0 ? 1.2 : Math.pow(progress, 1.6) * 0.78;
+  }
+  geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  geometry.setAttribute('aColor', new THREE.BufferAttribute(colors, 3));
+  geometry.setAttribute('aSize', new THREE.BufferAttribute(sizes, 1));
+  geometry.setAttribute('aFade', new THREE.BufferAttribute(fades, 1));
+  geometry.setAttribute('aOwner', new THREE.BufferAttribute(owners, 1));
+  geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 16);
+
+  const material = orbitMat.clone();
+  material.uniforms.uMap.value = getParticleTexture();
+  material.uniforms.uOpacity.value = 0;
+  material.uniforms.uFocus.value = -1;
+  const points = new THREE.Points(geometry, material);
+  points.frustumCulled = false;
+  points.visible = false;
+  scene.add(points);
+  return {
+    geometry,
+    material,
+    points,
+    positions,
+    head: new THREE.Vector3(),
+    trail: new THREE.Vector3(),
+    bloomEl,
+    offset: { x: 0, y: 0, z: 0, opacity: 0 },
+    trailOffset: { x: 0, y: 0, z: 0, opacity: 0 },
+  };
+}
+const heraldCompanions = [
+  createHeraldCompanion(colorNeutral, heraldCompanionNeutralBloom),
+  createHeraldCompanion(colorDovish, heraldCompanionDovishBloom),
+];
+
+/* Progreso de la transición: la partícula sigue el scroll del puente sin secuencia bloqueante. */
 let bridgeT = 0;
-/* A dónde mira la cámara cuando la chispa manda (ver updateCamera). */
-let heraldFollow = 0;
 const _heraldA = new THREE.Vector3();
-const _heraldB = new THREE.Vector3();
-const _heraldC = new THREE.Vector3();
-const _heraldWorld = new THREE.Vector3();
-const _heraldFwd = new THREE.Vector3();
-const _heraldRight = new THREE.Vector3();
-const _heraldUp = new THREE.Vector3();
 const _heraldTailPos = new THREE.Vector3();
+const _heraldWorld = new THREE.Vector3();
+/* Camera displacement/aim weight follows the same scroll clock as the spark. */
+const _heraldFollowDelta = new THREE.Vector3();
 
 /* Punto del trazado para u ∈ [0,1]. Bezier cuadrática: A detrás de la
    estatua, B control a la derecha y más cerca, C delante de la lente. */
-function heraldPoint(u, out) {
-  const t = THREE.MathUtils.clamp(u, 0, 1);
-  const it = 1 - t;
-  out.set(
-    it * it * _heraldA.x + 2 * it * t * _heraldB.x + t * t * _heraldC.x,
-    it * it * _heraldA.y + 2 * it * t * _heraldB.y + t * t * _heraldC.y,
-    it * it * _heraldA.z + 2 * it * t * _heraldB.z + t * t * _heraldC.z
-  );
-  return out;
+
+/* Screen projection is derived after the 3D head is updated; depth-tested trails stay in the scene. */
+const _heraldTargetPx = { x: 0, y: 0 };
+const _heraldControlWorld = new THREE.Vector3();
+const _heraldDepartureControl = new THREE.Vector3();
+const _heraldDepartureEnd = new THREE.Vector3();
+const _heraldPathPoint = new THREE.Vector3();
+const _heraldDestination = new THREE.Vector3();
+const _heraldScreenRay = new THREE.Vector3();
+const _heraldCameraOffset = new THREE.Vector3();
+const _heraldCameraForward = new THREE.Vector3();
+const _heraldCameraRight = new THREE.Vector3();
+const _heraldCameraUp = new THREE.Vector3();
+const _heraldOrbitOffset = { x: 0, y: 0, z: 0 };
+const _heraldScreenTargets = {
+  title: { x: 0, y: 0 },
+  evidence: { x: 0, y: 0 },
+};
+const HERALD_DEPARTURE_END = 0.25;
+const HERALD_SCREEN_DEPTH = 3.6;
+let heraldHeadReady = false;
+function heraldWorldAtScreen(px, py, out) {
+  _heraldNdc.set((px / innerWidth) * 2 - 1, -(py / innerHeight) * 2 + 1, 0.5).unproject(camera);
+  _heraldScreenRay.copy(_heraldNdc).sub(camera.position).normalize();
+  return out.copy(camera.position).addScaledVector(_heraldScreenRay, HERALD_SCREEN_DEPTH);
 }
 
+function prepareHeraldPath(progress) {
+  const titleTarget = getViewportTarget(heraldEmEl?.getBoundingClientRect(), { x: innerWidth / 2, y: innerHeight * 0.62 });
+  const evidenceTarget = getViewportTarget(heraldMarkEl?.getBoundingClientRect(), titleTarget);
+  Object.assign(_heraldScreenTargets.title, titleTarget);
+  Object.assign(_heraldScreenTargets.evidence, evidenceTarget);
+  const targetMix = THREE.MathUtils.smoothstep(progress, 0.46, 0.76);
+  _heraldTargetPx.x = THREE.MathUtils.lerp(titleTarget.x, evidenceTarget.x, targetMix);
+  _heraldTargetPx.y = THREE.MathUtils.lerp(titleTarget.y, evidenceTarget.y, targetMix);
+  heraldWorldAtScreen(_heraldTargetPx.x, _heraldTargetPx.y, _heraldDestination);
+  _heraldControlWorld.copy(_heraldDepartureEnd).lerp(_heraldDestination, 0.5);
+  const arc = Math.min(_heraldDepartureEnd.distanceTo(_heraldDestination) * 0.16, 0.55);
+  _heraldControlWorld.addScaledVector(camera.up, arc);
+}
+
+function heraldPoint(progress, out) {
+  const t = THREE.MathUtils.clamp(progress, 0, 1);
+  if (t <= HERALD_DEPARTURE_END) {
+    const depart = THREE.MathUtils.smoothstep(t / HERALD_DEPARTURE_END, 0, 1);
+    const point = getQuadraticPoint3D(depart, _heraldA, _heraldDepartureControl, _heraldDepartureEnd);
+    _heraldPathPoint.set(point.x, point.y, point.z);
+  } else {
+    const flight = THREE.MathUtils.smoothstep(
+      (t - HERALD_DEPARTURE_END) / (1 - HERALD_DEPARTURE_END), 0, 1
+    );
+    const point = getQuadraticPoint3D(flight, _heraldDepartureEnd, _heraldControlWorld, _heraldDestination);
+    _heraldPathPoint.set(point.x, point.y, point.z);
+  }
+  _heraldPathPoint.add(getOrbitOffset(t, _heraldOrbitOffset));
+  return out.copy(_heraldPathPoint);
+}
+
+function updateHeraldCompanions(progress, opacity) {
+  heraldCompanions.forEach((companion, companionIndex) => {
+    const offset = getCompanionOffset(progress, companionIndex, companion.offset);
+    if (offset.opacity <= 0.005 || opacity <= 0.005) {
+      companion.points.visible = false;
+      companion.material.uniforms.uOpacity.value = 0;
+      if (companion.bloomEl) companion.bloomEl.style.opacity = '0';
+      return;
+    }
+
+    companion.head.copy(_heraldWorld).addScaledVector(_heraldCameraRight, offset.x)
+      .addScaledVector(_heraldCameraUp, offset.y)
+      .addScaledVector(_heraldCameraForward, offset.z);
+    for (let i = 1; i < HERALD_COMPANION_TRAIL; i++) {
+      const trailFormationProgress = getTrailProgress(progress, i * 0.0015, heraldTravelDirection);
+      const trailPathProgress = getHeraldPathProgress(trailFormationProgress * 0.95);
+      heraldPoint(trailPathProgress, companion.trail);
+      const trailOffset = getCompanionOffset(trailFormationProgress, companionIndex, companion.trailOffset);
+      companion.trail.addScaledVector(_heraldCameraRight, trailOffset.x)
+        .addScaledVector(_heraldCameraUp, trailOffset.y)
+        .addScaledVector(_heraldCameraForward, trailOffset.z);
+      const index = i * 3;
+      companion.positions[index] = companion.trail.x;
+      companion.positions[index + 1] = companion.trail.y;
+      companion.positions[index + 2] = companion.trail.z;
+    }
+    companion.positions[0] = companion.head.x;
+    companion.positions[1] = companion.head.y;
+    companion.positions[2] = companion.head.z;
+    companion.geometry.attributes.position.needsUpdate = true;
+    companion.material.uniforms.uOpacity.value = opacity * offset.opacity;
+    companion.material.uniforms.uScale.value = heraldMat.uniforms.uScale.value;
+    companion.points.visible = companion.material.uniforms.uOpacity.value > 0.01;
+    if (companion.bloomEl) {
+      heraldProjectedHead.copy(companion.head).project(camera);
+      const px = (heraldProjectedHead.x * 0.5 + 0.5) * innerWidth;
+      const py = (0.5 - heraldProjectedHead.y * 0.5) * innerHeight;
+      companion.bloomEl.style.transform = `translate3d(${px.toFixed(1)}px, ${py.toFixed(1)}px, 0) scale(${(0.78 + offset.opacity * 0.22).toFixed(3)})`;
+      companion.bloomEl.style.opacity = (opacity * offset.opacity * 0.72).toFixed(3);
+    }
+  });
+}
+
+let bridgeTSm = 0;
+let bridgeTV = 0;
+let bridgeDirection = 1;
+let heraldTravelDirection = 1;
+let heraldLastT = null;
 function updateHerald({ time }) {
-  const raw = bridgeT;
+  /* Muelle críticamente amortiguado (sin rebote): la chispa tiene masa. Arranca
+     con suavidad, acelera con el scroll y frena poco a poco al parar, sin
+     detenerse en seco ni rebotar. No usa duración fija: sigue al scroll. */
+  if (reduceMotion || heraldLastT === null) {
+    bridgeTSm = bridgeT;
+    bridgeTV = 0;
+  } else {
+    const dt = THREE.MathUtils.clamp(time - heraldLastT, 0, 0.05);
+    const w = 7;
+    const acc = w * w * (bridgeT - bridgeTSm) - 2 * w * bridgeTV;
+    bridgeTV += acc * dt;
+    bridgeTSm += bridgeTV * dt;
+  }
+  if (bridgeTV < -0.001) bridgeDirection = heraldTravelDirection = -1;
+  else if (bridgeTV > 0.001) bridgeDirection = heraldTravelDirection = 1;
+  heraldLastT = time;
+  const raw = bridgeTSm;
+  if (bridgeDirection < 0) heraldTravelDirection = -1;
+  else heraldTravelDirection = 1;
+  const reveal = reduceMotion ? { header: 1, evidence: 1, camera: 0, zoom: 0 } : getBridgeReveal(raw);
+  if (heraldEmEl) heraldEmEl.style.setProperty('--sig', reveal.header.toFixed(3));
+  if (heraldMarkEl) heraldMarkEl.style.setProperty('--herald-lit', reveal.evidence.toFixed(3));
   if (reduceMotion || raw <= 0.0005 || raw >= 0.9995) {
     heraldPoints.visible = false;
     heraldMat.uniforms.uOpacity.value = 0;
-    heraldFollow = 0;
     if (heraldBloomEl) heraldBloomEl.style.opacity = '0';
+    heraldHeadReady = false;
+    updateHeraldCompanions(0, 0);
     return;
   }
   /* La chispa cruza en el primer 78% del puente; el resto es el aterrizaje
@@ -2582,37 +2694,34 @@ function updateHerald({ time }) {
   /* Suave al salir y suave al llegar: la chispa se despega de la órbita, se
      acelera al cruzar el plano de la estatua y FRENA al aterrizar en el
      Acto IV. Sin esa frenada el último tramo pasa como un latigazo. */
-  const ue = u * u * (3 - 2 * u);
+  const ue = getHeraldPathProgress(raw);
 
-  /* A: detrás de la estatua, a la altura de la balanza. */
+  /* Source sits behind the statue in world space; depth testing hides it until
+     the spark clears the marble at the shoulder. Cache DOM anchors once per frame. */
   const statue = figureSystem ? figureSystem.group.position : null;
   const sx = (CONFIG.room?.figure?.x ?? 0) + (statue ? statue.x : 0);
   const sy = 0.78 + (statue ? statue.y : 0);
   const sz = CONFIG.room?.figure?.z ?? -4.8;
   _heraldA.set(sx + 0.16, sy, sz - 0.42);
-  /* B: el hombro derecho de la figura, ya despegada de ella. */
-  _heraldB.set(sx + 0.92, sy + 0.62, sz + 1.15);
+  _heraldDepartureControl.set(sx + 0.28, sy + 0.38, sz - 0.24);
+  _heraldDepartureEnd.set(sx + 0.82, sy + 0.16, sz + 0.34);
+  const titleFallback = { x: innerWidth / 2, y: innerHeight * 0.62 };
+  const titleRect = heraldEmEl?.getBoundingClientRect();
+  const evidenceRect = heraldMarkEl?.getBoundingClientRect();
+  Object.assign(_heraldScreenTargets.title, getViewportTarget(titleRect, titleFallback));
+  Object.assign(_heraldScreenTargets.evidence, getViewportTarget(evidenceRect, _heraldScreenTargets.title));
 
-  /* C: delante de la lente. Se recalcula cada frame desde la cámara. La
-     matriz se refresca AQUÍ: updateCamera acaba de mover el encuadre y, sin
-     esto, la dirección y la proyección venían del frame anterior y el
-     aterrizaje caía desplazado del centro. */
-  camera.updateMatrixWorld();
-  camera.getWorldDirection(_heraldFwd);
-  _heraldRight.crossVectors(_heraldFwd, camera.up).normalize();
-  _heraldUp.crossVectors(_heraldRight, _heraldFwd).normalize();
-  _heraldC.copy(camera.position)
-    .addScaledVector(_heraldFwd, 0.92)
-    .addScaledVector(_heraldRight, 0.04)
-    .addScaledVector(_heraldUp, 0.02);
-
-  /* La cabeza se resuelve PRIMERO y en su propio vector: la usan la estela,
-     la cámara y el halo. Antes se calculaba al final, así que el halo y la
-     mira iban colgados del ÚLTIMO punto de la estela — medio trazado por
-     detrás — y el aterrizaje salía descolocado. */
+  prepareHeraldPath(ue);
   heraldPoint(ue, _heraldWorld);
+  heraldProjectedHead.copy(_heraldWorld).project(camera);
+  _heraldCameraForward.copy(camera.getWorldDirection(_heraldCameraForward)).normalize();
+  _heraldCameraRight.setFromMatrixColumn(camera.matrixWorld, 0).normalize();
+  _heraldCameraUp.setFromMatrixColumn(camera.matrixWorld, 1).normalize();
+  _heraldFollowDelta.subVectors(_heraldWorld, _heraldA);
+  heraldHeadReady = true;
   for (let k = 1; k < HERALD_TRAIL; k++) {
-    heraldPoint(ue - k * 0.0031, _heraldTailPos);
+    const trailProgress = getTrailProgress(ue, k * 0.0017, heraldTravelDirection);
+    heraldPoint(trailProgress, _heraldTailPos);
     const n = k * 3;
     heraldPos[n] = _heraldTailPos.x;
     heraldPos[n + 1] = _heraldTailPos.y;
@@ -2622,43 +2731,37 @@ function updateHerald({ time }) {
   heraldPos[1] = _heraldWorld.y;
   heraldPos[2] = _heraldWorld.z;
   heraldGeo.attributes.position.needsUpdate = true;
+  /* Trails have depth; keep their world points untouched and project only the head. */
 
-  /* Parpadeo mínimo, para que no parezca un punto pegado a la pantalla. */
-  const flicker = 0.86 + 0.14 * Math.sin(time * 9.5);
   const fadeIn = THREE.MathUtils.smoothstep(u, 0, 0.06);
   /* Se retira con el Acto IV ya entrando (0,93), no al llegar: el fogonazo
      de la llegada ES el plano que revela la sección. */
-  const fadeOut = 1 - THREE.MathUtils.smoothstep(raw, 0.93, 0.99);
-  heraldMat.uniforms.uOpacity.value = fadeIn * fadeOut * flicker;
+  const fadeOut = 1 - THREE.MathUtils.smoothstep(raw, 0.95, 1.0);
+  heraldMat.uniforms.uOpacity.value = fadeIn * fadeOut;
   heraldPoints.visible = fadeIn * fadeOut > 0.01;
-  heraldMat.uniforms.uScale.value = orbitMat.uniforms.uScale.value;
+  updateHeraldCompanions(getCompanionProgress(raw), fadeIn * fadeOut);
+  /* La cabeza se encoge al aterrizar en la marca de evidencia; el acercamiento
+     óptico de cámara se ocupa del énfasis durante el vuelo. */
+  const sizeEmerge = THREE.MathUtils.lerp(0.6, 1, THREE.MathUtils.smoothstep(u, 0, 0.2));
+  const sizeLand = 1 - 0.8 * THREE.MathUtils.smoothstep(ue, 0.55, 1);
+  heraldMat.uniforms.uScale.value = orbitMat.uniforms.uScale.value * sizeEmerge * sizeLand;
 
-  /* Halo en DOM pegado a la cabeza de la chispa: se proyecta el punto del
-     mundo a píxeles y ahí se pinta. Crece cuando la chispa se acerca a la
-     lente (que es cuando de verdad ilumina) y sobrevive un pelo al apagado
-     de la geometría: es la luz que queda cuando la partícula ya pasó. */
+  /* Halo acompaña el único núcleo de la chispa, con expansión orbital sutil. */
   if (heraldBloomEl) {
-    _heraldProj.copy(_heraldWorld).project(camera);
-    if (_heraldProj.z < 1) {
-      const px = (_heraldProj.x * 0.5 + 0.5) * window.innerWidth;
-      const py = (-_heraldProj.y * 0.5 + 0.5) * window.innerHeight;
-      heraldBloomEl.style.transform = `translate3d(${px.toFixed(1)}px, ${py.toFixed(1)}px, 0)`;
-      /* Pico en el aterrizaje y apagado cuando el Acto IV ya está entrando
-         (su fundido arranca al 93% del puente): el halo entrega la luz y se
-         retira para no quedar flotando encima de la tarjeta. */
-      const glow = Math.pow(THREE.MathUtils.smoothstep(u, 0.45, 1), 1.3)
-        * (1 - THREE.MathUtils.smoothstep(raw, 0.9, 0.98));
-      heraldBloomEl.style.opacity = (glow * 0.62 * flicker).toFixed(3);
-    } else {
-      heraldBloomEl.style.opacity = '0';
-    }
+    heraldProjectedHead.copy(_heraldWorld).project(camera);
+    const px = (heraldProjectedHead.x * 0.5 + 0.5) * innerWidth;
+    const py = (0.5 - heraldProjectedHead.y * 0.5) * innerHeight;
+    const orbitBloom = getOrbitOffset(raw, _heraldOrbitOffset);
+    const bloomS = (1 - 0.88 * THREE.MathUtils.smoothstep(raw, 0.84, 0.92))
+      * (1 + Math.hypot(orbitBloom.x, orbitBloom.z) * 0.55);
+    heraldBloomEl.style.transform = `translate3d(${px.toFixed(1)}px, ${py.toFixed(1)}px, 0) scale(${bloomS.toFixed(3)})`;
+    const glow = Math.pow(THREE.MathUtils.smoothstep(u, 0.45, 1), 1.3)
+      * (1 - THREE.MathUtils.smoothstep(raw, 0.95, 1.0))
+      * (1 - 0.85 * THREE.MathUtils.smoothstep(raw, 0.84, 0.92));
+    heraldBloomEl.style.opacity = (glow * 0.3).toFixed(3);
   }
 
-  /* La cámara la sigue SOLO mientras la chispa está lejos. Su destino va
-     definido en coordenadas de cámara (para que siempre aterrice delante de
-     la lente), así que seguirla con la mira cuando ya está encima era un
-     bucle: la mira movía el punto que definía la mira. */
-  heraldFollow = THREE.MathUtils.smoothstep(u, 0.04, 0.3) * (1 - THREE.MathUtils.smoothstep(u, 0.5, 0.78));
+  /* El seguimiento de cámara termina cuando la chispa empieza a escribir la palabra. */
 }
 
 function syncOrbitPointScale() {
@@ -2724,6 +2827,9 @@ function updateOrbitals(t, mix) {
 const roomVoiceNav = document.getElementById('roomVoiceNav');
 const roomVoiceNavList = document.getElementById('roomVoiceNavList');
 let roomVoiceNavOn = null;
+/* Durante el retorno programado del foco no se debe convertir ese focus en
+   un nuevo peek: hacerlo reabriría el panel que acaba de cerrarse. */
+let restoringQuoteFocus = false;
 
 function initRoomVoiceNav() {
   if (!roomVoiceNav || !roomVoiceNavList || orbitParams.length === 0) return;
@@ -2753,6 +2859,7 @@ function initRoomVoiceNav() {
     /* Enfocar = "pasar el cursor": abre la cita sin robar el foco, para que
        se pueda recorrer la lista entera con el tabulador. */
     btn.addEventListener('focus', () => {
+      if (restoringQuoteFocus) return;
       peekQuote(p.quoteIndex);
       syncQuotePanel();
     });
@@ -2772,6 +2879,7 @@ function initRoomVoiceNav() {
   /* Al salir de la lista con el tabulador, el "peek" se retira igual que
      cuando el cursor abandona la nube. */
   roomVoiceNav.addEventListener('focusout', (e) => {
+    if (restoringQuoteFocus) return;
     if (roomVoiceNav.contains(e.relatedTarget)) return;
     if (isPinned()) return;
     clearPeek();
@@ -2940,10 +3048,9 @@ function openQuote(i, anchor) {
   document.getElementById('qpWhen').textContent = q.formatted_date || q.date || 'Fecha no especificada';
   document.getElementById('qpText').textContent = wrapQuote(q.text || 'Sin texto disponible');
   document.getElementById('qpYear').textContent = q.year ? 'Año ' + q.year : 'Año no especificado';
-  /* Puntuación continua del clasificador de la intervención completa. El
-     texto visible puede ser solo un extracto; no se recalcula sobre él. */
+  /* Puntuación continua del clasificador real, conservada como señal
+     orientativa para la lectura del fragmento. */
   const scoreRow = document.getElementById('qpScore');
-  if (scoreRow) scoreRow.title = 'El score corresponde a la intervención completa; el texto visible puede ser un extracto.';
   if (scoreRow) {
     const sc = (typeof q.score === 'number') ? q.score : null;
     if (sc == null) {
@@ -3063,23 +3170,15 @@ let doorTarget = HERO_DOOR_LOCKUP ? 1 : 0;
 /* Máquina de estados visual: ScrollTrigger escribe los objetivos y el loop
    único de GSAP interpola. Así la nube puede volver atrás sin saltos y una
    sola geometría representa memoria, plano, voz, acta y timeline. */
-const particleStoryKeys = ['voices', 'acts', 'timeline'];
-const particleStoryTarget = { voices: 0, acts: 0, timeline: 0 };
-const particleStoryMix = { voices: 0, acts: 0, timeline: 0 };
-let selectedActDate = null;
-let actFocusMix = 0;
+const particleStoryKeys = ['voices', 'timeline'];
+const particleStoryTarget = { voices: 0, timeline: 0 };
+const particleStoryMix = { voices: 0, timeline: 0 };
 let particleTargetsReady = false;
 
 const setParticleStoryTarget = (key, value) => {
   if (!(key in particleStoryTarget)) return;
   particleStoryTarget[key] = THREE.MathUtils.clamp(Number(value) || 0, 0, 1);
 };
-
-/* La selección del navegador de actas vive dentro de su propio módulo. Un
-   evento pequeño evita acoplar el lector documental con la escena 3D. */
-window.addEventListener('particle-act-focus', (event) => {
-  selectedActDate = event.detail?.date || null;
-});
 
 /* La Sala (b1) — estado del cruce del umbral.
    DOOR_MODE = 'doorway' activa la coreografía nueva; 'classic' restaura
@@ -3236,10 +3335,10 @@ const cameraChoreographyStops = [
      monotonía recorre este array, así que si el orden no coincide con el del
      documento la cámara retrocede en el punto equivocado. */
   { id: 'stagePipeline',      pos: [1.50, 0.80, 4.90], look: [0.00, 0.66, 0.00] },
+  /* stageTimeline vive dentro del panorama anual; la escena no debe hacer
+     un segundo stop como si el gráfico fuera un acto separado. */
   { id: 'stageResults',       pos: [0.00, 0.66, 5.55], look: [0.00, 0.70, 0.00] },
-  { id: 'stageTimeline',      pos: [-1.50, 0.80, 4.90], look: [0.00, 0.66, 0.00] },
   { id: 'stageVoices',        pos: [1.10, 0.74, 5.20], look: [0.00, 0.68, 0.00] },
-  { id: 'stageActs',          pos: [-1.10, 0.74, 5.20], look: [0.00, 0.68, 0.00] },
   { id: 'stageClosing',       pos: [0.00, 0.60, 5.80], look: [0.00, 0.70, 0.00] },   // base
 ];
 
@@ -3491,9 +3590,9 @@ function animate() {
   updateCoin(time);
   const doorVisOpacity = updateDoor(frameDt);
   const { roomSwarmT, roomSwarmLead, roomWarm } = updateSwarm({ roomPresence, time });
-  const { focusName, activeQuoteIndex, voiceStageMix, actStageMix } = updateFocus(frameDt);
-  updateParticleColors({ roomWarm, voiceStageMix, actStageMix, focusName, activeQuoteIndex });
-  updateParticlePositions({ roomSwarmT, frameDt, time, voiceStageMix, actStageMix, focusName });
+  const { focusName, activeQuoteIndex, voiceStageMix } = updateFocus(frameDt);
+  updateParticleColors({ roomWarm, voiceStageMix, focusName, activeQuoteIndex });
+  updateParticlePositions({ roomSwarmT, frameDt, time, voiceStageMix, focusName });
   updateLights(doorVisOpacity);
   updateCamera({ roomSwarmLead, roomSwarmT, crossEff, roomExitT });
   updateRoomLight(roomPresence);
@@ -3990,11 +4089,11 @@ if (doorGroup.children.length > 0) {
 
 
 function updateSwarm({ roomPresence, time }) {
-/* enjambre: orbita y se dispersa por la pantalla al hacer scroll.
-   En La Sala la nube se recoloca delante de la cámara y se comprime;
-   de lo contrario el giro continuo la pasa detrás de la cámara en
-   ciertos ángulos y la sección queda sin partículas. */
-const roomSwarmCfg = CONFIG.door?.roomSwarm ?? { x: 0, y: 0.55, lead: 2.0, leadOut: 1.2, scale: 0.35 };
+/* El enjambre es un viaje corto junto al lector: recoge la nube de la
+   dispersión del hero, avanza con la cámara al atravesar el vano y recupera
+   el espacio interior cuando ya pasó el plano de la puerta. Los tres estados
+   se derivan del mismo crossT reversible. */
+const roomSwarmCfg = CONFIG.door?.roomSwarm ?? { x: 0, y: 0.55, lead: 2.0, leadOut: 1.2, transitLead: 0.8, scale: 0.35 };
 const roomSwarmT = (DOOR_MODE === 'doorway' && roomPresence > 0)
   ? THREE.MathUtils.smoothstep((roomPresence - 0.25) / 0.5, 0, 1)
   : 0;
@@ -4005,7 +4104,15 @@ const roomSwarmScale = THREE.MathUtils.lerp(1, roomSwarmCfg.scale ?? 0.35, roomS
    todavía estaba en +5, así que la nube se adelantaba SOLA: llegaba al
    umbral en crossT ≈ 0,36, con la cámara a 5,9 de distancia. Con el
    centro atado a la cámara, entran juntas. */
-const roomSwarmLead = THREE.MathUtils.lerp(roomSwarmCfg.leadOut ?? 1.2, roomSwarmCfg.lead ?? 2.0, roomSwarmT);
+const roomSwarmLead = DOOR_MODE === 'doorway'
+  ? getDoorwaySwarmLead(
+    crossT,
+    roomSwarmT,
+    roomSwarmCfg.leadOut ?? 1.2,
+    roomSwarmCfg.transitLead ?? 2.8,
+    roomSwarmCfg.lead ?? 2.0
+  )
+  : THREE.MathUtils.lerp(roomSwarmCfg.leadOut ?? 1.2, roomSwarmCfg.lead ?? 2.0, roomSwarmT);
 /* La Z se fija DESPUÉS de colocar la cámara (bloque «la z del enjambre»
    más abajo): depende de la cámara de ESTE frame. Calculada aquí, con la
    del frame anterior, la nube se quedaba detrás en cuanto el dolly corría
@@ -4028,8 +4135,7 @@ const baseSwirl = time * 0.12 + scatterProgress * 0.8;
 const roomSway = roomSwarmT * Math.sin(time * 0.35) * 0.06;
 const storyLock = Math.max(
   particleStoryMix.timeline,
-  particleStoryMix.voices * voiceFocusMix,
-  particleStoryMix.acts * actFocusMix
+  particleStoryMix.voices * voiceFocusMix
 );
 swarm.rotation.y = baseSwirl * (1 - roomSwarmT) * (1 - storyLock) + roomSway;
 
@@ -4050,32 +4156,26 @@ function updateFocus(frameDt) {
    jamás las filas vecinas. */
 const focusName = voiceFocus.participant || voiceFocus.rendered;
 voiceFocusMix = frameDamp(voiceFocusMix, voiceFocus.participant ? 1 : 0, reduceMotion ? 1 : 0.08, frameDt);
-actFocusMix = frameDamp(actFocusMix, selectedActDate ? 1 : 0, reduceMotion ? 1 : 0.08, frameDt);
 if (!voiceFocus.participant && voiceFocusMix < 0.005) voiceFocus.rendered = null;
 const activeQuoteIndex = particleFocus.index >= 0 ? particleFocus.index : -1;
 const voiceStageMix = particleStoryMix.voices * voiceFocusMix;
-const actStageMix = particleStoryMix.acts * actFocusMix;
-  return { focusName, activeQuoteIndex, voiceStageMix, actStageMix };
+  return { focusName, activeQuoteIndex, voiceStageMix };
 }
 
 
-function updateParticleColors({ roomWarm, voiceStageMix, actStageMix, focusName, activeQuoteIndex }) {
+function updateParticleColors({ roomWarm, voiceStageMix, focusName, activeQuoteIndex }) {
 /* Solo se reescribe el color si algo cambió: con roomWarm, foco y quote
    estables el coste de la nube baja casi a cero (las posiciones sí se
    actualizan siempre porque hay deriva/ondulación). */
 const colorDirty =
   Math.abs(roomWarm - particleColorCache.roomWarm) > 1e-4 ||
   Math.abs(voiceFocusMix - particleColorCache.voiceFocusMix) > 1e-3 ||
-  Math.abs(actFocusMix - particleColorCache.actFocusMix) > 1e-3 ||
   focusName !== particleColorCache.focusName ||
-  activeQuoteIndex !== particleColorCache.activeQuoteIndex ||
-  selectedActDate !== particleColorCache.selectedActDate;
+  activeQuoteIndex !== particleColorCache.activeQuoteIndex;
 particleColorCache.roomWarm = roomWarm;
 particleColorCache.voiceFocusMix = voiceFocusMix;
-particleColorCache.actFocusMix = actFocusMix;
 particleColorCache.focusName = focusName;
 particleColorCache.activeQuoteIndex = activeQuoteIndex;
-particleColorCache.selectedActDate = selectedActDate;
 /* Desvanecer lo que se pega a la lente: una partícula a 0,07 de la cámara
    proyecta una mancha de 600 px. Con blending aditivo la contribución es
    alfa × color, así que escalar el color la apaga sin tocar el material.
@@ -4098,20 +4198,16 @@ if (colorDirty || nearFadeDirty) {
     const idx = i * 3;
     const q = quotes[i];
     const isVoiceFocus = !!(focusName && q && q.participant === focusName);
-    const isActFocus = !!(selectedActDate && pActKeys[i] === selectedActDate);
     const isQuoteFocus = i === activeQuoteIndex;
     const voiceVisibility = focusName
       ? THREE.MathUtils.lerp(1, isVoiceFocus ? 1 : 0.10, voiceStageMix)
-      : 1;
-    const actVisibility = selectedActDate
-      ? THREE.MathUtils.lerp(1, isActFocus ? 1 : 0.16, actStageMix)
       : 1;
     /* La cita abierta (panel flotante) se ilumina sobre el resto: 0,55 es
        el peso heredado del antiguo capítulo de citas, que ya no existe. */
     const quoteVisibility = activeQuoteIndex >= 0
       ? THREE.MathUtils.lerp(1, isQuoteFocus ? 1.15 : 0.28, 0.55)
       : 1;
-    const visibility = voiceVisibility * actVisibility * quoteVisibility;
+    const visibility = voiceVisibility * quoteVisibility;
     const warm = roomWarm * 0.22;
     const litR = THREE.MathUtils.lerp(pColors[idx], 1.00, warm);
     const litG = THREE.MathUtils.lerp(pColors[idx + 1], 0.80, warm);
@@ -4135,7 +4231,7 @@ if (colorDirty || nearFadeDirty) {
 }
 
 
-function updateParticlePositions({ roomSwarmT, frameDt, time, voiceStageMix, actStageMix, focusName }) {
+function updateParticlePositions({ roomSwarmT, frameDt, time, voiceStageMix, focusName }) {
 /* La misma nube cambia de gramática por acto. El plano y el timeline se
    alinean sin jitter; voz y acta solo convergen con la selección activa. */
 const positions = pGeo.attributes.position.array;
@@ -4144,16 +4240,13 @@ const timelineMix = particleTargetsReady ? particleStoryMix.timeline : 0;
 /* t del frame para el enjambre: un solo Math.pow por frame en vez de
    297 (99 × 3). Con reduceMotion salta directo al objetivo. */
 const particleT = frameDampT(reduceMotion ? 1 : 0.16, frameDt);
-const ambientLock = Math.max(timelineMix, voiceStageMix, actStageMix);
-/* Embudo del umbral: solo vive en la ventana de cruce (entra y sale con
-   suavidad, así la nube no se estruja en el hero ni dentro de la sala).
-   El hueco de la puerta está en el MUNDO, pero las posiciones de la nube
-   son locales al grupo, así que se pasa a mundo, se estruja y se vuelve. */
-const FN_W = FN?.window ?? null;
-const funnelMix = FN_W
-  ? THREE.MathUtils.smoothstep(crossT, FN_W[0], FN_W[1]) *
-    (1 - THREE.MathUtils.smoothstep(crossT, FN_W[2], FN_W[3]))
-  : 0;
+const ambientLock = Math.max(timelineMix, voiceStageMix);
+/* Embudo del umbral: el mismo estado de acompañamiento que sigue al lector
+   abre y cierra los carriles. Así el enjambre se reúne durante la apertura,
+   cruza distribuido por el vano y solo recupera su forma interior una vez
+   que la cámara dejó atrás el plano de las hojas. */
+const doorwayPhase = DOOR_MODE === 'doorway' ? getDoorwaySwarmPhase(crossT) : null;
+const funnelMix = FN && doorwayPhase ? getDoorwayFunnelMix(crossT, doorwayPhase.escort) : 0;
 if (funnelMix > 0) {
   swarm.updateMatrixWorld(true);
   funnelInv.copy(swarm.matrixWorld).invert();
@@ -4181,12 +4274,6 @@ for (let i = 0; i < PCOUNT; i++) {
     targetY = THREE.MathUtils.lerp(targetY, pVoiceFocusPos[idx + 1], voiceStageMix);
     targetZ = THREE.MathUtils.lerp(targetZ, pVoiceFocusPos[idx + 2], voiceStageMix);
   }
-  if (actStageMix > 0 && selectedActDate && pActKeys[i] === selectedActDate) {
-    targetX = THREE.MathUtils.lerp(targetX, pActFocusPos[idx], actStageMix);
-    targetY = THREE.MathUtils.lerp(targetY, pActFocusPos[idx + 1], actStageMix);
-    targetZ = THREE.MathUtils.lerp(targetZ, pActFocusPos[idx + 2], actStageMix);
-  }
-
   /* Embudo del umbral: cuando esta partícula va a pasar por el plano del
      vano, su lateral se estruja hacia su carril dentro del hueco —entra
      por la puerta contigo— y al salir se abre de nuevo hacia su sitio. */
@@ -4317,10 +4404,21 @@ if (DOOR_MODE === 'doorway' && crossEff > 0.001) {
   );
   _roomLook.copy(_lookBase).lerp(_doorLook, aimDoor).lerp(_roomLookTarget, aimRoom);
   if (roomExitT > 0.001) _roomLook.lerp(choreo.look, roomExitT);
-  /* La chispa del puente tira de la mira mientras cruza (ver updateHerald).
-     Peso bajo y con rampa a los dos lados: si la cámara se girase de golpe
-     hacia ella, el plano dejaría de ser un retroceso y sería un latigazo. */
-  if (heraldFollow > 0.001) _roomLook.lerp(_heraldWorld, heraldFollow * 0.2);
+  const cameraWeight = heraldHeadReady ? getBridgeReveal(bridgeTSm).camera : 0;
+  if (cameraWeight > 0.001) {
+    /* Push in and move with the guide, then make a small half-orbit around it.
+       The base aim is the subject; only the camera position takes the arc, so
+       parallax sells gravity without spinning or disorienting the whole scene. */
+    _heraldCameraOffset.copy(_heraldFollowDelta).multiplyScalar(cameraWeight * 0.28);
+    camera.position.add(_heraldCameraOffset);
+    _roomLook.lerp(_heraldWorld, cameraWeight * 0.78);
+    const orbit = getCameraOrbitOffset(bridgeTSm);
+    _heraldCameraForward.subVectors(_roomLook, camera.position).normalize();
+    _heraldCameraRight.crossVectors(_heraldCameraForward, camera.up).normalize();
+    _heraldCameraUp.crossVectors(_heraldCameraRight, _heraldCameraForward).normalize();
+    camera.position.addScaledVector(_heraldCameraRight, orbit.x);
+    camera.position.addScaledVector(_heraldCameraUp, orbit.y);
+  }
   camera.lookAt(_roomLook);
 } else {
   /* Coreografía: la cámara viaja por los capítulos en vez de quedarse
@@ -4347,14 +4445,13 @@ if (roomLight) {
 
 
 function updateFov(crossEff) {
-/* La Sala (b1): la cámara cruza el plano de la puerta. El FOV hace un
-   push breve 0 → 1 → 0 para vender la aceleración sin dejar un zoom
-   permanente al terminar el dolly. */
-const targetFov = CONFIG.camera.fov + (
-  DOOR_MODE === 'doorway'
-    ? Math.sin(Math.PI * THREE.MathUtils.clamp(crossEff, 0, 1)) * (CONFIG.door?.fovKick ?? 4)
-    : 0
-);
+/* La Sala usa un impulso breve; el puente añade un acercamiento al guía que
+   devuelve el FOV base al aterrizar, revelando completo el Acto IV. */
+const doorKick = DOOR_MODE === 'doorway'
+  ? Math.sin(Math.PI * THREE.MathUtils.clamp(crossEff, 0, 1)) * (CONFIG.door?.fovKick ?? 4)
+  : 0;
+const transitionZoom = heraldHeadReady ? getBridgeReveal(bridgeTSm).zoom : 0;
+const targetFov = CONFIG.camera.fov + doorKick - CONFIG.camera.fov * 0.28 * transitionZoom;
 if (Math.abs(camera.fov - targetFov) > 0.01) {
   camera.fov = targetFov;
   camera.updateProjectionMatrix();
@@ -4415,7 +4512,6 @@ function updateParticleOpacity({ roomSwarmT, veilShape }) {
    atm&oacute;sfera queda como profundidad, no como ruido sobre el dato. */
 const stageDensity = Math.max(
   particleStoryMix.voices * 0.72,
-  particleStoryMix.acts * 0.64,
   particleStoryMix.timeline * 0.78
 );
 /* El dato contextual se atenúa, pero nunca se apaga: la Sala es UN solo
@@ -4455,9 +4551,13 @@ function updateFigures({ roomExitT, time }) {
 const figureReveal = DOOR_MODE === 'doorway'
   ? THREE.MathUtils.smoothstep((crossT - 0.04) / 0.30, 0, 1)
   : (currentStage !== 1 ? 1 : 0);
-const exitHide = DOOR_MODE === 'doorway'
-  ? THREE.MathUtils.smoothstep(roomExitT, 0.85, 0.95)
-  : 0;
+/* La estatua se disuelve en la segunda mitad del puente (0,42→0,78): sigue
+   visible mientras la chispa sale de ella y se apaga antes de que el titular
+   y la tarjeta tomen el encuadre. */
+const exitHide = Math.max(
+  DOOR_MODE === 'doorway' ? THREE.MathUtils.smoothstep(roomExitT, 0.85, 0.95) : 0,
+  THREE.MathUtils.smoothstep(bridgeT, 0.42, 0.78)
+);
 /* Luces de museo y órbitas durante la salida: se apagan con la niebla
    (0,25→0,85), no de golpe con el reveal. Las órbitas no reciben niebla,
    así que sin esto seguirían girando alrededor de una estatua ya oculta. */
@@ -4586,7 +4686,16 @@ function closeQuotePanel() {
   }, 360);
   clearSelection();
   particleFocus.index = -1;
-  if (focusReturn.card) { focusReturn.card.focus({ preventScroll: true }); focusReturn.card = null; }
+  const returnCard = focusReturn.card;
+  focusReturn.card = null;
+  if (returnCard) {
+    restoringQuoteFocus = true;
+    try {
+      returnCard.focus({ preventScroll: true });
+    } finally {
+      restoringQuoteFocus = false;
+    }
+  }
 }
 document.getElementById('quotePanelClose').addEventListener('click', closeQuotePanel);
 window.addEventListener('resize', () => {
@@ -4642,26 +4751,16 @@ function buildParticleStoryTargets() {
   if (!quotes.length) return;
 
   const participantGroups = new Map();
-  const actGroups = new Map();
   quotes.forEach((q, index) => {
     const participant = q?.participant || 'Participante anónimo';
-    const actKey = pActKeys[index];
     if (!participantGroups.has(participant)) participantGroups.set(participant, []);
-    if (!actGroups.has(actKey)) actGroups.set(actKey, []);
     participantGroups.get(participant).push(index);
-    actGroups.get(actKey).push(index);
   });
 
   participantGroups.forEach((indices) => {
     indices.forEach((index, rank) => {
       pParticipantRank[index] = rank;
       pParticipantCount[index] = indices.length;
-    });
-  });
-  actGroups.forEach((indices) => {
-    indices.forEach((index, rank) => {
-      pActRank[index] = rank;
-      pActCount[index] = indices.length;
     });
   });
 
@@ -4674,12 +4773,6 @@ function buildParticleStoryTargets() {
     pVoiceFocusPos[idx] = (participantRank - (participantCount - 1) / 2) * 0.18;
     pVoiceFocusPos[idx + 1] = 0.66 + toneLift + (particleRandom(index, 13) - 0.5) * 0.12;
     pVoiceFocusPos[idx + 2] = -1.35 + (particleRandom(index, 14) - 0.5) * 0.28;
-
-    const actCount = Math.max(pActCount[index], 1);
-    const actRank = pActRank[index];
-    pActFocusPos[idx] = (actRank - (actCount - 1) / 2) * 0.22;
-    pActFocusPos[idx + 1] = 0.60 + toneLift * 0.8 + (particleRandom(index, 15) - 0.5) * 0.15;
-    pActFocusPos[idx + 2] = -1.05 + (particleRandom(index, 16) - 0.5) * 0.22;
 
     const yearMatch = String(q?.date || '').match(/^(\d{4})/);
     const year = THREE.MathUtils.clamp(Number(yearMatch ? yearMatch[1] : q?.year) || PERIOD_START, PERIOD_START, PERIOD_END);
@@ -4716,30 +4809,9 @@ if (window.visualViewport) {
    sección es una sola en flujo normal: el reveal va atado a la altura real
    del encabezado, no al progreso total de la sección. Los tres pasos se
    revelan cada uno por su cuenta en initPipeline(). */
-function initMethodSection() {
-  const header = document.querySelector('#stagePipeline .pipe-header');
-  if (!header) return;
-  const title = header.querySelector('h2');
-  const lead = header.querySelector('.pipe-lead');
-  const rows = gsap.utils.toArray(header.querySelectorAll('.signal-card'));
-  const footnote = header.querySelector('.hook-footnote');
-
-  gsap.timeline({
-    scrollTrigger: {
-      trigger: header,
-      start: 'top 78%',
-      end: 'top 30%',
-      scrub: 0.6,
-    },
-  })
-    .fromTo(title, { opacity: 0, y: 18 }, { opacity: 1, y: 0, duration: 0.30, ease: 'none' }, 0)
-    .fromTo(lead, { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.26, ease: 'none' }, 0.10)
-    .fromTo(rows, { opacity: 0, y: 22 }, { opacity: 1, y: 0, duration: 0.30, ease: 'none', stagger: 0.10 }, 0.22)
-    .fromTo(footnote, { opacity: 0, y: 12 }, { opacity: 1, y: 0, duration: 0.24, ease: 'none' }, 0.50);
-}
-
-initMethodSection();
-
+/* El método comparte el mismo tramo de scroll que el vuelo de la chispa.
+   Primero se lee el titular; luego entra la cita con la marca que recibe la luz.
+   Así texto, partícula y evidencia llegan al puente antes de abandonar La Sala. */
 /* Los estados posteriores a los ejes reutilizan la misma nube como una
    capa de profundidad. El texto y los gráficos HTML/SVG siguen encima; la
    escena solo cambia de disposición al entrar en cada acto. */
@@ -4762,8 +4834,12 @@ function initParticleStoryScroll() {
     });
   };
 
-  stageFor('#stageVoices', 'voices');
-  stageFor('#stageActs', 'acts');
+  stageFor('.voice-profile-phase', 'voices');
+  /* La curva de la timeline ya tiene destino calculado por cita (pTimelinePos:
+     año + sentimiento) pero nunca se disparaba — el «wow» de la nube
+     reordenándose en la curva de orientación anual existía a medias. Este
+     trigger lo enciende al entrar en el acto. Medido: la mezcla timeline
+     pasa de 0 a su pico dentro de la sección (sonda wow-check). */
   stageFor('#stageTimeline', 'timeline');
 }
 
@@ -4773,16 +4849,19 @@ const tsBar = document.getElementById('tsBar');
 const tsMarker = document.getElementById('tsMarker');
 const tsSection = document.getElementById('tsSection');
 
+/* Posiciones reales medidas sobre el documento tras retirar el explorador
+   por reunión (2026-12, total ~20.242 px a 800 vh): el indicador de sección
+   iba desfasado desde el recorte anterior — results mostraba 0,42 cuando la
+   sección empieza en 0,69 del recorrido. */
 const sections = [
   { label: 'hero', start: 0 },
   { label: 'door', start: 0.04 },
-  ...(DOOR_MODE === 'doorway' ? [{ label: 'sala', start: 0.13 }] : []),
-  { label: 'pipeline', start: 0.28 },
-  { label: 'results', start: 0.42 },
-  { label: 'timeline', start: 0.48 },
-  { label: 'voices', start: 0.58 },
-  { label: 'acts', start: 0.70 },
-  { label: 'closing', start: 0.88 }
+  ...(DOOR_MODE === 'doorway' ? [{ label: 'sala', start: 0.12 }] : []),
+  { label: 'pipeline', start: 0.41 },
+  { label: 'results', start: 0.69 },
+  { label: 'timeline', start: 0.72 },
+  { label: 'voices', start: 0.84 },
+  { label: 'closing', start: 0.93 }
 ];
 
 const progressBar = document.getElementById('progressBar');
@@ -4852,13 +4931,6 @@ updateScrubber();
    sobre el relato de partículas, cuestan nada y la escena los consulta desde
    el primer frame. */
 initParticleStoryScroll();
-/* "De la señal a la fuente" vive en js/sections/act-browser.js. Es la sección
-   más pesada de las cuatro: monta el índice de actas (una tarjeta por reunión)
-   más el lector y sus SVG. Va diferida igual que las demás. */
-deferBoot(async () => {
-  const { initActBrowser } = await import('./sections/act-browser.js');
-  initActBrowser({ quotes, openQuote });
-});
 /* Gancho de diagnóstico solo con ?debug: deja leer el estado de la escena
    (etapa, dispersión, visibilidad de la moneda, scroll) desde herramientas
    externas sin tocar el render. Sirvió para cazar el bug de "la moneda no
@@ -4916,6 +4988,13 @@ if (typeof ResizeObserver === 'function') {
   });
   bodyObserver.observe(document.documentElement);
 }
+/* data-pin: marca declarativa de las escenas con pin GSAP. La franja de
+   viñeta (20-breakpoints.css) la lee para señalar visualmente que la escena
+   está fijada; el pin real lo monta ScrollTrigger en cada sección. */
+document.getElementById('stageTimeline')?.setAttribute('data-pin', '');
+document.getElementById('stageVoices')?.setAttribute('data-pin', '');
+document.getElementById('stageClosing')?.setAttribute('data-pin', '');
+
 gsap.ticker.add((time) => { lenis.raf(time * 1000); });
 gsap.ticker.lagSmoothing(0);
 /* Solo con ?debug o en headless: las sondas de rendimiento
@@ -5193,7 +5272,7 @@ const voiceExplorer = document.getElementById('voiceExplorer');
 if (voicesIntro && voiceExplorer) {
   gsap.timeline({
     scrollTrigger: {
-      trigger: '#stageVoices',
+      trigger: '.voice-profile-phase',
       start: 'top 85%',
       end: 'bottom bottom',
       scrub: true,
@@ -5238,124 +5317,6 @@ objTimeline
   );
 
 /* ────────────────────────────────
-   Acto IV — El método: tres pasos verticales
-──────────────────────────────── */
-/* Antes este bloque movía un carrusel horizontal con `pin` y cuatro
-   ventanas de animación (bounds). Ahora la sección es una lista
-   vertical en flujo normal: cada paso se activa cuando entra en pantalla
-   (ScrollTrigger sin pin, scrub 1) y avanza sus propios contadores. Las
-   piezas que dependen del progreso —líneas del acta, muestra visual de citas,
-   sello del veredicto y barra del score— se mapean a un progreso 0→1 local
-   de SU paso, así el comportamiento es el mismo que tenía cada panel y los
-   ids del DOM (`wordCount`, `seedCount`, `confVal`…) no cambian. */
-(function initPipeline() {
-  const section = document.getElementById('stagePipeline');
-  if (!section) return;
-
-  const clamp01 = gsap.utils.clamp(0, 1);
-  const seg = (p, a, b) => {
-    const span = b - a;
-    if (span <= 1e-6) return p >= b ? 1 : 0;
-    return clamp01((p - a) / span);
-  };
-  const easeOut3 = (t) => 1 - Math.pow(1 - t, 3);
-  const fmt = (n) => Math.round(n).toLocaleString('es-CL');
-
-  /* — Muestra visual de citas (paso 02) — */
-  const seedGrid = document.getElementById('seedGrid');
-  const seedDots = [];
-  const labelledRows = quotes.filter((q) => ['hawkish', 'dovish', 'neutral'].includes(q.label));
-  if (seedGrid) {
-    labelledRows.forEach((q, index) => {
-      const d = document.createElement('i');
-      d.className = `seed-dot ${q.label}`;
-      d.dataset.th = (0.04 + (index / Math.max(labelledRows.length, 1)) * 0.76).toFixed(3);
-      d.title = `${q.label} · ${q.participant || 'Participante anónimo'} · ${q.date || q.year || 'fecha no especificada'}`;
-      seedGrid.appendChild(d);
-      seedDots.push(d);
-    });
-  }
-  const seedTotal = labelledRows.length;
-
-  /* — Referencias — */
-  const wordCount = document.getElementById('wordCount');
-  const docLines = document.querySelectorAll('#stagePipeline .doc-line > span');
-  const fragEl = document.querySelector('#stagePipeline .frag');
-  const verdict = document.getElementById('verdictStamp');
-  const confBar = document.getElementById('confBar');
-  const confVal = document.getElementById('confVal');
-  const seedCount = document.getElementById('seedCount');
-
-  const sampleWordCount = quotes.reduce((total, q) => total + String(q.text || '').trim().split(/\s+/).filter(Boolean).length, 0);
-  const pipelineExample = quotes.find((q) => q.label === 'hawkish') || quotes[0];
-  const pipelineTone = ['hawkish', 'dovish', 'neutral'].includes(pipelineExample?.label) ? pipelineExample.label : 'neutral';
-  const pipelineScore = Number.isFinite(Number(pipelineExample?.score)) ? Number(pipelineExample.score) : 0;
-  const pipelineToneText = { hawkish: 'Hawkish', dovish: 'Dovish', neutral: 'Neutral' };
-  const pipelineExcerpt = String(pipelineExample?.text || 'Sin texto disponible').replace(/\s+/g, ' ').trim();
-  if (fragEl) fragEl.textContent = `«${pipelineExcerpt.length > 150 ? `${pipelineExcerpt.slice(0, 150)}…` : pipelineExcerpt}»`;
-  if (verdict) verdict.textContent = pipelineToneText[pipelineTone];
-
-  const step1 = section.querySelector('[data-pipe-step="1"]');
-  const step2 = section.querySelector('[data-pipe-step="2"]');
-  const step3 = section.querySelector('[data-pipe-step="3"]');
-
-  function updateStep1(p) {
-    docLines.forEach((line, i) => {
-      const t = easeOut3(seg(p, 0.04 + i * 0.08, 0.30 + i * 0.08));
-      line.style.transform = `translateY(${(1 - t) * 110}%)`;
-    });
-    if (wordCount) wordCount.textContent = fmt(sampleWordCount * easeOut3(seg(p, 0.20, 0.90)));
-  }
-  function updateStep2(p) {
-    seedDots.forEach((d) => d.classList.toggle('lit', p > +d.dataset.th));
-    if (seedCount) seedCount.textContent = fmt(seedTotal * easeOut3(seg(p, 0.12, 0.92)));
-  }
-  function updateStep3(p) {
-    if (fragEl) fragEl.style.opacity = easeOut3(seg(p, 0.08, 0.40));
-    const stamp = easeOut3(seg(p, 0.50, 0.75));
-    if (verdict) {
-      verdict.style.opacity = stamp;
-      verdict.style.transform = `scale(${1.9 - 0.9 * stamp}) rotate(${-9 + 6 * stamp}deg)`;
-    }
-    const conf = easeOut3(seg(p, 0.55, 0.95));
-    if (confBar) confBar.style.width = (conf * pipelineScore * 100) + '%';
-    if (confVal) confVal.textContent = (conf * pipelineScore).toFixed(2);
-  }
-
-  const attachStep = (el, update) => {
-    if (!el) return;
-    /* El paso entra (opacidad + 26 px) cuando asoma por el 85 % del alto; a
-       partir de ahí el mismo trigger avanza sus contadores. `onLeave` deja
-       todo en su estado final para que no se quede a medio pintar al salir. */
-    gsap.fromTo(el, { opacity: 0, y: 26 }, {
-      opacity: 1, y: 0, ease: 'none',
-      scrollTrigger: {
-        trigger: el,
-        start: 'top 85%',
-        end: 'top 45%',
-        scrub: 0.6,
-      },
-    });
-    ScrollTrigger.create({
-      trigger: el,
-      start: 'top 82%',
-      end: 'bottom 45%',
-      scrub: 1,
-      onUpdate: (self) => update(self.progress),
-      onLeaveBack: () => update(0),
-      onLeave: () => update(1),
-    });
-  };
-  attachStep(step1, updateStep1);
-  attachStep(step2, updateStep2);
-  attachStep(step3, updateStep3);
-
-  updateStep1(0);
-  updateStep2(0);
-  updateStep3(0);
-})();
-
-/* ────────────────────────────────
    Puente de La Sala a El Método
 ──────────────────────────────── */
 /* El tramo entre el último texto de La Sala y el titular del Acto IV era un
@@ -5367,57 +5328,63 @@ objTimeline
    ScrollTrigger la deja invisible fuera de su tramo. */
 (function initBridge() {
   const section = document.getElementById('stageBridge');
-  const line = section?.querySelector('[data-bridge]');
-  if (!section || !line) return;
+  if (!section) return;
 
+  /* Sin movimiento: el puente es un respiro y el método queda legible. */
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   if (reduced) {
     section.classList.add('is-static');
-    line.style.opacity = '1';
-    line.style.visibility = 'visible';
     return;
   }
 
-  gsap.set(line, { xPercent: -50 });
-  gsap
-    .timeline({
-      scrollTrigger: {
-        trigger: section,
-        start: 'top 80%',
-        end: 'bottom 30%',
-        scrub: 0.6,
-        /* El mismo progreso mueve la chispa en la escena 3D (updateHerald):
-           una sola fuente de verdad, el scroll. */
-        onUpdate: (self) => { bridgeT = self.progress; },
-        onLeave: () => { bridgeT = 1; },
-        onLeaveBack: () => { bridgeT = 0; },
-      },
-    })
-    /* La línea NO acompaña a la chispa: aparece cuando la chispa ya salió
-       del cuadro (0,78 del recorrido) y se queda mientras se arma el Acto
-       IV. Antes entraba con el vuelo y competían las dos por la mirada. */
-    /* La línea entra con la chispa ya en el aire (0,62) y se apaga antes del
-       aterrizaje: cuando el Acto IV empieza a entrar (0,93) ya no hay nada
-       encima de la tarjeta. */
-    .fromTo(line, { autoAlpha: 0, y: 24 }, { autoAlpha: 1, y: 0, duration: 0.14, ease: 'none' }, 0.62)
-    .to(line, { autoAlpha: 0, y: -18, duration: 0.08, ease: 'none' }, 0.84);
+  ScrollTrigger.create({
+    trigger: section,
+    start: 'top 80%',
+    end: 'bottom 30%',
+    onUpdate: (self) => {
+      bridgeT = self.progress;
+      if (self.getVelocity() < -1) bridgeDirection = -1;
+      else if (self.getVelocity() > 1) bridgeDirection = 1;
+    },
+    onLeave: () => { bridgeT = 1; bridgeDirection = 1; },
+    onLeaveBack: () => { bridgeT = 0; bridgeDirection = 1; },
+  });
+
+  gsap.fromTo('#stagePipeline .pipe-header',
+    { autoAlpha: 0, y: 14 },
+    {
+      autoAlpha: 1,
+      y: 0,
+      ease: 'none',
+      scrollTrigger: { trigger: section, start: 'top 80%', end: 'top 25%', scrub: 0.45 },
+    }
+  );
+
+  gsap.fromTo('#demoFrame',
+    { autoAlpha: 0, y: 18, scale: 0.985 },
+    {
+      autoAlpha: 1,
+      y: 0,
+      scale: 1,
+      ease: 'none',
+      scrollTrigger: { trigger: section, start: 'top 20%', end: 'bottom 35%', scrub: 0.55 },
+    }
+  );
 })();
 
 /* ────────────────────────────────
    Acto IV · demostración «de la frase a la señal»
 ──────────────────────────────── */
-/* Cuatro estados sobre una intervención REAL del corpus —RPM-2015-11-12:7132:1,
-   Alberto Naudon Dell'Oro, score_hd_continuo = −0,0019, etiqueta neutral—.
-   Las marcas muestran dos lecturas editoriales posibles, no una salida literal
-   del modelo ni una prueba de que sea el único caso de este tipo en el corpus:
+/* Cuatro estados sobre un fragmento REAL del corpus —RPM-2015-11-12:7132:1,
+   Alberto Naudon Dell'Oro, score_hd_continuo = −0,0019, etiqueta neutral—,
+   el único caso limpio del corpus en que las dos señales conviven en una
+   misma intervención:
 
-     0  la intervención tal cual,
-     1  se enciende la marca hawkish para mostrar una lectura restrictiva posible
-        («las holguras se han estrechado»),
-     2  se enciende la marca dovish para mostrar otra lectura posible («no es lo
-        suficientemente grande para generar futuras presiones inflacionarias»),
-     3  las dos a la vez: se muestra el label y el score de la intervención
-        completa, no una nueva clasificación de las marcas.
+     0  el fragmento tal cual,
+     1  se enciende la marca hawkish («las holguras se han estrechado»),
+     2  se enciende la marca dovish («no es lo suficientemente grande para
+        generar futuras presiones inflacionarias»),
+     3  las dos a la vez: el modelo las pondera y devuelve neutral.
 
    Los estados viven como clases `s0…s3` en el marco (igual que la maqueta de
    referencia): el CSS decide qué se enciende, este código solo mueve el
@@ -5434,10 +5401,10 @@ objTimeline
   const steps = [...document.querySelectorAll('#demoSteps button')];
 
   const captions = [
-    'El pasaje describe holguras y riesgos; las marcas son lecturas editoriales, no una conclusión del modelo.',
-    '«Las holguras se han estrechado» permite una lectura restrictiva; es una interpretación editorial.',
-    'La segunda marca permite una lectura expansiva; también es una interpretación editorial.',
-    'El modelo clasifica la intervención completa como neutral (score −0,002); las marcas no cambian ese resultado.',
+    'El mismo fragmento puede contener señales que empujan la decisión en direcciones distintas.',
+    '«Las holguras se han estrechado»: menos capacidad ociosa empuja al lado restrictivo. Una señal hawkish.',
+    'El riesgo inflacionario queda contenido: la lectura se inclina al lado expansivo. Una señal dovish.',
+    'Las dos señales conviven en una misma intervención. Aquí se compensan: el modelo devuelve neutral, con un score de −0,002.',
   ];
 
   let current = -1;
@@ -5450,6 +5417,31 @@ objTimeline
     steps.forEach((btn, i) => {
       if (i === state) btn.setAttribute('aria-current', 'step');
       else btn.removeAttribute('aria-current');
+    });
+  }
+
+  /* ── Continuidad dentro de cada meseta ──────────────────────────────
+     Los cuatro estados son discretos y el render() de arriba hace early-
+     return mientras no cambie el estado: cada tramo de ~80vh era una
+     pantalla fija sin respuesta al scroll (medición de ritmo: las mesetas
+     más largas de la pieza). Esta capa NO cambia el estado: solo da
+     respuesta continua — el relleno dorado de los botones de etapa se
+     ensancha con el progress y el caption se funde al acercarse al borde
+     del tramo (opacity 0 en el cruce disimula el corte de texto). */
+  const stepFills = steps.map((btn) => btn.querySelector('.demo-step-fill'));
+  function renderContinuo(progress) {
+    const seg = Math.min(3.9999, Math.max(0, progress * 4));
+    const stateF = Math.floor(seg);
+    const frac = seg - stateF;
+    /* Fundido solo alrededor de los CUCES: sin fade de entrada en el tramo
+       inicial (el caption ya venía visible) ni de salida en el final (no hay
+       cruce después de s3). */
+    const fadeIn = stateF === 0 ? Infinity : frac / 0.1;
+    const fadeOut = stateF < 3 ? (1 - frac) / 0.1 : Infinity;
+    caption.style.opacity = Math.min(1, fadeIn, fadeOut).toFixed(3);
+    stepFills.forEach((fill, i) => {
+      if (!fill) return;
+      fill.style.width = `${Math.round(Math.min(1, Math.max(0, seg - i)) * 100)}%`;
     });
   }
 
@@ -5476,28 +5468,10 @@ objTimeline
     });
   });
 
-  /* El titular del Acto IV entra DESPUÉS del puente: si aparece con la línea
-     todavía en pantalla, las dos se cruzan (la línea va fija al pie y el
-     titular sube justo por ahí). Con este fundido el relevo es limpio: se va
-     la línea, sube el titular, y el marco con la cita ya está en su sitio. */
-  const demoStage = wrap.querySelector('.demo-stage');
-  if (demoStage && !reduced.matches) {
-    gsap.fromTo(
-      demoStage,
-      { autoAlpha: 0, y: 26, scale: 0.965 },
-      {
-        autoAlpha: 1,
-        y: 0,
-        scale: 1,
-        ease: 'none',
-        scrollTrigger: { trigger: '#stagePipeline', start: 'top 42%', end: 'top 8%', scrub: 0.5 },
-      }
-    );
-  }
-
   render(0);
   if (reduced.matches) {
     render(3);
+    renderContinuo(1);
     return;
   }
 
@@ -5509,9 +5483,10 @@ objTimeline
     onUpdate: (self) => {
       const state = Math.min(3, Math.max(0, Math.floor(self.progress * 4)));
       render(state);
+      renderContinuo(self.progress);
     },
-    onLeaveBack: () => render(0),
-    onLeave: () => render(3),
+    onLeaveBack: () => { render(0); renderContinuo(0); },
+    onLeave: () => { render(3); renderContinuo(1); },
   });
 })();
 
@@ -5530,7 +5505,7 @@ objTimeline
    llama una vez a refreshLayout() (al final de este archivo), que recalcula
    todos los trigger contra el documento ya definitivo. */
 deferBoot(async () => {
-  const [{ initTimeline }] = await Promise.all([import('./sections/timeline.js?v=5'), loadD3()]);
+  const [{ initTimeline }] = await Promise.all([import('./sections/timeline.js?v=8'), loadD3()]);
   initTimeline();
 });
 
@@ -5628,7 +5603,6 @@ const bgSections = [
   { trigger: '#stageRoom', color: '#0b0f1c' },
   { trigger: '#stagePipeline', color: '#0c1020' },
   { trigger: '#stageResults', color: '#0b0f1c' },
-  { trigger: '#stageTimeline', color: '#0a0e1a' },
   { trigger: '#stageVoices', color: '#0b101c' },
   { trigger: '#stageClosing', color: '#0a0e1a' },
 ];
@@ -5672,7 +5646,6 @@ const ambientStates = [
   { trigger: '#stageRoom',     alpha: 0.07 },
   { trigger: '#stagePipeline', alpha: 0.018 },
   { trigger: '#stageResults',  alpha: 0.035 },
-  { trigger: '#stageTimeline', alpha: 0.035 },
   { trigger: '#stageVoices',   alpha: 0.035 },
   { trigger: '#stageClosing',  alpha: 0.08 },
 ];
@@ -5806,3 +5779,35 @@ manager.onLoad = (() => {
    DOM —y con el pin de la línea de tiempo sumando su altura— las posiciones
    de todos los triggers se recalculan UNA vez, contra el documento final. */
 onDeferredBootDone(scheduleRefreshLayout);
+
+/* Sonda de diagnóstico (solo con ?probe=1 en la URL): muestra en pantalla la
+   posición de la tarjeta respecto al escenario fijado, cuadro a cuadro. El
+   desfase `offset` debería ser constante; si oscila, la tarjeta se desplaza
+   respecto al escenario mientras se mueve. Sin el parámetro no hace nada. */
+(function initProbe() {
+  if (!new URLSearchParams(location.search).has('probe')) return;
+  const box = document.createElement('pre');
+  box.style.cssText = 'position:fixed;left:8px;bottom:8px;z-index:99999;background:rgba(0,0,0,.85);color:#7CFC7C;font:12px/1.35 monospace;padding:8px;margin:0;pointer-events:none;border-radius:6px;max-width:92vw;white-space:pre-wrap';
+  document.body.appendChild(box);
+  window.__probe = [];
+  const tick = () => {
+    const fr = document.querySelector('#methodDemo .demo-frame');
+    const st = document.querySelector('#methodDemo .demo-stage');
+    if (fr && st) {
+      const f = fr.getBoundingClientRect();
+      const s = st.getBoundingClientRect();
+      const row = {
+        scrollY: Math.round(window.scrollY),
+        stageTop: Math.round(s.top * 10) / 10,
+        frameTop: Math.round(f.top * 10) / 10,
+        offset: Math.round((f.top - s.top) * 10) / 10,
+      };
+      window.__probe.push(row);
+      if (window.__probe.length > 3000) window.__probe.shift();
+      box.textContent = `scrollY ${row.scrollY}\nstageTop ${row.stageTop}\nframeTop ${row.frameTop}\noffset ${row.offset}  (debe ser constante)`;
+    }
+    requestAnimationFrame(tick);
+  };
+  tick();
+})();
+

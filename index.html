@@ -12,9 +12,20 @@
   <meta property="og:type" content="website" />
   <meta property="og:locale" content="es_CL" />
   <meta property="og:site_name" content="En la sala donde ocurre la política monetaria" />
+  <!-- URL canónica y tarjeta social: og-image.jpg (1200×630) ya vive en la
+       raíz del deploy; sin estas etiquetas las vistas previas salen sin imagen. -->
+  <link rel="canonical" href="https://joako0o.github.io/D3-test-/" />
+  <meta property="og:url" content="https://joako0o.github.io/D3-test-/" />
+  <meta property="og:image" content="https://joako0o.github.io/D3-test-/og-image.jpg" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="Moneda dorada de la RPM bajo el arco de piedra del Banco Central de Chile" />
   <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:image" content="https://joako0o.github.io/D3-test-/og-image.jpg" />
+  <!-- iOS no admite el favicon SVG al guardar en pantalla de inicio. -->
+  <link rel="apple-touch-icon" href="apple-touch-icon.png" />
   <meta name="twitter:title" content="En la sala donde ocurre la política monetaria" />
-  <meta name="twitter:description" content="Once años de deliberación del Banco Central de Chile (2005–2015), leídos con un modelo de lenguaje: cada partícula es una intervención de lo que se dijo a puerta cerrada." />
+  <meta name="twitter:description" content="Once años de deliberación del Banco Central de Chile (2005–2015), leídos mediante etiquetas de análisis y un score descriptivo del clasificador (no calibrado): cada partícula es una intervención de lo que se dijo a puerta cerrada." />
   <meta name="robots" content="index, follow, max-image-preview:large" />
   <!-- Datos estructurados (schema.org): le dicen al buscador QUÉ es esta página
        —una visualización de datos sobre un corpus de actas— y de dónde salen
@@ -26,7 +37,7 @@
     "name": "En la sala donde ocurre la política monetaria: once años de deliberación del Banco Central de Chile",
     "alternateName": "Actas de las Reuniones de Política Monetaria · 2005–2015",
     "inLanguage": "es-CL",
-    "description": "Exploración interactiva (scrollytelling 3D) de las actas de las Reuniones de Política Monetaria del Banco Central de Chile entre 2005 y 2015: quién habló, cuándo y con qué orientación (hawkish, dovish, neutral) según un modelo de clasificación de texto.",
+    "description": "Exploración interactiva (scrollytelling 3D) de las actas de las Reuniones de Política Monetaria del Banco Central de Chile entre 2005 y 2015: quién habló, cuándo y con qué orientación (hawkish, dovish, neutral) según las etiquetas de análisis y un score descriptivo no calibrado.",
     "about": [
       { "@type": "Thing", "name": "Política monetaria" },
       { "@type": "Organization", "name": "Banco Central de Chile", "url": "https://www.bcentral.cl/" }
@@ -35,7 +46,7 @@
     "mainEntity": {
       "@type": "Dataset",
       "name": "Intervenciones de las actas de Reuniones de Política Monetaria del Banco Central de Chile, 2005–2015",
-      "description": "Corpus de 9.725 intervenciones en 132 reuniones de política monetaria del Banco Central de Chile (2005–2015), con fecha, participante, orientación exploratoria (hawkish/dovish/neutral), score continuo del clasificador y identificador de acta.",
+      "description": "Corpus de 9.725 filas brutas en 132 reuniones de política monetaria del Banco Central de Chile (2005–2015); 9.724 filas analizables H/D/N, con fecha, participante, etiquetas canónicas y score descriptivo no calibrado, con ID y enlace de acta.",
       "temporalCoverage": "2005/2015",
       "spatialCoverage": { "@type": "Place", "name": "Chile" },
       "inLanguage": "es",
@@ -76,7 +87,7 @@
        y `npm run check` avisa si quedó viejo. Ver scripts/build-css.mjs y
        css/README.md. Las fuentes siguen siendo self-hosted: sin Google Fonts,
        el render no cambia entre local, CI y producción y funciona offline. -->
-  <link rel="stylesheet" href="css/bundle.css?v=71" />
+  <link rel="stylesheet" href="css/bundle.css?v=141" />
 
   <!-- UNA SOLA ENTRADA DE JS: js/app.js es el bundle de main.js + three.js
        (tree-shaken desde el fuente modular) + addons + core/scene/sections,
@@ -92,7 +103,7 @@
        El <script type=module> real vive al final del <body> (el bundle
        depende de los vendor con `defer`, que se ejecutan en orden de
        documento); aquí solo se ADELANTA la descarga. -->
-  <link rel="modulepreload" href="js/app.js?v=41" />
+  <link rel="modulepreload" href="js/app.js?v=145" />
 
   <!-- Los dos GLB que siempre se usan (moneda y puerta): se empiezan a bajar
        mientras el JS aún se está parseando, no después. La URL (query
@@ -226,7 +237,7 @@
     <div class="score" id="qpScore" style="display:none">
       <div class="score-bar"><i id="qpScoreBar"></i></div>
       <span class="score-val" id="qpScoreVal">&mdash;</span>
-      <span class="score-label">score de la intervenci&oacute;n completa</span>
+      <span class="score-label">score del modelo</span>
     </div>
     <div class="year" id="qpYear"></div>
     <a class="qp-source" id="qpSource" target="_blank" rel="noopener noreferrer" hidden>Ver acta en bcentral.cl <span aria-hidden="true">↗</span></a>
@@ -234,26 +245,28 @@
 
   <!-- Perfil temático de una voz: se abre como ficha de exploración, sin
        convertir el stage principal en un dashboard denso. -->
-  <div id="voiceProfilePanel" class="voice-profile-panel" role="dialog" aria-modal="true" aria-labelledby="voiceProfileTitle" hidden>
+  <div id="voiceProfilePanel" class="voice-profile-panel" role="dialog" aria-modal="true" aria-labelledby="voiceProfileTitle" aria-describedby="voiceProfileInstructions voiceTopicLegend" hidden>
     <div class="voice-profile-backdrop" data-voice-profile-close></div>
     <section class="voice-profile-dialog" role="document">
+      <p class="visually-hidden" id="voiceProfileInstructions">Usa Tab para recorrer temas y enlaces. Escape cierra este perfil.</p>
       <button class="voice-profile-close" id="voiceProfileClose" type="button" aria-label="Cerrar perfil de voz">&#10005;</button>
-      <div class="voice-profile-eyebrow">Ficha de perfil · énfasis discursivo</div>
+      <div class="voice-profile-eyebrow">Perfil temático · énfasis relativo</div>
       <h2 class="voice-profile-title" id="voiceProfileTitle"></h2>
       <p class="voice-profile-subtitle" id="voiceProfileSubtitle"></p>
-      <div class="voice-profile-portrait" id="voiceProfilePortrait" hidden></div>
       <div class="voice-profile-grid">
-        <div class="voice-radar-wrap">
-          <svg id="voiceRadar" viewBox="0 0 320 270" role="img" aria-label="Gráfico radial del perfil temático"></svg>
-        </div>
+        <p class="voice-topic-legend" id="voiceTopicLegend">Las barras resumen la distribución del corpus dentro de los seis ejes económicos seleccionados. La marca vertical indica la referencia del corpus para ese eje. Los otros seis componentes quedan separados en «Otros»; la cita vinculada al perfil es de la misma voz, pero no está asignada por NMF a un eje. El perfil describe texto y no evalúa desempeño ni preferencias.</p>
         <div class="voice-topic-list" id="voiceTopicList"></div>
+        <div class="voice-topic-other" id="voiceTopicOther"></div>
       </div>
       <div class="voice-profile-evidence">
-        <div class="voice-profile-evidence-label">Una intervención que lo muestra</div>
+        <div class="voice-profile-evidence-label">Una cita seleccionada de esta voz</div>
         <blockquote id="voiceProfileEvidenceQuote"></blockquote>
         <cite id="voiceProfileEvidenceCitation"></cite>
+        <div class="voice-profile-evidence-actions">
+          <a id="voiceProfileSource" target="_blank" rel="noopener noreferrer" hidden>Volver a la fuente del acta <span aria-hidden="true">↗</span></a>
+        </div>
       </div>
-      <p class="voice-profile-note">Las dimensiones indican presencia temática en los fragmentos disponibles; no miden experiencia, autoridad ni una postura política permanente.</p>
+      <p class="voice-profile-note">Las proporciones de los 14 tópicos NMF se calculan sobre el universo analizable de 9.724 filas; «Otros temas» reúne los 6 componentes no incorporados a los seis ejes principales. Los nombres son glosas auditadas; no miden habilidad, autoridad, influencia ni una postura permanente. La serie H/D/N usa las etiquetas y relevancia canónicas de <code>tabla_maestra.csv</code>.</p>
     </section>
   </div>
 
@@ -297,7 +310,7 @@
         La Reuni&oacute;n
       </h2>
       <p id="stageObjectiveParagraph" data-objective style="font-size: var(--fs-body); color: var(--color-text-primary); font-family: var(--font-display); line-height: var(--lh-normal); text-align: center; max-width: 720px; text-shadow: 0 2px 12px rgba(0,0,0,0.9); margin: 0 20px;">
-        El Banco Central se re&uacute;ne durante el a&ntilde;o <span>a puerta cerrada</span> <br>
+        El Banco Central se re&uacute;ne una vez al mes <span>a puerta cerrada</span> <br>
         para discutir y tomar decisiones de <span>pol&iacute;tica monetaria</span>. <br>
         <span class="objective-acta-line">Cada reuni&oacute;n deja un acta que registra lo que se dijo.</span>
       </p>
@@ -341,16 +354,16 @@
   <!-- Entre el final de La Sala (el texto se va, la estatua queda sola en la
        oscuridad) y la entrada de El Método había ~2 pantallas de vacío: la
        cámara retrocedía y la estatua se hundía en la niebla sin que nada
-       dijera qué estábamos viendo. Este puente nombra el paso: la escena se
-       queda, lo que sale de ella es el acta. Se enciende con scrub sobre su
-       propio tramo y se apaga antes de que entre el titular del Acto IV. -->
+       dijera qué estábamos viendo. El puente ya no lleva texto: es el vuelo
+       de la chispa, que sale de la estatua y aterriza en el punto del kicker
+       del Acto IV, que queda encendido en oro. -->
   <section class="stage-bridge" id="stageBridge" aria-label="De La Sala a El M&eacute;todo">
-    <div class="bridge-hold">
-      <p class="bridge-line" data-bridge>Lo que atraviesa la puerta no es la escena: es el <em>acta</em>.</p>
-    </div>
     <!-- Halo de la chispa: se pega a su posición proyectada mientras cruza
          y es la luz con la que aterriza en el Acto IV. -->
     <div class="herald-bloom" id="heraldBloom" aria-hidden="true"></div>
+    <div class="herald-companion-bloom herald-companion-bloom--neutral" id="heraldCompanionNeutral" aria-hidden="true"></div>
+    <div class="herald-companion-bloom herald-companion-bloom--dovish" id="heraldCompanionDovish" aria-hidden="true"></div>
+    <!-- Moneda de origen de la chispa: pequeña, abajo al centro; de aquí parte el punto. -->
   </section>
 
   <!-- ═══════ Stage — El método (Acto IV) ═══════ -->
@@ -363,185 +376,204 @@
        dos tarjetas del encabezado anunciaban sin demostrar.
        Ahora la sección ABRE con la demostración, siguiendo la maqueta de
        referencia: titular y subtítulo dentro del bloque que se fija, cita
-       con dos marcas (dorado hawkish, azul dovish), panel con dos lecturas
-       editoriales posibles, pie con caption y cuatro etapas. La cita es una
-       intervención REAL del corpus —RPM-2015-11-12, Alberto Naudon Dell'Oro,
-       score −0,002, neutral—; las marcas muestran lecturas editoriales
-       posibles, no una conclusión del modelo. La etiqueta y el score corresponden a la
-       intervención completa. Los tres pasos con evidencia (acta, muestra de
-       referencia, clasificación) siguen debajo, intactos. -->
+       con dos marcas (dorado hawkish, azul dovish), panel con las dos
+       señales, pie con caption y cuatro etapas. La cita es una intervención
+       REAL del corpus que contiene las dos señales —RPM-2015-11-12, Alberto
+       Naudon Dell'Oro, score −0,002, neutral—, no un ejemplo ilustrativo.
+       Los tres pasos con evidencia (acta, muestra de referencia,
+       clasificación) siguen debajo, intactos: la demo enseña el mecanismo,
+       los pasos prueban la escala. -->
   <section class="stage-pipeline" id="stagePipeline" aria-labelledby="pipeTitle">
     <div class="pipe-shell">
 
-      <!-- Demostración: de la frase a lecturas editoriales y al resultado del
-           modelo. Misma estructura que la maqueta de referencia (escenario
-           acotado, cita con DOS marcas, panel de dos lecturas posibles, pie
-           con caption y cuatro etapas). La cita es
-           una intervención REAL del corpus —RPM-2015-11-12, Alberto Naudon
-           Dell'Oro, score −0,002, etiqueta neutral—; las marcas son lecturas
-           editoriales posibles, no clasificaciones independientes de cada
-           fragmento. El escenario es `sticky` y el progreso
-           lo mide un ScrollTrigger con scrub (sin pin: no altera la altura del
+      <!-- Demostración: de la frase a la señal. Misma estructura que la
+           maqueta de referencia (escenario acotado, cita con DOS marcas,
+           panel de dos señales, pie con caption y cuatro etapas), con una
+           diferencia de fondo: la cita es una intervención REAL del corpus
+           que sí contiene las dos señales a la vez —RPM-2015-11-12, Alberto
+           Naudon Dell'Oro, score −0,002, etiqueta neutral—, no un ejemplo
+           ilustrativo. El escenario es `sticky` y el progreso lo mide un
+           ScrollTrigger con scrub (sin pin: no altera la altura del
            documento ni entra en la re-medición de los pins vecinos). Con
            prefers-reduced-motion se muestran los cuatro estados resueltos. -->
       <div class="method-demo" id="methodDemo">
         <div class="demo-stage">
           <header class="pipe-header">
-            <div class="pipe-kicker">Acto IV &middot; El m&eacute;todo</div>
-            <h2 id="pipeTitle">El modelo no lee el acta como un documento.<br>La convierte en <em>se&ntilde;ales exploratorias</em>.</h2>
-            <p class="pipe-lead">Dos lecturas posibles de un mismo texto: el modelo no juzga intenciones; ordena lo que se dijo y devuelve una orientaci&oacute;n exploratoria.</p>
+            <div class="pipe-kicker">Acto IV <span class="herald-dot" id="heraldDot">&middot;</span> El m&eacute;todo</div>
+            <h2 id="pipeTitle">El modelo no lee el acta como un documento.<br>La convierte en <em>se&ntilde;ales</em>.</h2>
+            <p class="pipe-lead">Dos lecturas, un mismo texto: el modelo no juzga intenciones; ordena lo que se dijo y devuelve una orientaci&oacute;n.</p>
           </header>
 
           <div class="demo-frame s0" id="demoFrame">
             <header class="demo-head">
               <span>Una intervenci&oacute;n &middot; Texto real del corpus</span>
-              <span class="demo-tag">Lecturas editoriales + resultado del modelo</span>
+              <span class="demo-tag">Lectura del fragmento</span>
             </header>
 
             <div class="demo-grid">
               <article class="demo-quote">
-                <p class="demo-quote-label">Intervención de acta</p>
+                <p class="demo-quote-label">Fragmento de acta</p>
                 <p class="demo-text">El Gerente de la Divisi&oacute;n Estudios se&ntilde;or Alberto Naudon destaca que, independiente de la mayor o menor estabilidad de las distintas medidas, el mensaje a transmitir es que <mark class="demo-mark demo-mark--hawk">las holguras se han estrechado respecto de dos a&ntilde;os atr&aacute;s</mark> debido a un crecimiento del PIB bajo su potencial, y que el tama&ntilde;o de dichas holguras <mark class="demo-mark demo-mark--dove">no es lo suficientemente grande para generar futuras presiones inflacionarias de importancia</mark>.</p>
-                <p class="demo-quote-note">Intervenci&oacute;n real &middot; Acta RPM-2015-11-12 &middot; modelo: neutral, score &minus;0,002 para la intervenci&oacute;n completa &middot; marcas editoriales &middot; <a href="https://www.bcentral.cl/areas/politica-monetaria/reunion-de-politica-monetaria-rpm#RPM-2015-11-12" target="_blank" rel="noopener noreferrer">ver acta en bcentral.cl <span aria-hidden="true">&nearr;</span></a></p>
+                <p class="demo-quote-note">Intervenci&oacute;n real &middot; Acta RPM-2015-11-12 &middot; score &minus;0,002 &middot; neutral &middot; <a href="https://www.bcentral.cl/areas/politica-monetaria/reunion-de-politica-monetaria-rpm#RPM-2015-11-12" target="_blank" rel="noopener noreferrer">ver acta en bcentral.cl <span aria-hidden="true">&nearr;</span></a></p>
               </article>
 
-              <aside class="demo-signals" aria-label="Lecturas editoriales posibles">
+              <aside class="demo-signals" aria-label="Se&ntilde;ales de la lectura">
                 <div class="demo-signal demo-signal--hawk">
                   <span class="demo-symbol" aria-hidden="true">&uarr;</span>
                   <div>
-                    <h3>Lectura restrictiva posible</h3>
-                    <p>Hawkish &middot; interpretaci&oacute;n editorial</p>
+                    <h3>Holgura que se agota</h3>
+                    <p>Hawkish &middot; presi&oacute;n restrictiva</p>
                   </div>
                 </div>
                 <div class="demo-signal demo-signal--dove">
                   <span class="demo-symbol" aria-hidden="true">&darr;</span>
                   <div>
-                    <h3>Lectura expansiva posible</h3>
-                    <p>Dovish &middot; otra interpretaci&oacute;n editorial</p>
+                    <h3>Presi&oacute;n contenida</h3>
+                    <p>Dovish &middot; lectura expansiva</p>
                   </div>
                 </div>
               </aside>
             </div>
 
             <footer class="demo-foot">
-              <p class="demo-caption" id="demoCaption" aria-live="polite">El pasaje describe holguras y riesgos; las marcas son lecturas editoriales, no una conclusi&oacute;n del modelo.</p>
+              <p class="demo-caption" id="demoCaption" aria-live="polite">El mismo fragmento puede contener se&ntilde;ales que empujan la decisi&oacute;n en direcciones distintas.</p>
               <nav class="demo-steps" id="demoSteps" aria-label="Etapas de la lectura">
-                <button type="button" aria-label="Etapa 1: el fragmento" aria-current="step">01</button>
-                <button type="button" aria-label="Etapa 2: lectura restrictiva posible">02</button>
-                <button type="button" aria-label="Etapa 3: lectura expansiva posible">03</button>
-                <button type="button" aria-label="Etapa 4: resultado del modelo">04</button>
+                <button type="button" aria-label="Etapa 1: el fragmento" aria-current="step">01<i class="demo-step-fill" aria-hidden="true"></i></button>
+                <button type="button" aria-label="Etapa 2: la señal hawkish">02<i class="demo-step-fill" aria-hidden="true"></i></button>
+                <button type="button" aria-label="Etapa 3: la señal dovish">03<i class="demo-step-fill" aria-hidden="true"></i></button>
+                <button type="button" aria-label="Etapa 4: las dos señales">04<i class="demo-step-fill" aria-hidden="true"></i></button>
               </nav>
             </footer>
           </div>
+          <p class="method-demo-note">Demostración conceptual: el resaltado ayuda a leer el fragmento; no es el proceso interno ni la salida de una corrida de inferencia en vivo.</p>
         </div>
       </div>
 
-      <ol class="pipe-steps">
-        <!-- 01 · Fuente -->
+      <ol class="pipe-steps" aria-label="Método y evaluación">
         <li class="pipe-step" data-pipe-step="1">
           <span class="pipe-index" aria-hidden="true">01</span>
           <div class="pipe-body">
-            <div class="pipe-label">Fuente</div>
-            <h3>Las actas, tal como fueron registradas</h3>
-            <p class="pipe-p">El corpus reúne 9.725 intervenciones en 132 reuniones; cada cita conserva fecha, participante, texto y el identificador de su acta para volver a la fuente.</p>
-            <div class="doc-card">
-              <div class="doc-head"><span>Acta &middot; Sesi&oacute;n de Pol&iacute;tica Monetaria</span><span>2007</span></div>
-              <span class="doc-line"><span>&hellip;el alza del IPC sorprendi&oacute; al alza y la lectura de</span></span>
-              <span class="doc-line"><span>inflaci&oacute;n subyacente se mantiene elevada. El riesgo de</span></span>
-              <span class="doc-line"><span>inflaci&oacute;n domina el panorama&hellip;</span></span>
+            <div class="pipe-label">Universo y unidad</div>
+            <h3>Una unidad: la intervención completa</h3>
+            <p class="pipe-p">Se analizan las actas de las Reuniones de Política Monetaria del Banco Central de Chile entre 2005 y 2015. El corpus contiene 9.725 filas brutas de 132 reuniones: 9.724 son analizables para H/D/N y una es no decidible. La etiqueta describe la dirección monetaria doméstica respaldada por el texto; no mide sentimiento ni el resultado económico posterior.</p>
+            <div class="method-flow" id="methodDataFlow" aria-label="Procedencia de las 9.725 intervenciones">
+              <div><strong>7.829</strong><span>predicciones del modelo</span></div>
+              <div><strong>1.596</strong><span>intervenciones en entrenamiento</span></div>
+              <div><strong>299</strong><span>casos evaluables en el conjunto ciego</span></div>
+              <div><strong>1</strong><span>caso no decidible, excluido de la evaluación</span></div>
             </div>
-            <div class="word-meter">
-              <strong id="wordCount">0</strong>
-              <span>palabras en los fragmentos citados</span>
-            </div>
+            <p class="method-footnote">Estas categorías describen la procedencia de los registros; no son cuatro etapas del algoritmo. <a href="https://github.com/joako0o/FASE_2/blob/9848cc75412b5ab06ab75f0c0b23fa7e4e3c5bea/data/README.md" target="_blank" rel="noopener noreferrer">Ver inventario de datos</a>.</p>
           </div>
         </li>
 
-        <!-- 02 · Modelo supervisado -->
         <li class="pipe-step" data-pipe-step="2">
           <span class="pipe-index" aria-hidden="true">02</span>
           <div class="pipe-body">
-            <div class="pipe-label">Modelo supervisado</div>
-            <h3>Un ensamble entrenado con ejemplos</h3>
-            <p class="pipe-p">El modelo combina cinco miembros con etapas de relevancia y postura, usando TF-IDF de palabras y caracteres. Las etiquetas de entrenamiento orientan el modelo; las citas de la pieza son una muestra visual, no ejemplos de consulta.</p>
-            <div class="seed-grid" id="seedGrid" aria-hidden="true"></div>
-            <div class="word-meter" style="margin-top:14px">
-              <strong id="seedCount">0</strong>
-              <span>fragmentos citados en la pieza</span>
+            <div class="pipe-label">Criterio y entrenamiento</div>
+            <h3>La dirección se define por lo que el texto respalda</h3>
+            <p class="pipe-p">Hawkish: subir la tasa, retirar estímulo o respaldar una orientación restrictiva; dovish: bajar la tasa, ampliar el impulso o respaldar una orientación expansiva; neutral: texto evaluable sin dirección respaldada. Un diagnóstico, una comparación con otra opción o una mantención sin sesgo no bastan por sí solos para asignar H o D.</p>
+            <div class="method-class-grid" id="methodMatrix" aria-label="Criterios de etiquetado">
+              <div class="hawkish"><strong>H · Hawkish</strong><span>Subir la tasa, retirar estímulo o respaldar una orientación restrictiva.</span></div>
+              <div class="dovish"><strong>D · Dovish</strong><span>Bajar la tasa, ampliar estímulo o respaldar una orientación expansiva.</span></div>
+              <div class="neutral"><strong>N · Neutral</strong><span>Contenido evaluable sin dirección monetaria respaldada.</span></div>
             </div>
+            <p class="pipe-p method-detail">El modelo se entrenó con 1.596 intervenciones etiquetadas. Las filas de entrenamiento se distribuyen entre cinco miembros; referencias adicionales asistidas por IA fueron validadas por personas. El conjunto evaluado se mantuvo fuera del entrenamiento. <a href="https://github.com/joako0o/FASE_2/blob/9848cc75412b5ab06ab75f0c0b23fa7e4e3c5bea/docs/CODEBOOK.md" target="_blank" rel="noopener noreferrer">Consultar codebook y reglas de decisión</a>.</p>
           </div>
         </li>
 
-        <!-- 03 · Clasificación del modelo -->
         <li class="pipe-step" data-pipe-step="3">
           <span class="pipe-index" aria-hidden="true">03</span>
           <div class="pipe-body">
-            <div class="pipe-label">Clasificaci&oacute;n del modelo</div>
-            <h3>Cada intervenci&oacute;n recibe una se&ntilde;al exploratoria</h3>
-            <p class="pipe-p">El modelo clasifica la intervenci&oacute;n completa y devuelve una orientaci&oacute;n y un <em>score</em> continuo entre &minus;1 y +1: P(H) &minus; P(D). No est&aacute; calibrado. Si la cita es un extracto, el label y el score no se recalculan sobre ese extracto.</p>
-            <div class="frag">&laquo;el riesgo de inflaci&oacute;n domina el panorama&raquo;</div>
-            <div class="verdict-row">
-              <span class="verdict" id="verdictStamp">Hawkish</span>
-              <div class="confidence">
-                <div class="bar"><i id="confBar"></i></div>
-                <div class="cap">score de la intervenci&oacute;n <span id="confVal">0.00</span></div>
-              </div>
+            <div class="pipe-label">El modelo</div>
+            <h3>Dos decisiones de texto; una señal por intervención</h3>
+            <p class="pipe-p">No es una consulta <em>few-shot</em>: el modelo es un ensamble de cinco miembros de regresión logística con características TF‑IDF de palabras y caracteres. Primero estima si la intervención aporta contenido monetario o contexto sustantivo evaluable; luego clasifica su postura.</p>
+            <div class="method-model-flow">
+              <div><span>Etapa A</span><strong>¿Es relevante?</strong><small>Contenido monetario o contexto evaluable</small></div>
+              <span class="method-arrow" aria-hidden="true">→</span>
+              <div><span>Etapa B</span><strong>¿Qué postura respalda?</strong><small>Hawkish · Dovish · Neutral</small></div>
             </div>
-            <div class="pipe-meta">
-              <span class="data-tag hawkish">Hawkish</span>
-              <span class="data-tag dovish">Dovish</span>
-              <span class="data-tag neutral">Neutral</span>
+            <p class="pipe-p method-detail">Si la primera etapa marca una intervención como irrelevante, la salida final es neutral. Cada miembro combina sus dos etapas; las cinco salidas se agregan por voto de pluralidad, con desempate fijo H, D, N. “Irrelevante” es una decisión del filtro de contenido, no una afirmación de neutralidad económica: una intervención neutral sí puede ser relevante.</p>
+            <p class="method-footnote">Las probabilidades internas y el <em>score</em> continuo no están calibrados: sirven como señal descriptiva, no como probabilidad de que el Consejo cambie la TPM. <a href="https://github.com/joako0o/FASE_2/blob/9848cc75412b5ab06ab75f0c0b23fa7e4e3c5bea/docs/METODOLOGIA_Y_BENCHMARK.md#arquitectura-wc600" target="_blank" rel="noopener noreferrer">Especificación técnica y prevención de contaminación</a>.</p>
+          </div>
+        </li>
+
+        <li class="pipe-step" data-pipe-step="4">
+          <span class="pipe-index" aria-hidden="true">04</span>
+          <div class="pipe-body">
+            <div class="pipe-label">Evaluación ciega</div>
+            <h3>¿Qué tan bien reproduce las etiquetas de referencia?</h3>
+            <p class="pipe-p">El artefacto de evaluación reporta 299 intervenciones evaluables de reuniones no vistas durante el entrenamiento. En ese conjunto, el modelo obtuvo 85,6&nbsp;% de exactitud, 0,746 de Macro‑F1 y 0,663 de F1 para las clases direccionales H/D.</p>
+            <div class="method-eval-grid" id="methodEvaluation" aria-label="Métricas de evaluación ciega">
+              <div><strong>85,6&nbsp;%</strong><span>exactitud</span></div>
+              <div><strong>0,746</strong><span>Macro‑F1 · promedio de las tres clases</span></div>
+              <div><strong>0,663</strong><span>F1 H/D · promedio de las clases direccionales</span></div>
             </div>
+            <p class="method-warning"><strong>Límite importante:</strong> el conjunto contiene 234 neutrales, 44 hawkish y solo 21 dovish. El Macro‑F1 da igual peso a cada clase, pero las métricas —en especial la de dovish— tienen una base pequeña. Evalúan concordancia con esas etiquetas de referencia; no prueban que el modelo mida preferencias privadas, causalidad o decisiones futuras. Es un resultado histórico del gold v2; no mide el desempeño de una revisión v3 del criterio de etiquetado. La documentación indica que el test se cerró tras una apertura; no debe tratarse como evaluación externa intacta para ajustar una nueva versión.</p>
+            <p class="method-footnote">Resultados transcritos del artefacto de evaluación ciega del proyecto. <a href="https://github.com/joako0o/FASE_2/blob/9848cc75412b5ab06ab75f0c0b23fa7e4e3c5bea/data/resultados_evaluacion_ciega.json" target="_blank" rel="noopener noreferrer">Ver métricas, soportes y matriz de confusión</a>.</p>
           </div>
         </li>
       </ol>
     </div>
   </section>
 
-  <!-- ═══════ Stage — Portada de Resultados (Acto V) ═══════ -->
-  <!-- Absorbe el antiguo stageCounters (11 años · 132 reuniones · 9.725
-       intervenciones · 55 actores): las dos secciones seguidas repetían la
-       misma rejilla de cifras. Aquí es donde «alcance del corpus» significa
-       algo, porque lo que sigue ya son resultados. -->
+  <!-- ═══════ Acto V — Del panorama anual a las voces ═══════ -->
   <section class="stage-results" id="stageResults" aria-labelledby="resultsTitle">
     <div class="stage-results-inner">
-      <span class="act-kicker">Acto V &middot; Resultados</span>
-      <h2 class="stage-results-title" id="resultsTitle">Una lectura del corpus completo.</h2>
-      <p class="stage-results-lead">Hasta aqu&iacute; viste c&oacute;mo se construye la se&ntilde;al. El siguiente plano describe las 132 reuniones del per&iacute;odo, no los fragmentos citados: <strong data-corpus-stat="neutralPct">91,2&thinsp;%</strong> de las <strong data-corpus-stat="analizables">9.724</strong> intervenciones analizables son neutrales. Las <strong data-corpus-stat="filas">9.725</strong> filas brutas incluyen un caso no decidible, excluido de H/D/N. Primero el plano general por a&ntilde;o, despu&eacute;s las voces y, al final, la vuelta al acta.</p>
+      <span class="act-kicker">Acto V &middot; El pulso del tiempo</span>
+      <h2 class="stage-results-title" id="resultsTitle">La chispa ahora recorre once años.</h2>
+      <p class="stage-results-lead">El método explicó cómo se construye la lectura. Aquí seguimos la orientación monetaria agregada año a año, y luego bajamos del patrón del corpus a las voces y sus reuniones.</p>
       <div class="stage-results-stats" id="resultsStats">
         <div class="stage-results-stat"><strong data-corpus-stat="anios" data-target="11">11</strong><span>a&ntilde;os &middot; 2005&ndash;2015</span></div>
         <div class="stage-results-stat"><strong data-corpus-stat="reuniones" data-target="132">132</strong><span>reuniones</span></div>
-        <div class="stage-results-stat"><strong data-corpus-stat="filas" data-target="9725">9.725</strong><span>intervenciones</span></div>
+        <div class="stage-results-stat"><strong data-corpus-stat="filas" data-target="9725">9.725</strong><span>filas brutas</span></div>
         <div class="stage-results-stat"><strong data-corpus-stat="actores" data-target="55">55</strong><span>actores</span></div>
       </div>
-      <p class="stage-results-note">El an&aacute;lisis H/D/N combina 1.596 etiquetas de entrenamiento, 299 de evaluaci&oacute;n ciega y 7.829 predicciones del modelo; una fila no decidible queda fuera. El <em>score</em> es P(H) &minus; P(D) de la intervenci&oacute;n completa y no est&aacute; calibrado: no es una probabilidad. Las citas muestran extractos; el label y el score no se recalculan sobre el extracto.</p>
+      <p class="stage-results-note">El corpus contiene <strong data-corpus-stat="filas" data-target="9725">9.725</strong> filas brutas: <strong data-corpus-stat="filasValidas" data-target="9724">9.724</strong> analizables para H/D/N y una no decidible. Para etiquetas y relevancia usamos la regla canónica de <code>tabla_maestra.csv</code>: etiquetas de entrenamiento y gold de evaluación; salida del modelo solo en inferencia no etiquetada. Entre las analizables, <strong data-corpus-stat="relevantesAnalizables" data-target="7813">7.813</strong> son relevantes y <strong data-corpus-stat="irrelevantesAnalizables" data-target="1911">1.911</strong> irrelevantes según <code>relevancia_analisis</code>. Las salidas crudas difieren en 68 etiquetas y 10 relevancias y quedan publicadas por separado. El <em>score</em> no está calibrado.</p>
     </div>
-  </section>
 
-  <!-- ═══════ Stage — Orientación por año (Acto V) ═══════ -->
-  <section class="stage-timeline" id="stageTimeline">
-    <div class="timeline-pin-wrapper">
-      <span class="act-kicker">Acto V &middot; El plano general</span>
-      <h2 class="timeline-title" data-timeline-title>Orientaci&oacute;n por a&ntilde;o</h2>
-      <p class="timeline-note" id="timelineNote"></p>
-      <div class="timeline-container" id="timelineContainer"></div>
+    <div class="results-timeline stage-timeline" id="stageTimeline" aria-labelledby="timelineTitle">
+      <div class="timeline-pin-wrapper">
+        <span class="story-connector">Cada año deja una huella</span>
+        <h3 class="timeline-title" id="timelineTitle" data-timeline-title>Orientaci&oacute;n por a&ntilde;o</h3>
+        <p class="timeline-note" id="timelineNote"></p>
+        <div class="timeline-container" id="timelineContainer"></div>
+        <div class="timeline-detail" id="timelineDetail" aria-live="polite" aria-atomic="true" aria-labelledby="timelineSelectedYear">
+          <div class="timeline-detail-controls">
+            <label for="timelineYearSelect">Año</label>
+            <select id="timelineYearSelect" aria-label="Seleccionar año para ver la composición"><option value="2005">2005</option></select>
+          </div>
+          <div class="timeline-detail-heading"><h4 id="timelineSelectedYear"></h4><p id="timelineSelectedSummary"></p></div>
+          <div class="timeline-composition-legend" aria-label="Leyenda de orientación: hawkish dorado, dovish azul y neutral gris.">
+            <span class="timeline-composition-key"><i class="timeline-key-hawkish" aria-hidden="true"></i>Hawkish</span>
+            <span class="timeline-composition-key"><i class="timeline-key-dovish" aria-hidden="true"></i>Dovish</span>
+            <span class="timeline-composition-key"><i class="timeline-key-neutral" aria-hidden="true"></i>Neutral</span>
+          </div>
+          <div class="timeline-composition" id="timelineComposition" role="img" aria-label="Composición anual H/D/N: hawkish es dorado, dovish azul y neutral gris; barras en proporción a las filas H/D/N analizables del año.">
+            <i class="timeline-composition-hawkish" id="timelineHawkish"></i><i class="timeline-composition-dovish" id="timelineDovish"></i><i class="timeline-composition-neutral" id="timelineNeutral"></i>
+          </div>
+          <p class="timeline-share-summary" id="timelineShareSummary" aria-live="polite"></p>
+          <p class="timeline-composition-text" id="timelineCompositionText"></p>
+        </div>
+        <p class="timeline-next">La curva es una señal textual agregada, no la decisión efectiva ni una preferencia individual. Usa los puntos con clic o flechas para revisar la composición anual; después puedes bajar a una voz.</p>
+      </div>
     </div>
   </section>
 
   <!-- ═══════ Stage — Las voces (Acto V) ═══════ -->
   <section class="stage-voices" id="stageVoices" aria-labelledby="voicesTitle">
-    <div class="voices-pin-wrapper">
+    <div class="voice-profile-phase">
+      <div class="voices-pin-wrapper">
       <div class="voices-shell">
         <header class="voices-intro">
-          <div class="voices-kicker">Acto V · Las voces</div>
-          <h2 class="voices-title" id="voicesTitle">Las deliberaciones tambi&eacute;n tienen voces.</h2>
-          <p class="voices-lead">Hasta aqu&iacute; vimos el corpus. Ahora, una lectura por voz: qui&eacute;n participa, en qu&eacute; contextos y qu&eacute; se&ntilde;ales presentan sus intervenciones.</p>
+          <div class="voices-kicker">Acto V &middot; Una voz dentro del conjunto</div>
+          <h2 class="voices-title" id="voicesTitle">El pulso anual también está hecho de voces.</h2>
+          <p class="voices-lead">Elige un consejero, explora el énfasis temático estimado sobre su corpus analizable y baja desde ese perfil a una intervención atribuida y su acta.</p>
         </header>
 
         <div class="voice-explorer" id="voiceExplorer">
           <div class="voice-explorer-head">
-            <span class="voice-explorer-label">Directorio de intervenciones</span>
-            <span class="voice-explorer-meta" id="voiceDirectoryMeta">Voces del corpus</span>
+            <span class="voice-explorer-label">Miembros del Consejo</span>
+            <span class="voice-explorer-meta" id="voiceDirectoryMeta">Elige una voz</span>
           </div>
           <div class="voice-rail" id="voiceRail" role="list" aria-label="Participantes del corpus"></div>
           <div class="voice-rail-hint">Desliza para recorrer las voces</div>
@@ -568,113 +600,19 @@
                 <a class="voice-detail-source" id="voiceDetailSource" target="_blank" rel="noopener noreferrer" hidden>Ver acta en bcentral.cl <span aria-hidden="true">↗</span></a>
               </div>
               <p class="voice-detail-corpus" id="voiceDetailCorpus" hidden></p>
-              <p class="voice-detail-note">La clasificaci&oacute;n describe la orientaci&oacute;n de la intervenci&oacute;n completa; la cita puede ser un extracto. No describe una identidad pol&iacute;tica permanente.</p>
+              <p class="voice-detail-note">La clasificaci&oacute;n describe la orientaci&oacute;n detectada en el fragmento, no una identidad pol&iacute;tica permanente.</p>
             </div>
           </div>
         </div>
       </div>
-    </div>
-  </section>
-
-  <!-- ═══════ Stage — Navegador de actas (Acto V) ═══════ -->
-  <section class="stage-acts" id="stageActs" aria-labelledby="actsTitle">
-    <div class="acts-pin-wrapper">
-      <div class="acts-shell">
-        <header class="acts-intro">
-          <div class="acts-kicker">Acto V · Navegador de actas</div>
-          <h2 class="acts-title" id="actsTitle">De la se&ntilde;al a la fuente</h2>
-          <p class="acts-lead">Encuentra la reunión y abre la intervención que sostiene esta lectura.</p>
-        </header>
-
-        <div class="acts-browser" id="actsBrowser">
-          <aside class="acts-index" aria-label="Índice de actas disponibles">
-            <div class="acts-index-head">
-              <div>
-                <span class="acts-index-label">01 · Elige una reunión</span>
-                <span class="acts-index-meta" id="actsIndexMeta">Actas disponibles: — · — fragmentos</span>
-              </div>
-              <div class="acts-year-control">
-                <label for="actYearFilter">Año</label>
-                <select class="acts-year-filter" id="actYearFilter" aria-label="Filtrar actas por año">
-                  <option value="all">Todos</option>
-                </select>
-              </div>
-            </div>
-            <div class="acts-list" id="actsList" role="list" aria-label="Reuniones de política monetaria"></div>
-          </aside>
-
-          <article class="act-reader" id="actReader" aria-live="polite">
-            <div class="act-reader-head">
-              <div>
-                <div class="act-reader-kicker">02 · Sigue la señal <span>Acta seleccionada</span></div>
-                <h3 class="act-date" id="actDate">—</h3>
-                <div class="act-date-sub" id="actDateSub">—</div>
-              </div>
-              <span class="act-era-badge" id="actEra">—</span>
-            </div>
-
-            <div class="act-facts">
-              <div class="act-fact">
-                <div class="act-fact-label">Señal de la reunión</div>
-                <div class="act-signal-line">
-                  <strong class="act-signal-name" id="actSignalName">—</strong>
-                  <span class="act-signal-count" id="actSignalCount">—</span>
-                </div>
-                <div class="act-signal-track" aria-hidden="true">
-                  <i class="hawkish" id="actHawkishBar"></i><i class="dovish" id="actDovishBar"></i><i class="neutral" id="actNeutralBar"></i>
-                </div>
-              </div>
-              <div class="act-fact">
-                <div class="act-fact-label">Participantes</div>
-                <div class="act-participants" id="actParticipants"></div>
-              </div>
-            </div>
-
-            <div class="act-reading">
-              <span class="act-reading-label">03 · Por qué aparece esta señal</span>
-              <p class="act-signal-explanation" id="actSignalExplanation">Selecciona una intervención para ver qué términos acompañan la señal.</p>
-
-              <div class="act-evidence-heading">
-                <span>04 · Lee la evidencia atribuida</span>
-                <span id="actEvidenceMeta">— fragmentos</span>
-              </div>
-              <div class="act-evidence-grid">
-                <div class="act-evidence-list" id="actEvidenceList" role="list" aria-label="Intervenciones del acta"></div>
-                <div class="act-selected-evidence">
-                  <blockquote class="act-evidence-quote" id="actEvidenceQuote">—</blockquote>
-                  <cite class="act-evidence-citation" id="actEvidenceCitation">—</cite>
-                  <div class="act-evidence-actions">
-                    <button class="act-open-evidence" id="actOpenEvidence" type="button">Leer intervención completa <span aria-hidden="true">↗</span></button>
-                    <a class="act-source-link" id="actSourceLink" target="_blank" rel="noopener noreferrer" hidden>Ver acta en bcentral.cl <span aria-hidden="true">↗</span></a>
-                  </div>
-                </div>
-              </div>
-
-              <div class="act-support-label">Términos que acompañan esta lectura</div>
-              <div class="act-term-network-wrap" aria-label="Relación entre la señal y los términos del fragmento">
-                <svg id="actTermNetwork" viewBox="0 0 520 86" role="img" aria-label="Términos que acompañan la señal del fragmento"></svg>
-              </div>
-              <div class="act-term-list" id="actTermList" aria-label="Términos observados en el acta"></div>
-            </div>
-          </article>
-        </div>
-        <p class="acts-browser-note">La fecha y la atribución vuelven a la fuente disponible. Los términos son una lectura exploratoria de estos extractos; no sustituyen el acta completa.</p>
       </div>
-    </div>
+      </div>
   </section>
 
-  <!-- ═══════ Stage — Cierre ═══════ -->
+  <!-- ═══════ Cierre — volver del perfil a la voz y a la fuente ═══════ -->
   <section class="stage-closing" id="stageClosing">
-    <div class="closing-figure" id="closingFigure" aria-label="Cifras del corpus">
-      <div class="closing-figure-item"><strong data-corpus-stat="filas" data-target="9725">9.725</strong><span>intervenciones</span></div>
-      <div class="closing-figure-item"><strong data-corpus-stat="reuniones" data-target="132">132</strong><span>reuniones</span></div>
-      <div class="closing-figure-item"><strong data-corpus-stat="anios" data-target="11">11</strong><span>a&ntilde;os</span></div>
-      <div class="closing-figure-item"><strong data-corpus-stat="actores" data-target="55">55</strong><span>actores</span></div>
-    </div>
     <p class="closing-text" data-closing>
-      Explorar las palabras de las actas permite volver al contexto de las reuniones:
-      qu&eacute; se dijo a puerta cerrada y c&oacute;mo se distribuyeron las lecturas
-      del modelo entre 2005 y 2015.
+      Una señal abre el mapa; una voz y su acta devuelven la lectura a su contexto.
     </p>
     <div class="closing-quotes">
       <!-- Las dos tarjetas salen de js/data/quotes.js por `id`: hydration en
@@ -691,20 +629,12 @@
       </div>
     </div>
     <p class="closing-source">
-      Datos y método: corpus de 9.725 intervenciones de las actas de Reuniones de Pol&iacute;tica Monetaria publicadas por el Banco Central de Chile (2005&ndash;2015).
-      Los fragmentos citados son extractos del corpus vendorizado; el resto del corpus no se reconstruye ni se transcribe. La trazabilidad usa el identificador de acta; no todos los enlaces profundos fueron verificados.
+      Datos y método: corpus de 9.725 filas brutas (9.724 analizables H/D/N) de las actas de Reuniones de Pol&iacute;tica Monetaria publicadas por el Banco Central de Chile (2005&ndash;2015).
+      Los fragmentos citados son extractos literales de las actas; el resto del corpus no se reconstruye ni se transcribe.
     </p>
     <a href="#hero" class="closing-cta" data-closing>Volver al comienzo &uarr;</a>
   </section>
   </main>
-
-  <footer class="footer">
-    <span>En la sala donde ocurre la pol&iacute;tica monetaria</span>
-    <span class="footer-sep" aria-hidden="true">&middot;</span>
-    <span>Datos: corpus propio &middot; Banco Central de Chile, 2005&ndash;2015</span>
-    <span class="footer-sep" aria-hidden="true">&middot;</span>
-    <span>Licencia ISC</span>
-  </footer>
 
   <div id="debugPanel">
     <div><span class="debug-label">Section:</span> <span class="debug-value" id="debugSection">—</span></div>
@@ -739,7 +669,7 @@
   <!-- quotes.min.js es DERIVADO de js/data/quotes.js (script clásico, define
        window.QUOTES): lo regenera `npm run build:js` y `npm run check` avisa
        si quedó viejo. En el repo se edita siempre el .js. -->
-  <script type="module" src="js/app.js?v=41"></script>
+  <script type="module" src="js/app.js?v=145"></script>
 
 
 </body>

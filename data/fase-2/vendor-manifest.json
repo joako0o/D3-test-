@@ -1,0 +1,302 @@
+{
+  "source": {
+    "repository": "https://github.com/joako0o/FASE_2",
+    "commit": "9848cc75412b5ab06ab75f0c0b23fa7e4e3c5bea",
+    "retrieved_on": "2026-12-27",
+    "archive": "https://codeload.github.com/joako0o/FASE_2/zip/9848cc75412b5ab06ab75f0c0b23fa7e4e3c5bea"
+  },
+  "scope": "CSV/JSON de data/ y resultados/, más los tres documentos de docs/. No incluye modelos .joblib, datos_web ni el README upstream.",
+  "local_files_not_from_upstream": [
+    "README.md",
+    "candidatos-crisis.csv",
+    "candidatos-particulas.csv",
+    "vendor-manifest.json"
+  ],
+  "local_patches": {
+    "docs/CODEBOOK.md": {
+      "reason": "Sustituye espacios finales de Markdown por <br> para conservar el salto sin trailing whitespace.",
+      "upstream_sha256": "c41cebf74ea73e57c48fae2c8606e5b555dc17ff1c65608fcf17d362dbbc39cf"
+    },
+    "docs/METODOLOGIA_Y_BENCHMARK.md": {
+      "reason": "Adapta el enlace a benchmark_modelos.json a la ubicación vendorizada de docs/.",
+      "upstream_sha256": "73f68696de446e4c4158361cc0cb6f14ed1984f9c02fa0f3ac525a84ee8e8f12"
+    }
+  },
+  "files": {
+    "actores_metadata.csv": {
+      "source": "data/actores_metadata.csv",
+      "sha256": "e4c57ff710983ce4f2416289ad788a6ce404c7ac6033ed54d8a472f93f5f34bf",
+      "bytes": 7109
+    },
+    "analisis_factorial.json": {
+      "source": "data/analisis_factorial.json",
+      "sha256": "5a31991659b4af8664222b7ebb023741c3cad68239d51f7e4441ebbc03c8fa44",
+      "bytes": 26071
+    },
+    "benchmark_modelos.csv": {
+      "source": "data/benchmark_modelos.csv",
+      "sha256": "0e94eb1dd87188f6f95a0eadce6797a378c7d2b144030bd124078be9e4820653",
+      "bytes": 3686
+    },
+    "benchmark_modelos.json": {
+      "source": "data/benchmark_modelos.json",
+      "sha256": "5d136ecef404878b08b6e902799762d06d3229900b16977bc4bc0ffc750e158a",
+      "bytes": 12875
+    },
+    "corpus_bcch_2005_2015.csv": {
+      "source": "data/corpus_bcch_2005_2015.csv",
+      "sha256": "6ecf9cc07c2200e75acb6aa73d978e72e5a7aa45d03af16da5d8f913f1c436ac",
+      "bytes": 14178394
+    },
+    "entrenamiento_wc600.csv": {
+      "source": "data/entrenamiento_wc600.csv",
+      "sha256": "573bea960318d4e1a58cb92f69f93708385ac0166570c2be7cada01f2063d0a2",
+      "bytes": 3469897
+    },
+    "evaluacion_ciega_gold.csv": {
+      "source": "data/evaluacion_ciega_gold.csv",
+      "sha256": "7bed0b10c13d94e3b54d85f3f6ab7c6da6686c0e2fb9212ebd88efad1879b9d4",
+      "bytes": 1029705
+    },
+    "manifest.json": {
+      "source": "data/manifest.json",
+      "sha256": "68bb5a1d1677a2f7e40aab2153ef761e73aa23230ba5dc50b5339d0e8f8b4572",
+      "bytes": 2325
+    },
+    "predicciones_evaluacion_ciega.csv": {
+      "source": "data/predicciones_evaluacion_ciega.csv",
+      "sha256": "919b3d0b1b4b5a79f8e492c0889989ae7ed0a8d6c7ac0148c9fcce98f556d0db",
+      "bytes": 41942
+    },
+    "resultados_evaluacion_ciega.json": {
+      "source": "data/resultados_evaluacion_ciega.json",
+      "sha256": "1aadd083a4c411de021a0160251c06c13c9fa79ca1e576658c60c13b21784f55",
+      "bytes": 26640
+    },
+    "revision_votos_actores.csv": {
+      "source": "data/revision_votos_actores.csv",
+      "sha256": "99129ef26144683c1fb4a728160fac46f3517679e6e0c791db5ae1e5c4a80f8f",
+      "bytes": 6235
+    },
+    "resultados/analisis_descriptivo/acuerdo_consejo_por_reunion.csv": {
+      "source": "resultados/analisis_descriptivo/acuerdo_consejo_por_reunion.csv",
+      "sha256": "3b751c8365f3efc9f84126cbae6a287d244ad12dfd3fb05aeba7cc07e64f72a1",
+      "bytes": 361759
+    },
+    "resultados/analisis_descriptivo/asignacion_topicos_modelo_nmf.csv": {
+      "source": "resultados/analisis_descriptivo/asignacion_topicos_modelo_nmf.csv",
+      "sha256": "5f8fca04191c101228a864192ce46eaf022db09315dcfe259b4e6561004053e8",
+      "bytes": 3688801
+    },
+    "resultados/analisis_descriptivo/auditoria_nombres_topicos_nmf.csv": {
+      "source": "resultados/analisis_descriptivo/auditoria_nombres_topicos_nmf.csv",
+      "sha256": "5adfc949523de56aa7a569b5d988332aa7105645bbcf911ecf67c9e0049166d5",
+      "bytes": 20176
+    },
+    "resultados/analisis_descriptivo/base_votos_acta_actor.csv": {
+      "source": "resultados/analisis_descriptivo/base_votos_acta_actor.csv",
+      "sha256": "b0c1fbb62b5aa45340da5cfdd2d65bc86c3290f7a9398e2aca0205e04c1c34a1",
+      "bytes": 4447524
+    },
+    "resultados/analisis_descriptivo/comparacion_consejeros.csv": {
+      "source": "resultados/analisis_descriptivo/comparacion_consejeros.csv",
+      "sha256": "5d6cbdd0636af06cd504deaeab70d213298b607f9e2ea30aec1adc83d7f296de",
+      "bytes": 14530
+    },
+    "resultados/analisis_descriptivo/consejeros_por_reunion.csv": {
+      "source": "resultados/analisis_descriptivo/consejeros_por_reunion.csv",
+      "sha256": "f2eb0db6f3d2dacb351e20afcce3b6a648aa66323cc51f36fa2b5774aafe4fe6",
+      "bytes": 211036
+    },
+    "resultados/analisis_descriptivo/contraste_nmf.csv": {
+      "source": "resultados/analisis_descriptivo/contraste_nmf.csv",
+      "sha256": "d8d6cbea2ea5603ab3593edc863aa7055546592fea46bb0ec1a4c199c4bb38cf",
+      "bytes": 3811
+    },
+    "resultados/analisis_descriptivo/evolucion_topicos_modelo_anual.csv": {
+      "source": "resultados/analisis_descriptivo/evolucion_topicos_modelo_anual.csv",
+      "sha256": "d36b93e38be2d23ea60be1e2308719d572c5766f5a15a93dff86a08d49636ab9",
+      "bytes": 9034
+    },
+    "resultados/analisis_descriptivo/evolucion_topicos_modelo_metodo.json": {
+      "source": "resultados/analisis_descriptivo/evolucion_topicos_modelo_metodo.json",
+      "sha256": "a37664e715325d4788c88be987ae5fa9e2f7c550084a680d1a4a2938bdaad361",
+      "bytes": 820
+    },
+    "resultados/analisis_descriptivo/evolucion_topicos_modelo_por_reunion.csv": {
+      "source": "resultados/analisis_descriptivo/evolucion_topicos_modelo_por_reunion.csv",
+      "sha256": "fc2a08b4050b2b700f4f48de09bcdbd973ce60703b0a57943156e27f4b33099f",
+      "bytes": 141138
+    },
+    "resultados/analisis_descriptivo/evolucion_topicos_modelo_resumen.csv": {
+      "source": "resultados/analisis_descriptivo/evolucion_topicos_modelo_resumen.csv",
+      "sha256": "9e8e7c1b5614e90ec9c15643851bb402260637e73621efbb82f4e94ea1ced3f4",
+      "bytes": 1091
+    },
+    "resultados/analisis_descriptivo/indices_actor_por_anio.csv": {
+      "source": "resultados/analisis_descriptivo/indices_actor_por_anio.csv",
+      "sha256": "5c3de625f204ad119174b7041aa25891e720a634d64a920ba5b77422bd9f064d",
+      "bytes": 31580
+    },
+    "resultados/analisis_descriptivo/indices_por_actor.csv": {
+      "source": "resultados/analisis_descriptivo/indices_por_actor.csv",
+      "sha256": "32b2864d24d11aa6fcb6b8ff80420b71896ee4ed2fb206d20e03625f1bdd2e8f",
+      "bytes": 7359
+    },
+    "resultados/analisis_descriptivo/indices_por_anio.csv": {
+      "source": "resultados/analisis_descriptivo/indices_por_anio.csv",
+      "sha256": "ffa63af1e3e678b89c5ae515d4fe00280613958371d1d2df8aa45d8b77995cbc",
+      "bytes": 1944
+    },
+    "resultados/analisis_descriptivo/indices_por_reunion.csv": {
+      "source": "resultados/analisis_descriptivo/indices_por_reunion.csv",
+      "sha256": "86b3445daed9a522427054de23bff71eb90925f9c6387a19cdcf1aad06d0656c",
+      "bytes": 20932
+    },
+    "resultados/analisis_descriptivo/indices_por_tipo_y_actor.csv": {
+      "source": "resultados/analisis_descriptivo/indices_por_tipo_y_actor.csv",
+      "sha256": "64ee209c8ee4f8f361100ee0a64f767d3f6f2f3627611fee8b1c25a6fe6b28ad",
+      "bytes": 8777
+    },
+    "resultados/analisis_descriptivo/manifest.json": {
+      "source": "resultados/analisis_descriptivo/manifest.json",
+      "sha256": "516563179c41f4693d523e173b9f61315de9e0bca586da4fb2b8afdb8954fcf7",
+      "bytes": 4523
+    },
+    "resultados/analisis_descriptivo/orientacion_actor.csv": {
+      "source": "resultados/analisis_descriptivo/orientacion_actor.csv",
+      "sha256": "25c336a3c9607708829bcd33b1af77393e094555fc1a970ff61bac34eb11e3d3",
+      "bytes": 22281
+    },
+    "resultados/analisis_descriptivo/orientacion_actor_anio.csv": {
+      "source": "resultados/analisis_descriptivo/orientacion_actor_anio.csv",
+      "sha256": "9acb4364af5eab5b64c22a3df51953c4c6702125812859ef9e46bf91b313fde3",
+      "bytes": 93066
+    },
+    "resultados/analisis_descriptivo/orientacion_anio.csv": {
+      "source": "resultados/analisis_descriptivo/orientacion_anio.csv",
+      "sha256": "b5af6a0a9ee7dec588eed2e6947b08b1213657f4fc8f42fe4f979e8da83ab88f",
+      "bytes": 5637
+    },
+    "resultados/analisis_descriptivo/orientacion_reunion.csv": {
+      "source": "resultados/analisis_descriptivo/orientacion_reunion.csv",
+      "sha256": "7a88f08223f09382cbac1bbe65c445db70161dc441405b88edfcf227b01fa548",
+      "bytes": 60135
+    },
+    "resultados/analisis_descriptivo/radar_tematico_actores.csv": {
+      "source": "resultados/analisis_descriptivo/radar_tematico_actores.csv",
+      "sha256": "39d578cdf3c524c69f48dd995b8e6d996f754f5ddaf537481a247cd901b066fe",
+      "bytes": 62014
+    },
+    "resultados/analisis_descriptivo/radar_tematico_actores_ancho.csv": {
+      "source": "resultados/analisis_descriptivo/radar_tematico_actores_ancho.csv",
+      "sha256": "42efb7f32a81bd8696529bea8e239eb6652707dc501955b0b8005255277a81ed",
+      "bytes": 3722
+    },
+    "resultados/analisis_descriptivo/radar_tematico_metodo.json": {
+      "source": "resultados/analisis_descriptivo/radar_tematico_metodo.json",
+      "sha256": "817207401618f3d712f1b38bef5d0939a1dbc4e7d47eed76e768723aeea75bb9",
+      "bytes": 1618
+    },
+    "resultados/analisis_descriptivo/resumen.json": {
+      "source": "resultados/analisis_descriptivo/resumen.json",
+      "sha256": "bae2e815496074d1bf344e73bb0aeb380312c2218d943cd5ded25f2b4005e679",
+      "bytes": 1740
+    },
+    "resultados/analisis_descriptivo/segmentacion_nmf_benchmark.csv": {
+      "source": "resultados/analisis_descriptivo/segmentacion_nmf_benchmark.csv",
+      "sha256": "84dba3cf429f6e152f607a43e9394035f1681b167935b134698e5e0d31e82bd5",
+      "bytes": 2232
+    },
+    "resultados/analisis_descriptivo/segmentacion_nmf_k6_topicos.csv": {
+      "source": "resultados/analisis_descriptivo/segmentacion_nmf_k6_topicos.csv",
+      "sha256": "31f33b28551f2ac131701571ba9aac7cf1c017ab7dc20fc9733143e8ee46ac4d",
+      "bytes": 2012
+    },
+    "resultados/analisis_descriptivo/segmentacion_nmf_seleccion.json": {
+      "source": "resultados/analisis_descriptivo/segmentacion_nmf_seleccion.json",
+      "sha256": "c5a65773ff03d8cee595977d2988d43a30eefe86aaac12ae528a7ac01681f6fa",
+      "bytes": 2105
+    },
+    "resultados/analisis_descriptivo/segmentacion_nmf_unidades.csv": {
+      "source": "resultados/analisis_descriptivo/segmentacion_nmf_unidades.csv",
+      "sha256": "509e4bf17525b9f6b8d77654799e14feecb1de5f6b589752ac823fd6e29a6cf6",
+      "bytes": 815
+    },
+    "resultados/analisis_descriptivo/tabla_maestra.csv": {
+      "source": "resultados/analisis_descriptivo/tabla_maestra.csv",
+      "sha256": "20970b5653b8c2cc2d2435cc17b687349fd137401cf6b934be469b2a1f62ebd8",
+      "bytes": 3970085
+    },
+    "resultados/analisis_descriptivo/topicos_modelo_metodo.json": {
+      "source": "resultados/analisis_descriptivo/topicos_modelo_metodo.json",
+      "sha256": "bec3c752b19313822eb60bd9ff15bf0b6d56820844bd242fd7ebdf8d98eb0a59",
+      "bytes": 763
+    },
+    "resultados/analisis_descriptivo/topicos_modelo_nmf.csv": {
+      "source": "resultados/analisis_descriptivo/topicos_modelo_nmf.csv",
+      "sha256": "db9e50253414714076d691d0cdd8baf2c4fb25d1f01236186c5d7e917d0ee5f4",
+      "bytes": 6536
+    },
+    "resultados/analisis_descriptivo/topicos_modelo_por_actor.csv": {
+      "source": "resultados/analisis_descriptivo/topicos_modelo_por_actor.csv",
+      "sha256": "e1a84aea26ef895435e79f59c0b6cb8d927e2b9a9fb6163d58ac9b667ab04ba7",
+      "bytes": 60562
+    },
+    "resultados/analisis_descriptivo/topicos_modelo_por_anio.csv": {
+      "source": "resultados/analisis_descriptivo/topicos_modelo_por_anio.csv",
+      "sha256": "67cd3286ae85be1fece51e609c23c93133e5121c6d768b7412eca8d8d89055c3",
+      "bytes": 9399
+    },
+    "resultados/analisis_descriptivo/topicos_modelo_por_reunion.csv": {
+      "source": "resultados/analisis_descriptivo/topicos_modelo_por_reunion.csv",
+      "sha256": "52664dcda4b52dafc36ef693569c0fb6cc2b48dc3a2c4889266596706d19f356",
+      "bytes": 158634
+    },
+    "resultados/analisis_descriptivo/variacion_anual_por_actor.csv": {
+      "source": "resultados/analisis_descriptivo/variacion_anual_por_actor.csv",
+      "sha256": "d83a57b345d25848643b81bcaeca5b115a77b2a3db30e18cb03bbe377664370c",
+      "bytes": 6699
+    },
+    "resultados/analisis_descriptivo/vocabulario_distintivo_por_actor.csv": {
+      "source": "resultados/analisis_descriptivo/vocabulario_distintivo_por_actor.csv",
+      "sha256": "5870261d9eff21ff8e03059451490a9f2bc15356ee946ddd8bb7a75a63d307f8",
+      "bytes": 57135
+    },
+    "resultados/analisis_descriptivo/vocabulario_frecuente_por_actor.csv": {
+      "source": "resultados/analisis_descriptivo/vocabulario_frecuente_por_actor.csv",
+      "sha256": "115dcb77a803bb4a5ed6383a7ad6a854b674cafe1cd1c04d63a1b599fc9157df",
+      "bytes": 25060
+    },
+    "resultados/clasificacion_wc600_9725.csv": {
+      "source": "resultados/clasificacion_wc600_9725.csv",
+      "sha256": "5382a00b92362e44d2d8e492d7080ffe6c1756a4d22c496dbcac8bf22ebb9ed8",
+      "bytes": 3339477
+    },
+    "resultados/manifest.json": {
+      "source": "resultados/manifest.json",
+      "sha256": "70463f9368bd5b1b8fec86efc6d9b22d0f60f9c7f4ef39df7bfe22108db5755a",
+      "bytes": 227
+    },
+    "resultados/resumen_clasificacion.json": {
+      "source": "resultados/resumen_clasificacion.json",
+      "sha256": "c8bcd902077d459f9a2206c88174c8b2cae4ec989e685dc06c100655272e526a",
+      "bytes": 2245
+    },
+    "docs/CODEBOOK.md": {
+      "source": "docs/CODEBOOK.md",
+      "sha256": "60c9eee7fa88e63afefb2e86f8c4914f32ec4a9afe5203ad69fd59d72ac9a384",
+      "bytes": 7695
+    },
+    "docs/METODOLOGIA_Y_BENCHMARK.md": {
+      "source": "docs/METODOLOGIA_Y_BENCHMARK.md",
+      "sha256": "74622fa97abcfc3e44c4e46581aaf672fdcc998daf7786aab3d4331605fddef3",
+      "bytes": 26003
+    },
+    "docs/RESULTADOS_LIMITACIONES.md": {
+      "source": "docs/RESULTADOS_LIMITACIONES.md",
+      "sha256": "9c8c9a0fcf48b4cd13f7c1c4d91d0c193f6180b08280ca7a0e2df6bac86e100a",
+      "bytes": 5321
+    }
+  }
+}

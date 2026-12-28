@@ -320,8 +320,8 @@ checks.push([
    secciones con contenido en el DOM. */
 checks.push([`d3 cargado a pedido: ${w.d3 ? 'ok' : 'NO'}`, !!w.d3]);
 checks.push([
-  `navegador de actas construido (${w.document.querySelectorAll('#actsList .act-list-item').length} actas)`,
-  w.document.querySelectorAll('#actsList .act-list-item').length > 0,
+  'explorador por reunión retirado del DOM',
+  !w.document.querySelector('#actsList') && !w.document.querySelector('#stageActs'),
 ]);
 checks.push([
   `línea de tiempo construida (${w.document.querySelectorAll('#timelineContainer *').length} nodos)`,
@@ -330,6 +330,12 @@ checks.push([
 
 checks.push(['skip link', !!$('.skip-link')]);
 checks.push(['canvas con texto alternativo', !!$('#canvas[aria-label]')]);
+const methodSteps = w.document.querySelectorAll('#stagePipeline .pipe-step[data-pipe-step]').length;
+checks.push([`Acto IV: ${methodSteps} pasos metodológicos`, methodSteps === 4]);
+checks.push([
+  'evaluación y advertencia presentes en Acto IV',
+  !!$('#methodEvaluation') && !!$('#stagePipeline .method-warning'),
+]);
 /* jsdom, con los scripts activos, deja el contenido de <noscript> como texto
    plano: hay que mirar el texto, no consultarlo con querySelector. */
 const noscript = [...w.document.querySelectorAll('noscript')].map((n) => n.textContent).join(' ');
