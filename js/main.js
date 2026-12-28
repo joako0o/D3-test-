@@ -8,6 +8,7 @@
  * js/core/ y el código no usado en js/legacy/.
  *
  * Ver README.md > "Como se trabaja en este repo" antes de anadir codigo.
+ * (El ?v= de app.js se sube solo en scripts/build-js.mjs; no tocar a mano.)
  */
 
 import * as THREE from 'three';
@@ -5803,3 +5804,4 @@ onDeferredBootDone(scheduleRefreshLayout);
   };
   tick();
 })();
+
