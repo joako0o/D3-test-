@@ -31,8 +31,10 @@ npm run format:check # Prettier sobre scripts/, tools/ y los JSON (format → lo
 npm test             # tests unitarios (node:test): período, taxonomía, eje de citas
 ```
 
-La integración continua (`.github/workflows/ci.yml`) corre `npm ci`, lint,
-formato, tests, build y `npm run check` en cada push a `main` y en cada PR.
+La integración continua está lista para activar: `docs/ci-github-actions.yml`
+es el workflow completo (corre `npm ci`, lint, formato, tests, build y
+`npm run check` en cada push a `main` y en cada PR); para encenderlo basta
+copiarlo a `.github/workflows/ci.yml` desde la web de GitHub.
 
 `npm run check` necesita las dependencias de desarrollo una sola vez
 (`npm install`).
@@ -103,7 +105,7 @@ Cinco capas. La regla es que cada una solo puede depender de las de arriba.
 
 | Capa | Dónde | Qué es |
 |---|---|---|
-| **Datos** | `js/data/quotes.js`, `js/data/corpus.js` | Las 99 citas (`window.QUOTES`) y el resumen del corpus completo (`window.CORPUS`). Scripts clásicos generados; no se editan a mano. |
+| **Datos** | `js/data/quotes.js`, `js/data/corpus.js` | Las 99 citas (`window.QUOTES`) y el resumen y agregados del corpus analizable (`window.CORPUS`). Scripts clásicos generados; no se editan a mano. |
 | **Configuración** | `js/core/config.js` | Todos los números de la escena. Ni una línea de lógica. |
 | **Funciones puras** | `js/data/topics.js`, `js/core/utils.js` | Sin DOM, sin Three.js. Testables tal cual. |
 | **Entorno** | `js/core/viewport.js` | El tamaño del lienzo. Lee el DOM, nada más. |
@@ -139,7 +141,7 @@ Cinco capas. La regla es que cada una solo puede depender de las de arriba.
 │   │   └── build-door.js     · puerta BCCh procedural: respaldo si el GLB no carga (port del .py de Blender)
 │   ├── data/
 │   │   ├── quotes.js         · las 99 citas (dato, no código; <script> clásico)
-│   │   ├── corpus.js         · resumen del corpus completo (window.CORPUS; lo genera scripts/build-web-corpus.py)
+│   │   ├── corpus.js         · resumen y agregados analizables (window.CORPUS; lo genera scripts/build-web-corpus.py)
 │   │   └── topics.js         · taxonomía temática + normalización de texto (puro)
 │   ├── sections/             · una sección de scrollytelling por archivo
 │   │   ├── act-browser.js      · "Navegador de actas"
@@ -623,8 +625,9 @@ lector pueda tocar nada (TBT).
    dos, con una dispersión enorme entre corridas). El `await` está acotado a
    100 ms, así que el peor caso es ese: la pinta anticipada se gana o no, pero
    nunca se paga más.
-3. **Las tres secciones de datos se construyen después de la primera pinta**
-   (`js/core/deferred-boot.js`): navegador de actas, voces y línea de tiempo. Son ~1.500 nodos que
+3. **Las secciones de datos se construyen después de la primera pinta**
+   (`js/core/deferred-boot.js`): voces y línea de tiempo (hasta 2026-12 también
+   el explorador por reunión, retirado entonces del recorrido). Son nodos que
    nadie ve en la portada. La cola es FIFO —el orden en que se crean los
    ScrollTrigger es parte del contrato—, corre una tarea por hueco y la cortina
    de carga **no se levanta hasta que están listas**.
@@ -678,11 +681,12 @@ real (o con `npm run lh -- --origin=<origen>`).
 ### Dos cosas que aparecieron al medir
 
 - **El CLS no era de las fuentes.** Instrumentando `layout-shift` con sus
-  `sources` salió un salto de 0,029 a los 7,8 s protagonizado por `.acts-shell`:
-  el `scrollIntoView` del navegador de actas mueve el DOCUMENTO, no solo la
-  lista, y al construirse la sección después nadie lo devolvía a la portada (el
-  `load` de `main.js` lo hacía antes, por casualidad). Ahora mueve solo el scroll
-  interno de la lista. CLS local: 0,029 → 0,0001.
+  `sources` salió un salto de 0,029 a los 7,8 s protagonizado por `.acts-shell`
+  del entonces navegador de actas (sección retirada en 2026-12): su
+  `scrollIntoView` movía el DOCUMENTO, no solo la lista, y al construirse
+  después nadie lo devolvía a la portada. La lección sigue vigente para las
+  secciones diferidas que quedan: el scroll interno de un panel no debe
+  mover el documento. CLS local: 0,029 → 0,0001.
 - **Una sección no puede construirse con la cortina ya levantada.** La cola
   espera huecos para no competir con el arranque del 3D, pero cuando los GLB
   terminan pasa a modo apuro (`flushDeferredBoot()`) y la cortina espera a
@@ -1027,7 +1031,7 @@ El orden sigue el arco de `docs/NARRATIVA.md` (actos I–V):
 2. **Acto II — La Reunión** (`stageObjective`): qué es una RPM, de ahí sale un acta.
 3. **Acto III — La Sala** (`stageRoom`): el acta contiene más de lo que creemos.
 4. **Acto IV — El Método** (`stagePipeline`): la idea y las dos señales (hawkish / dovish) en el encabezado y tres pasos verticales (fuente, criterio y ejemplos, clasificación guiada). En flujo normal, sin pin.
-5. **Acto V — Resultados** (`stageResults`): portada con las cifras del corpus (11 años, 132 reuniones, 9.725 intervenciones, 55 actores) y el alcance de lo que se mide; **orientación por año** (`stageTimeline`, una sola serie: tono anual del corpus completo); **las voces** (`stageVoices`, con el retrato del consejero en el corpus y el perfil temático) y **navegador de actas** (`stageActs`).
+5. **Acto V — Resultados** (`stageResults`): portada con las cifras del corpus (11 años, 132 reuniones, 9.725 filas brutas y 9.724 analizables, 55 actores) y el alcance de lo que se mide; **orientación por año** (`stageTimeline`, una sola serie: tono anual del corpus analizable); **las voces** (`stageVoices`, con el retrato del consejero en el corpus y el perfil temático) y **evidencia compacta de actas** (`stageActs`).
 6. **Cierre** (`stageClosing`): cifras, dos citas reales del corpus, fuente y vuelta al comienzo.
 
 El orden del DOM no es estético: `cameraChoreographyStops` (`js/main.js`), la
@@ -1040,15 +1044,18 @@ El corpus son las actas de las reuniones de política monetaria (RPM) del Banco
 Central de Chile entre **2005 y 2015**: **132 reuniones**, **9.725
 intervenciones**, **55 actores**. Son registros institucionales, no
 transcripciones estenográficas: las actas resumen lo que se dijo, y la pieza no
-reconstruye ni transcribe el resto. Los resultados se calculan sobre ese
-corpus completo; `js/data/quotes.js` es una **capa visual de fragmentos
-citados** (33 hawkish, 33 dovish, 33 neutral) con `id`, `meeting_id` y
-`source` (enlace a la RPM original). Ese número no se anuncia como el tamaño
-de la muestra: es lo que se cita para ilustrar cada señal.
+reconstruye ni transcribe el resto. Las series H/D/N y los perfiles NMF se
+calculan sobre las **9.724 filas analizables**; las 9.725 filas brutas conservan
+la fila no decidible como registro de procedencia. Las etiquetas y la
+relevancia canónica siguen `tabla_maestra.csv`; la predicción cruda se publica
+por separado. `js/data/quotes.js` es una **capa visual de fragmentos citados**
+(33 hawkish, 33 dovish, 33 neutral) con `id`, `meeting_id` y `source` (enlace a
+la RPM original). Ese número no se anuncia como el tamaño de la muestra: es lo
+que se cita para ilustrar cada señal.
 
-- Corpus bruto: `data/fase-2/corpus_bcch_2005_2015.csv` (con celdas entrecomilladas con saltos de línea: son 16.237 líneas físicas para 9.725 filas reales). Copia vendorizada del repositorio de análisis (commit `9848cc7`); ver `data/fase-2/README.md`. La pieza no publica enlaces al repositorio de origen.
+- Corpus bruto: `data/fase-2/corpus_bcch_2005_2015.csv` (con celdas entrecomilladas con saltos de línea: son 16.237 líneas físicas para 9.725 filas reales). Copia vendorizada del repositorio de análisis (commit `9848cc7`); ver `data/fase-2/README.md`. La interfaz enlaza a archivos de ese commit; esto no equivale a validar externamente cada enlace BCCh.
 - Citas de la pieza: `js/data/quotes.js`, **generado** por `python3 scripts/build-particle-quotes.py` (no se edita a mano).
-- Capa de corpus completo: `js/data/corpus.js` (`window.CORPUS`: 11 años, 132 reuniones y 55 perfiles con radar y temas), **generado** por `python3 scripts/build-web-corpus.py` desde los CSV de `data/fase-2/`. Es la fuente de la portada de Resultados, de la serie anual de la línea de tiempo, del retrato del consejero en «Las voces» y de la muestra de referencia de El método.
+- Capa de corpus y agregaciones: `js/data/corpus.js` (`window.CORPUS`: 11 años, 132 reuniones y 55 perfiles con radar y temas), **generado** por `python3 scripts/build-web-corpus.py` desde los CSV de `data/fase-2/`. Distingue las 9.725 filas brutas de las 9.724 analizables y conserva por separado la predicción cruda. Es la fuente de la portada de Resultados, de la serie anual de la línea de tiempo, del retrato del consejero en «Las voces» y de la muestra de referencia de El método.
 - El período vive en un solo sitio: `js/core/period.js` (`PERIOD_START`, `PERIOD_END`, `PERIOD_YEARS`, `PERIOD_LABEL`).
 - Advertencias que el copy repite (vienen de `window.CORPUS.advertencias`): el `score` del modelo **no está calibrado**; H/D/N describen evidencia textual, no identidad política; el radar mide énfasis relativo, no habilidad; asociación no implica causalidad.
 
