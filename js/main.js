@@ -172,9 +172,42 @@ const loadEl = document.getElementById('load');
    warmUpScene() —que cede el hilo programa a programa— y el compositor
    queda libre para animar la moneda. */
 let curtainUp = false;
+let webglFallback = false;
 function liftCurtain() {
   curtainUp = true;
-  if (loadEl) loadEl.classList.add('hidden');
+  if (!loadEl) return;
+  if (!webglFallback) {
+    loadEl.classList.add('hidden');
+    return;
+  }
+  /* Sin WebGL la cortina no se esconde: se convierte en una franja compacta
+     superior. Así el aviso sigue visible y el relato queda debajo, sin tocar
+     las animaciones ni el layout de las secciones. */
+  loadEl.classList.remove('hidden');
+  loadEl.style.cssText = [
+    'position: absolute',
+    'inset: 0 0 auto',
+    'z-index: 100',
+    'display: flex',
+    'flex-direction: row',
+    'align-items: center',
+    'justify-content: center',
+    'gap: 0',
+    'padding: 12px 20px',
+    'background: rgba(10, 14, 26, 0.96)',
+    'opacity: 1',
+    'pointer-events: none',
+  ].join(';');
+}
+function showWebGLFallback() {
+  webglFallback = true;
+  if (canvas) canvas.style.display = 'none';
+  if (loadEl) {
+    loadEl.classList.remove('hidden');
+    loadEl.setAttribute('role', 'status');
+    loadEl.setAttribute('aria-live', 'polite');
+    loadEl.innerHTML = '<span style="opacity:.9;text-transform:none;letter-spacing:.02em">Tu dispositivo no soporta WebGL. Se muestra una versi&oacute;n simplificada.</span>';
+  }
 }
 const haloWrap = document.getElementById('haloWrap');
 const objectReflection = document.getElementById('objectReflection');
@@ -333,7 +366,7 @@ let perfAvgMs = 0;
 }
 
 if (!renderer) {
-  loadEl.innerHTML = '<span style="opacity:.9">Tu dispositivo no soporta WebGL. Se muestra una versi&oacute;n simplificada.</span>';
+  showWebGLFallback();
 }
 
 // WebGL context loss handler
@@ -923,7 +956,9 @@ manager.onLoad = () => {
      `finally` y no `then` para que un fallo no deje la cortina puesta. */
   Promise.all([warmUpScene(), deferredBootDone()]).finally(() => {
     setTimeout(() => {
-      if (renderer) liftCurtain();
+      /* Con WebGL se levanta la cortina; sin WebGL liftCurtain la convierte
+         en el aviso compacto y deja visible el relato simplificado. */
+      liftCurtain();
       armAdaptive(); // el arranque ya no contamina la muestra de fps
     }, 300);
   });
@@ -932,13 +967,16 @@ manager.onError = (url) => console.warn('Error cargando recurso:', url);
 
 // Loading timeout - show helpful message if loading takes too long
 setTimeout(() => {
-  if (loadEl && !loadEl.classList.contains('hidden')) {
+  /* El aviso de fallback no es un timeout de red: no debe reemplazarse. */
+  if (renderer && loadEl && !loadEl.classList.contains('hidden')) {
     loadEl.innerHTML = '<span style="opacity:.9">La carga est&aacute; tomando m&aacute;s tiempo del esperado. Verifique su conexi&oacute;n a internet.</span>';
   }
 }, 15000);
 /* Red de seguridad: si a los 30s nada terminó de cargar, liberar la página igual.
    (Antes el overlay bloqueaba la página para siempre si un GLB fallaba.) */
 setTimeout(() => {
+  /* Sin WebGL liftCurtain mantiene el aviso y revela el contenido; con WebGL
+     cumple la función original de liberar la página si algo no termina. */
   if (loadEl && !loadEl.classList.contains('hidden')) liftCurtain();
   armAdaptive(); // si los GLB no llegan, el adaptable igualmente vigila
 }, 30000);
@@ -983,9 +1021,13 @@ loader.load('monedav5-draco.glb', (gltf) => {
   });
   coin.add(model);
 }, undefined, (err) => {
-  console.error('Error cargando GLB:', err);
-  loadEl.innerHTML = '<span style="opacity:.9">No se pudo cargar la moneda</span>';
-  setTimeout(liftCurtain, 1200);
+  /* Sin renderer el GLB no se usa: no sustituir el aviso de fallback por un
+     error de moneda ni programar una segunda cortina que lo oculte. */
+  if (renderer) {
+    console.error('Error cargando GLB:', err);
+    loadEl.innerHTML = '<span style="opacity:.9">No se pudo cargar la moneda</span>';
+    setTimeout(liftCurtain, 1200);
+  }
 });
 
 /* ────────────────────────────────
