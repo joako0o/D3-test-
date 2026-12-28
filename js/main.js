@@ -5465,6 +5465,31 @@ objTimeline
     });
   }
 
+  /* ── Continuidad dentro de cada meseta ──────────────────────────────
+     Los cuatro estados son discretos y el render() de arriba hace early-
+     return mientras no cambie el estado: cada tramo de ~80vh era una
+     pantalla fija sin respuesta al scroll (medición de ritmo: las mesetas
+     más largas de la pieza). Esta capa NO cambia el estado: solo da
+     respuesta continua — el relleno dorado de los botones de etapa se
+     ensancha con el progress y el caption se funde al acercarse al borde
+     del tramo (opacity 0 en el cruce disimula el corte de texto). */
+  const stepFills = steps.map((btn) => btn.querySelector('.demo-step-fill'));
+  function renderContinuo(progress) {
+    const seg = Math.min(3.9999, Math.max(0, progress * 4));
+    const stateF = Math.floor(seg);
+    const frac = seg - stateF;
+    /* Fundido solo alrededor de los CUCES: sin fade de entrada en el tramo
+       inicial (el caption ya venía visible) ni de salida en el final (no hay
+       cruce después de s3). */
+    const fadeIn = stateF === 0 ? Infinity : frac / 0.1;
+    const fadeOut = stateF < 3 ? (1 - frac) / 0.1 : Infinity;
+    caption.style.opacity = Math.min(1, fadeIn, fadeOut).toFixed(3);
+    stepFills.forEach((fill, i) => {
+      if (!fill) return;
+      fill.style.width = `${Math.round(Math.min(1, Math.max(0, seg - i)) * 100)}%`;
+    });
+  }
+
   /* Las etapas también se alcanzan con clic/teclado: cada botón lleva el
      scroll al punto medio de su estado. El desplazamiento va por Lenis (el
      mismo que usa el CTA de cierre): un `window.scrollTo({behavior:'smooth'})`
@@ -5491,6 +5516,7 @@ objTimeline
   render(0);
   if (reduced.matches) {
     render(3);
+    renderContinuo(1);
     return;
   }
 
@@ -5502,9 +5528,10 @@ objTimeline
     onUpdate: (self) => {
       const state = Math.min(3, Math.max(0, Math.floor(self.progress * 4)));
       render(state);
+      renderContinuo(self.progress);
     },
-    onLeaveBack: () => render(0),
-    onLeave: () => render(3),
+    onLeaveBack: () => { render(0); renderContinuo(0); },
+    onLeave: () => { render(3); renderContinuo(1); },
   });
 })();
 

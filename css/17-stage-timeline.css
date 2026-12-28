@@ -53,6 +53,33 @@
 .timeline-point { cursor: pointer; }
 .timeline-point:focus-visible,
 .timeline-point.is-selected { stroke: #fff !important; stroke-width: 3px !important; filter: drop-shadow(0 0 5px rgba(255,255,255,0.62)); }
+
+/* La chispa que recorre la curva con el scroll (ver timeline.js). El pulso
+   del halo es la única animación autónoma y solo corre con no-preference;
+   todo lo demás es respuesta directa al progress del pin. */
+.timeline-spark { pointer-events: none; }
+.timeline-spark-core { fill: #ffe9ad; }
+.timeline-spark-halo { fill: rgba(255, 215, 106, 0.28); }
+.timeline-spark-year {
+  fill: var(--color-gold);
+  font: 700 clamp(13px, 1.2vw, 16px) var(--font-body);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.5px;
+  paint-order: stroke;
+  stroke: #0a0e1a;
+  stroke-width: 4px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .timeline-spark-halo {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: timelineSparkPulse 2.4s ease-in-out infinite;
+  }
+  @keyframes timelineSparkPulse {
+    0%, 100% { opacity: 0.18; transform: scale(1); }
+    50% { opacity: 0.38; transform: scale(1.4); }
+  }
+}
 .timeline-detail {
   width: min(100%, 900px);
   margin: 13px auto 0;

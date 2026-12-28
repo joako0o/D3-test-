@@ -87,7 +87,7 @@
        y `npm run check` avisa si quedó viejo. Ver scripts/build-css.mjs y
        css/README.md. Las fuentes siguen siendo self-hosted: sin Google Fonts,
        el render no cambia entre local, CI y producción y funciona offline. -->
-  <link rel="stylesheet" href="css/bundle.css?v=135" />
+  <link rel="stylesheet" href="css/bundle.css?v=138" />
 
   <!-- UNA SOLA ENTRADA DE JS: js/app.js es el bundle de main.js + three.js
        (tree-shaken desde el fuente modular) + addons + core/scene/sections,
@@ -439,10 +439,10 @@
             <footer class="demo-foot">
               <p class="demo-caption" id="demoCaption" aria-live="polite">El mismo fragmento puede contener se&ntilde;ales que empujan la decisi&oacute;n en direcciones distintas.</p>
               <nav class="demo-steps" id="demoSteps" aria-label="Etapas de la lectura">
-                <button type="button" aria-label="Etapa 1: el fragmento" aria-current="step">01</button>
-                <button type="button" aria-label="Etapa 2: la señal hawkish">02</button>
-                <button type="button" aria-label="Etapa 3: la señal dovish">03</button>
-                <button type="button" aria-label="Etapa 4: las dos señales">04</button>
+                <button type="button" aria-label="Etapa 1: el fragmento" aria-current="step">01<i class="demo-step-fill" aria-hidden="true"></i></button>
+                <button type="button" aria-label="Etapa 2: la señal hawkish">02<i class="demo-step-fill" aria-hidden="true"></i></button>
+                <button type="button" aria-label="Etapa 3: la señal dovish">03<i class="demo-step-fill" aria-hidden="true"></i></button>
+                <button type="button" aria-label="Etapa 4: las dos señales">04<i class="demo-step-fill" aria-hidden="true"></i></button>
               </nav>
             </footer>
           </div>

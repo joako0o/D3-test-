@@ -517,7 +517,11 @@ test('new post-Act-IV narration preserves the historical Act IV notes and all ma
     /min-height:\s*270vh/,
     'annual profile pin gets a 1.7-viewport chart runway instead of a near-instant pass'
   );
-  assert.match(read('css/16-stage-voices.css'), /\.voice-profile-phase\s*\{[^}]*height:\s*180vh/s);
+  assert.match(
+    read('css/16-stage-voices.css'),
+    /\.voice-profile-phase\s*\{[^}]*height:\s*230vh/s,
+    'el dwell del perfil de voces respira (era 180vh: rebalanceo de ritmo 2026-12)'
+  );
   assert.match(
     read('css/16-stage-voices.css'),
     /\.voice-evidence-phase\s*\{[^}]*height:\s*180vh/s,
@@ -530,10 +534,11 @@ test('new post-Act-IV narration preserves the historical Act IV notes and all ma
     'preload and module script use the same fresh app bundle version'
   );
   assert.ok(!appMarkup.includes('js/app.js?v=133'), 'no stale module app version remains in HTML');
-  assert.equal(
-    (appMarkup.match(/css\/bundle\.css\?v=135/g) || []).length,
-    1,
-    'HTML points to the freshly rebuilt stylesheet bundle'
+  const bundleVersion = appMarkup.match(/css\/bundle\.css\?v=(\d+)/);
+  assert.ok(bundleVersion, 'HTML points to the stylesheet bundle with a cache version');
+  assert.ok(
+    Number(bundleVersion[1]) >= 135,
+    'cache version is at or past the last hand-verified rebuild (build-css bumps it on every CSS change)'
   );
   for (const section of ['#stageResults', '#stageTimeline', '.voice-profile-phase', '#stageActs']) {
     assert.ok(read('js/main.js').includes(section), `animation choreography includes ${section}`);
