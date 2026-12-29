@@ -2985,9 +2985,7 @@ function updateHeraldCompanions(progress, opacity) {
 
 let bridgeTSm = 0;
 let bridgeTV = 0;
-/* Progreso (0→1) de la entrada del titular y del acta del Método. Las chispas y
-   las órbitas se disuelven con este mismo avance: traspaso continuo, no corte. */
-let methodEntryT = 0;
+
 let bridgeDirection = 1;
 let heraldTravelDirection = 1;
 let heraldLastT = null;
@@ -3073,7 +3071,7 @@ function updateHerald({ time }) {
   const reveal = reduceMotion ? { header: 1, evidence: 1, camera: 0, zoom: 0 } : getBridgeReveal(raw);
   if (heraldEmEl) heraldEmEl.style.setProperty('--sig', reveal.header.toFixed(3));
   if (heraldMarkEl) heraldMarkEl.style.setProperty('--herald-lit', reveal.evidence.toFixed(3));
-  if (reduceMotion || raw <= 0.0005 || (raw >= 0.9995 && methodEntryT >= 0.999)) {
+  if (reduceMotion || raw <= 0.0005 || (raw >= 0.9995 && methodT >= 0.999)) {
     heraldPoints.visible = false;
     heraldMat.uniforms.uOpacity.value = 0;
     if (heraldBloomEl) heraldBloomEl.style.opacity = '0';
@@ -3132,8 +3130,9 @@ function updateHerald({ time }) {
   const fadeIn = THREE.MathUtils.smoothstep(u, 0, 0.06);
   /* Se retira con el Acto IV ya entrando (0,93), no al llegar: el fogonazo
      de la llegada ES el plano que revela la sección. */
-  /* Misma envolvente para toda la chispa: se disuelve con la entrada del titular. */
-  const fadeOut = 1 - methodEntryT;
+  /* Las partículas no desaparecen al entrar el Método: se apagan al final de la
+     sección, igual que la estatua (exitHide, methodT 0,88→1). */
+  const fadeOut = 1 - THREE.MathUtils.smoothstep(methodT, 0.88, 1);
   heraldMat.uniforms.uOpacity.value = fadeIn * fadeOut;
   heraldPoints.visible = fadeIn * fadeOut > 0.01;
   updateHeraldCompanions(getCompanionProgress(raw), fadeIn * fadeOut);
@@ -3152,10 +3151,9 @@ function updateHerald({ time }) {
     const bloomS = (1 - 0.88 * THREE.MathUtils.smoothstep(raw, 0.84, 0.92))
       * (1 + Math.hypot(orbitBloom.x, orbitBloom.z) * 0.55);
     heraldBloomEl.style.transform = `translate3d(${px.toFixed(1)}px, ${py.toFixed(1)}px, 0) scale(${bloomS.toFixed(3)})`;
-    /* El halo usa la MISMA envolvente que la chispa (methodEntryT): antes tenía
-       su propio fundido (raw 0,95→1) y quedaba encendido sin estela. */
+    /* El halo usa la misma envolvente que la chispa (salida del Método). */
     const glow = Math.pow(THREE.MathUtils.smoothstep(u, 0.45, 1), 1.3)
-      * (1 - methodEntryT)
+      * (1 - THREE.MathUtils.smoothstep(methodT, 0.88, 1))
       * (1 - 0.85 * THREE.MathUtils.smoothstep(raw, 0.84, 0.92));
     heraldBloomEl.style.opacity = (glow * 0.3).toFixed(3);
   }
@@ -5123,11 +5121,9 @@ if (figureSystem) {
   orbitGroup.position.set(statueX, figureSystem.group.position.y + (plinth?.height ?? 0) * 0.25, statueZ);
   orbitGroup.scale.setScalar(figureSystem.group.scale.x);
   orbitMat.uniforms.uFocus.value = orbitFocusOwner();
-  /* Las órbitas se apagan con el aterrizaje (0,80→0,86 del puente), igual que
-     la chispa: antes seguían girando hasta que el texto del Método se
-     asentaba (exitFade va con la salida del Método, no con el puente). */
-  const orbitHold = 1 - methodEntryT;
-  updateOrbitals(reduceMotion ? 0 : time, statueT * orbitHold);
+  /* Las órbitas siguen a la estatua: aparecen con la sala y se apagan al final
+     del Método (exitHide), no al entrar el texto. */
+  updateOrbitals(reduceMotion ? 0 : time, figureReveal * (1 - exitHide));
   }
 }
 }
@@ -5883,12 +5879,11 @@ objTimeline
   const pipeFrame = document.getElementById('demoFrame');
   if (pipeHead && pipeFrame) {
     const entrance = gsap.timeline({
-      scrollTrigger: { trigger: pipeHead, start: 'top 100%', end: 'top 50%', scrub: 0.55 },
+      scrollTrigger: { trigger: pipeHead, start: 'top 100%', end: 'top 60%', scrub: 0.55 },
     });
     entrance
       .fromTo(pipeHead, { autoAlpha: 0, y: 14 }, { autoAlpha: 1, y: 0, ease: 'none' }, 0)
       .fromTo(pipeFrame, { autoAlpha: 0, y: 18, scale: 0.985 }, { autoAlpha: 1, y: 0, scale: 1, ease: 'none' }, 0);
-    entrance.eventCallback('onUpdate', () => { methodEntryT = entrance.progress(); });
   }
 })();
 
