@@ -1,13 +1,37 @@
-/* fonts.css
-   Fuentes self-hosted (Playfair Display + Inter). Las rutas son relativas a css/.
-   Extraido de index.html — ver css/README.md para el orden de carga. */
+/* fonts.css — @font-face self-hosted (sin Google Fonts).
+   Debe ser el primer archivo del bundle (ver css/README.md).
+   Las familias son VARIABLES: un solo archivo cubre todos los pesos, así
+   que `font-weight` acepta cualquier valor del rango declarado.
 
-@font-face { font-family: 'Playfair Display'; font-style: normal; font-weight: 400; src: url('../fonts/playfair-display-400.woff2') format('woff2'); font-display: swap; }
-@font-face { font-family: 'Playfair Display'; font-style: normal; font-weight: 500; src: url('../fonts/playfair-display-500.woff2') format('woff2'); font-display: swap; }
-@font-face { font-family: 'Playfair Display'; font-style: normal; font-weight: 600; src: url('../fonts/playfair-display-600.woff2') format('woff2'); font-display: swap; }
-@font-face { font-family: 'Playfair Display'; font-style: normal; font-weight: 700; src: url('../fonts/playfair-display-700.woff2') format('woff2'); font-display: swap; }
-@font-face { font-family: 'Playfair Display'; font-style: italic; font-weight: 400; src: url('../fonts/playfair-display-400-italic.woff2') format('woff2'); font-display: swap; }
-@font-face { font-family: 'Inter'; font-style: normal; font-weight: 300; src: url('../fonts/inter-300.woff2') format('woff2'); font-display: swap; }
-@font-face { font-family: 'Inter'; font-style: normal; font-weight: 400; src: url('../fonts/inter-400.woff2') format('woff2'); font-display: swap; }
-@font-face { font-family: 'Inter'; font-style: normal; font-weight: 500; src: url('../fonts/inter-500.woff2') format('woff2'); font-display: swap; }
-@font-face { font-family: 'Inter'; font-style: normal; font-weight: 600; src: url('../fonts/inter-600.woff2') format('woff2'); font-display: swap; }
+   Pareja editorial del sitio (ambas SIL OFL 1.1):
+   · Newsreader (Production Type) — títulos y citas. Serif editorial con
+     eje ÓPTICO (opsz 6–72): con `font-optical-sizing: auto` el titular
+     grande usa el master de display y el texto chico el de lectura,
+     sin escribir una sola regla extra. La itálica (citas y énfasis) va en
+     archivo aparte con el eje fijo en su valor de lectura — es la única
+     variante itálica que el sitio usa y ahorra ~110 KB frente a la
+     variable completa con opsz.
+   · Source Sans 3 (Adobe) — interfaz y cuerpo. Humanista y sobria; sus
+     cifras tabulares (tnum) ya las piden las métricas con
+     font-variant-numeric. */
+@font-face {
+  font-family: 'Newsreader';
+  font-style: normal;
+  font-weight: 200 800;
+  src: url('../fonts/newsreader-variable-opsz.woff2') format('woff2');
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Newsreader';
+  font-style: italic;
+  font-weight: 200 800;
+  src: url('../fonts/newsreader-variable-italic.woff2') format('woff2');
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Source Sans 3';
+  font-style: normal;
+  font-weight: 200 900;
+  src: url('../fonts/source-sans-3-variable.woff2') format('woff2');
+  font-display: swap;
+}
