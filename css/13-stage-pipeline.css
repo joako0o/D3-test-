@@ -848,7 +848,7 @@
   .method-demo .demo-stage { align-items: flex-start; padding-left: clamp(40px, 4vw, 80px); padding-right: 0; }
   .method-demo .demo-stage .pipe-header { text-align: left; max-width: min(960px, 70vw); }
   .method-demo .demo-stage .pipe-lead { margin-left: 0; }
-  .method-demo .demo-frame { width: min(1000px, 70vw); }
+  .method-demo .demo-frame { width: min(1000px, 60vw); }
   .method-demo .demo-grid { grid-template-columns: 1fr; }
   .method-demo .demo-quote { padding: clamp(20px, 2.2vw, 34px); }
   .method-demo .demo-text { font-size: clamp(18px, 1.6vw, 24px); }
