@@ -1480,20 +1480,13 @@ let doorLocalHeight = 0;
          solo quita el tinte que la apagaba.) */
       if (m.color) m.color.set('#ffffff');
       m.vertexColors = false;
-      /* Efecto SPOTLIGHT de la referencia del artista: la arquitectura va en
-         penumbra oscura (piedra + hojas de latón casi negras) y SOLO brillan
-         la moneda y los faroles con sus globos. Se logra bajando la luz que
-         llega a piedra y latón (color base reducido → reflejan menos), no
-         tintando: los faroles y los globos conservan su brillo intacto y se
-         convierten en los únicos puntos de luz junto a la moneda central. */
+      /* El tono de los GLB (penumbra en portada → color real al hacer scroll)
+         lo gobierna updateDoor a partir del litColor guardado en makeBcchMesh.
+         Aquí solo se registra el material para el fade de opacidad y se deja
+         un envMap generoso a faroles/globos, que siempre brillan. */
       const matName = (object.userData.matName || '').toLowerCase();
       const isFarolOrGlobo = matName.includes('farol') || matName.includes('globo');
-      if (!isFarolOrGlobo) {
-        /* piedra + hojas: penumbra (multiplica su color base hacia abajo) */
-        if (m.color) m.color.multiplyScalar(0.32);
-        m.envMapIntensity = 0.28;
-      } else {
-        /* faroles y globos: brillan como fuentes de luz del hero */
+      if (isFarolOrGlobo) {
         m.envMapIntensity = Math.max(m.envMapIntensity ?? 1, 1.15);
       }
       if (!doorFrameMats.some((r) => r.m === m)) {
@@ -1813,24 +1806,36 @@ function makeBcchMesh(geometry, name, kind = 'frame', glbMaterial = null) {
      textura oscura, lean como el latón #B8994C de la referencia del artista.
      Las medallas (kind 'medal') comparten el material pero se dejan intactas. */
   if (glbMaterial && kind === 'leaf' && mat.color) {
-    /* SPOTLIGHT (referencia del artista): las hojas van en PENUMBRA — latón
-       casi negro que solo insinúa su relieve con la luz rasante, para que la
-       moneda y los faroles sean los únicos focos. Color base oscuro cálido y
-       brillo especular bajo: se lee la silueta de los florones sin robar el
-       protagonismo a la moneda central. */
-    mat.color.set('#5a4326');
-    mat.envMapIntensity = 0.5;
+    /* SPOTLIGHT + REVELADO (referencia del artista): en portada las hojas van
+       en PENUMBRA — latón casi negro que solo insinúa su relieve— y al hacer
+       scroll "se encienden" a su latón dorado. Aquí se guarda el color LIT
+       (dorado) y su envMap; el loop de scroll (updateDoor) las lleva de la
+       penumbra a este dorado según bcchColorT. Las medallas comparten el
+       material pero se dejan intactas. */
+    mat.userData.litColor = new THREE.Color('#e8b45a');
+    mat.userData.litEnv = 2.0;
+    mat.userData.litEmissive = new THREE.Color('#3a2408');
+    mat.userData.litEmissiveIntensity = 0.5;
+    /* estado inicial: penumbra (se sobrescribe cada frame en updateDoor) */
+    mat.color.set('#2a1c0d');
+    mat.envMapIntensity = 0.4;
     if (mat.emissive) { mat.emissive.set('#1a0f04'); mat.emissiveIntensity = 0.12; }
   }
   if (glbMaterial && kind === 'frame' && mat.color) {
-    /* Fachada de piedra en penumbra: baja su reflejo para que sea telón
-       oscuro. Los faroles (metalness 1) y los globos (emissive) NO entran por
-       esta rama porque tienen su propio ajuste arriba y conservan su brillo. */
+    /* Fachada de piedra con REVELADO: en portada va en penumbra sepia
+       profunda (telón oscuro para la moneda) y al hacer scroll recupera su
+       piedra clara #C5B397. Se guarda el color LIT y el loop de scroll la
+       enciende. Los faroles/globos NO entran por esta rama (su propio ajuste
+       arriba) y conservan su brillo siempre — son los puntos de luz fijos. */
     const nm = (mat.name || '').toLowerCase();
     const esFarolOGlobo = nm.includes('farol') || nm.includes('globo') || nm.includes('laton');
     if (!esFarolOGlobo) {
-      mat.color.multiplyScalar(0.30);
-      mat.envMapIntensity = Math.min(mat.envMapIntensity ?? 1, 0.32);
+      /* color de fábrica real (blanco, para que la textura #C5B397 lea) */
+      mat.userData.litColor = new THREE.Color('#ffffff');
+      mat.userData.litEnv = Math.max(mat.envMapIntensity ?? 1, 1.15);
+      /* estado inicial: penumbra (se sobrescribe cada frame en updateDoor) */
+      mat.color.setRGB(0.30, 0.30, 0.30);
+      mat.envMapIntensity = 0.32;
     }
   }
   /* Rol para el traverse de tintado: 'leaf' / 'medal' / 'frame'. La v6 marca
@@ -4185,10 +4190,29 @@ if (doorGroup.children.length > 0) {
        de una superficie que en realidad no es transparente. */
     m.transparent = op < 0.999;
     m.opacity = op;
-    /* Los materiales GLB de la v6 conservan su PBR de fábrica: NO se les pisa
-       color ni envMapIntensity (su piedra/latón/faroles ya traen el tono
-       correcto); solo el fade de opacidad de arriba los gobierna. */
-    if (m.userData?.bcchIsGlb) continue;
+    /* Materiales GLB de la v6 con REVELADO: los que guardaron un color LIT
+       (hojas y piedra de la fachada) empiezan en penumbra y "se encienden" a
+       su color real según bcchColorT (scroll). Faroles/globos NO tienen
+       litColor: conservan su brillo intacto siempre (son los puntos de luz). */
+    if (m.userData?.bcchIsGlb) {
+      const lit = m.userData.litColor;
+      if (lit) {
+        /* penumbra → color real. lightT suaviza el arranque para que la
+           portada quede bien oscura y el encendido sea progresivo. */
+        const rt = THREE.MathUtils.smoothstep(bcchColorT, 0.05, 0.95);
+        /* Piso de penumbra bajo (0.16) para que la piedra clara #C5B397 y el
+           latón queden en sepia profundo en portada — como en la referencia—
+           y suban a su color real al hacer scroll. */
+        const dim = THREE.MathUtils.lerp(0.16, 1.0, rt);
+        m.color.setRGB(lit.r * dim, lit.g * dim, lit.b * dim);
+        m.envMapIntensity = THREE.MathUtils.lerp(0.20, m.userData.litEnv ?? 1, rt);
+        if (m.emissive && m.userData.litEmissive) {
+          m.emissive.copy(m.userData.litEmissive);
+          m.emissiveIntensity = (m.userData.litEmissiveIntensity ?? 0) * rt;
+        }
+      }
+      continue;
+    }
     m.color.copy(bcchHeroTint).lerp(bcchMeetTint, bcchColorT);
     m.envMapIntensity = isBronze
       ? THREE.MathUtils.lerp(0.22, 0.58, lightT)
