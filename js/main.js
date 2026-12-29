@@ -3129,8 +3129,7 @@ function updateHerald({ time }) {
   const fadeIn = THREE.MathUtils.smoothstep(u, 0, 0.06);
   /* Se retira con el Acto IV ya entrando (0,93), no al llegar: el fogonazo
      de la llegada ES el plano que revela la sección. */
-  /* Se apaga en proporción a la entrada del titular (methodEntryT): la estatua ya está en la balanza y el titular
-     entra en 0,90. Antes la chispa seguía viva hasta 0,95 y el texto esperaba. */
+  /* Misma envolvente para toda la chispa: se disuelve con la entrada del titular. */
   const fadeOut = 1 - methodEntryT;
   heraldMat.uniforms.uOpacity.value = fadeIn * fadeOut;
   heraldPoints.visible = fadeIn * fadeOut > 0.01;
@@ -3150,8 +3149,10 @@ function updateHerald({ time }) {
     const bloomS = (1 - 0.88 * THREE.MathUtils.smoothstep(raw, 0.84, 0.92))
       * (1 + Math.hypot(orbitBloom.x, orbitBloom.z) * 0.55);
     heraldBloomEl.style.transform = `translate3d(${px.toFixed(1)}px, ${py.toFixed(1)}px, 0) scale(${bloomS.toFixed(3)})`;
+    /* El halo usa la MISMA envolvente que la chispa (methodEntryT): antes tenía
+       su propio fundido (raw 0,95→1) y quedaba encendido sin estela. */
     const glow = Math.pow(THREE.MathUtils.smoothstep(u, 0.45, 1), 1.3)
-      * (1 - THREE.MathUtils.smoothstep(raw, 0.95, 1.0))
+      * (1 - methodEntryT)
       * (1 - 0.85 * THREE.MathUtils.smoothstep(raw, 0.84, 0.92));
     heraldBloomEl.style.opacity = (glow * 0.3).toFixed(3);
   }
