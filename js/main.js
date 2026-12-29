@@ -260,6 +260,10 @@ window.addEventListener('resize', syncCompactObjectiveType);
 if (window.visualViewport) window.visualViewport.addEventListener('resize', syncHeroTitleType);
 
 let currentStage = 1;
+/* La página siempre carga en el hero, y setStage(1) haría early-return
+   (la etapa ya es 1): la mano inicial del nativo se asigna aquí. Si la
+   URL trajera un hash a otra sección, el observer corrige al instante. */
+document.body.style.cursor = 'grab';
 function setStage(stage) {
   if (stage === currentStage) return;
   currentStage = stage;
@@ -271,25 +275,27 @@ function setStage(stage) {
     scrollHint.classList.add('hidden');
   }
   if (coin.children.length > 0) coin.visible = (stage === 1) && coinFade > 0.01;
-  /* Con el cursor personalizado activo, cursor:none (clase wow-cursor-on)
-     manda y el anillo ES la señal; un cursor inline 'grab' lo pisaría y se
-     verían dos cursores a la vez. */
-  if (!document.body.classList.contains('wow-cursor-on')) {
-    document.body.style.cursor = stage === 1 ? 'grab' : '';
-  }
+  /* En el hero el nativo muestra la mano: la escena se arrastra. (El
+     cursor decorativo que reemplazaba esta señal se retiró: estorbaba
+     más de lo que orientaba.) */
+  document.body.style.cursor = stage === 1 ? 'grab' : '';
 }
 
 const stageObserver = new IntersectionObserver((entries) => {
   entries.forEach((entry) => {
-    if (!entry.isIntersecting) return;
+    /* El hero informa también al SALIR: un salto instantáneo (ancla,
+       scrollTo, restauración de posición) cruza el 45 % sin que ninguna
+       sección "entre" a tiempo, y la etapa quedaba pegada en 1 — con la
+       mano de arrastre puesta a mitad del relato. */
     if (entry.target === heroEl) {
-      setStage(1);
-    } else {
-      setStage(2);
-      /* Las partículas se interactúan desde listeners globales (window),
-         no desde el canvas fijo: así se pueden presionar aunque un marco o
-         una sección esté visualmente por encima, sin bloquear el scroll. */
+      setStage(entry.isIntersecting ? 1 : 2);
+      return;
     }
+    if (!entry.isIntersecting) return;
+    /* Las partículas se interactúan desde listeners globales (window),
+       no desde el canvas fijo: así se pueden presionar aunque un marco o
+       una sección esté visualmente por encima, sin bloquear el scroll. */
+    setStage(2);
   });
 }, { threshold: 0.45 });
 stageObserver.observe(heroEl);
@@ -2285,8 +2291,16 @@ function onPointerMove(cx, cy) {
   mouseY = (cy / vp.height) * 2 - 1;
   if (isDragging) { dragRotY += (cx - dragStartX) * 0.005; dragRotX += (cy - dragStartY) * 0.005; dragStartX = cx; dragStartY = cy; }
 }
-function onPointerDown(cx, cy) { isDragging = true; dragStartX = cx; dragStartY = cy; }
-function onPointerUp() { isDragging = false; }
+function onPointerDown(cx, cy) {
+  isDragging = true; dragStartX = cx; dragStartY = cy;
+  if (currentStage === 1) document.body.style.cursor = 'grabbing';
+}
+function onPointerUp() {
+  isDragging = false;
+  if (document.body.style.cursor === 'grabbing') {
+    document.body.style.cursor = currentStage === 1 ? 'grab' : '';
+  }
+}
 
 /* Interacción global (no sobre el canvas, que está con pointer-events:none):
    así las partículas de fondo se pueden presionar en cualquier sección sin
@@ -3414,11 +3428,7 @@ function updateHover(cx, cy) {
   const hasHit = hitIdx >= 0;
   if (hasHit !== hoveredPoint) {
     hoveredPoint = hasHit;
-    /* Misma regla que en setStage: con el cursor personalizado activo el
-       anillo reacciona vía wow-cursor-hot y el nativo queda oculto. */
-    if (!document.body.classList.contains('wow-cursor-on')) {
-      document.body.style.cursor = hasHit ? 'pointer' : (currentStage === 1 ? 'grab' : '');
-    }
+    document.body.style.cursor = hasHit ? 'pointer' : (currentStage === 1 ? 'grab' : '');
   }
   if (isPinned()) return;                     // panel fijado: el hover no lo toca
   if (hasHit) {
@@ -6146,17 +6156,12 @@ onDeferredBootDone(scheduleRefreshLayout);
    Decisiones:
    - El cursor solo existe con puntero fino y sin reduced-motion; en touch
      o con movimiento reducido ni se crea el DOM.
-   - El anillo sigue con inercia (lerp 0,16) en un rAF propio que se
-     detiene cuando la pestaña no es visible: cero coste en segundo plano.
-   - `wow-cursor-hot` se decide con un selector propio (CURSOR_SEL) sobre
-     el que manda `data-cursor`; la escena del hero se detecta por etapa
-     (el canvas tiene pointer-events: none y nunca es target).
-   - El nativo NUNCA se oculta: no existe ninguna regla cursor:none. El
-     aro dorado ACOMPAÑA al puntero y la pastilla-etiqueta se asoma a un
-     lado sobre lo interactivo; si el manejador lanza, el watchdog
-     desmonta la capa entera — este adorno jamás puede costarle el
-     puntero al lector (v1 lo ocultaba en todo el body: cuando fallaba,
-     el lector se quedaba sin mouse).
+   - Hubo un cursor decorativo (aro dorado + pastilla IR/EXPLORAR) y se
+     retiró tras tres rondas de problemas en la máquina del lector: un
+     adorno del puntero no puede costar orientación. La señal de
+     "aquí se puede arrastrar/leer" volvió al nativo (grab / pointer),
+     que nunca falla. Quedan grain, viñeta, anclas Lenis, tilt y
+     magnéticos.
 ──────────────────────────────────────────────────────────────────────── */
 (function initPolishLayer() {
   /* Firma en consola: el primer sitio que un dev inspecciona es este. */
@@ -6213,74 +6218,6 @@ onDeferredBootDone(scheduleRefreshLayout);
     target.focus({ preventScroll: true });
   });
 
-  /* Cursor personalizado: se crea siempre que NO sea táctil puro ni haya
-     movimiento reducido. Se excluye por `(pointer: coarse)` y no se exige
-     `(pointer: fine)` porque hay entornos (headless, algunos híbridos) que
-     no reportan ninguna de las dos; si un táctil llegara a crearlo, sus
-     pointermove llegan con pointerType touch y el cursor nunca se muestra. */
-  const coarsePointer = window.matchMedia('(pointer: coarse)').matches;
-  if (coarsePointer || reduceMotion) return;
-
-  const ring = document.createElement('div');
-  ring.className = 'wow-cursor-ring';
-  ring.setAttribute('aria-hidden', 'true');
-  const label = document.createElement('div');
-  label.className = 'wow-cursor-label';
-  label.setAttribute('aria-hidden', 'true');
-  document.body.appendChild(ring);
-  document.body.appendChild(label);
-  document.body.classList.add('wow-cursor-on');
-
-  /* Watchdog: si el manejador del cursor falla en algún navegador, se
-     desmonta la capa entera y el cursor nativo queda intacto en todas
-     partes — este adorno jamás puede costarle el puntero al lector. */
-  const disarmCursor = () => {
-    document.body.classList.remove('wow-cursor-on', 'wow-cursor-hot', 'wow-cursor-scene', 'wow-cursor-down');
-    ring.remove();
-    label.remove();
-  };
-
-  /* Qué dice la píldora según lo que hay debajo. `data-cursor` manda sobre
-     todo; en el hero la escena es interactiva (la moneda se arrastra) y
-     dice EXPLORAR; sobre una partícula de la nube dice LEER (abre su cita);
-     el resto de enlaces y botones, IR. El canvas no recibe eventos
-     (pointer-events: none), así que "escena" se detecta por etapa, no por
-     el elemento bajo el puntero. En campos editables el cursor nativo
-     sigue mandando y la píldora no aparece. */
-  const CURSOR_SEL = 'a, button, [role="button"], [data-cursor], .voice-card, .signal-card, .jargon-term, .voice-detail, #timelineContainer';
-  const EDITABLE_SEL = 'input, textarea, select, [contenteditable="true"]';
-  /* Texto de lectura: sobre párrafos y titulares manda el nativo, no la
-     píldora. Ojo: en el hero esto no aplica — la sección entera es
-     pointer-events: none (el titular es parte del cartel y el arrastre de
-     la escena pasa "a través"), así que allí todo es EXPLORAR. TEXT_SEL
-     protege las secciones de lectura posteriores, donde la nube de
-     partículas queda detrás del texto. */
-  const TEXT_SEL = 'p, h1, h2, h3, h4, h5, h6, li, blockquote, figcaption, dd, dt, td, th';
-
-  let tx = -100, ty = -100;   /* objetivo (el puntero real) */
-  let rx = -100, ry = -100;   /* píldora (llega con inercia) */
-  let rafId = 0;
-
-  const render = () => {
-    rafId = 0;
-    /* 0,35: la inercia se nota como suavidad, no como retraso — si el
-       acompañante "persigue" al puntero desde lejos, la sensación es la
-       de haber perdido el mouse. */
-    rx += (tx - rx) * 0.35;
-    ry += (ty - ry) * 0.35;
-    /* translate3d + translate(-50%): el centrado es porcentaje de la caja
-       del propio elemento, así sigue centrado mientras la transición CSS
-       cambia su tamaño — sin leer offsetWidth (que forzaría reflow por
-       frame, justo lo que esta capa promete no hacer). */
-    /* El aro se centra en el puntero (con el nativo dentro); la pastilla
-       se asoma abajo a la derecha, sin tapar ni la flecha ni el objetivo
-       del click. */
-    ring.style.transform = `translate3d(${rx}px, ${ry}px, 0) translate(-50%, -50%)`;
-    label.style.transform = `translate3d(${rx}px, ${ry}px, 0) translate(20px, 22px)`;
-    if (Math.abs(tx - rx) > 0.1 || Math.abs(ty - ry) > 0.1) schedule();
-  };
-  const schedule = () => { if (!rafId) rafId = requestAnimationFrame(render); };
-
   /* Botones magnéticos: los CTA atraen apenas el puntero al acercarse
      (tirón máximo 9 px, retorno con muelle). Son pocos y estáticos en el
      HTML, así que se resuelven una vez; el cálculo es un hypot por botón
@@ -6314,30 +6251,7 @@ onDeferredBootDone(scheduleRefreshLayout);
 
   window.addEventListener('pointermove', (e) => {
     if (e.pointerType === 'touch') return;
-    try {
-      tx = e.clientX;
-      ty = e.clientY;
-      /* Editable (select del año, etc.): el nativo manda, sin píldora. */
-      const el = e.target instanceof Element ? e.target : null;
-      const editable = el?.closest(EDITABLE_SEL);
-      /* "Caliente" sobre elementos interactivos del DOM o una partícula de
-         la nube (hoveredPoint lo mantiene updateHover, throttled a 32 ms).
-         Hero (stage 1): el espacio vacío ES la escena — la moneda se puede
-         arrastrar; en las demás etapas el vacío es solo fondo de lectura. */
-      const target = editable ? null : el?.closest(CURSOR_SEL);
-      const onText = !target && !!el?.closest(TEXT_SEL);
-      const inScene = !target && !editable && !onText && currentStage === 1;
-      const hot = !!target || !!hoveredPoint || inScene;
-      document.body.classList.toggle('wow-cursor-hot', hot);
-      document.body.classList.toggle('wow-cursor-scene', inScene);
-      if (target) label.textContent = target.dataset?.cursor || 'IR';
-      else if (hoveredPoint) label.textContent = 'LEER';
-      else if (inScene) label.textContent = 'EXPLORAR';
-      magnetize(tx, ty);
-      schedule();
-    } catch {
-      disarmCursor();
-    }
+    magnetize(e.clientX, e.clientY);
   }, { passive: true });
   /* Tilt 3D de las tarjetas de cita del cierre: giran apenas siguiendo el
      puntero (máx ~5°) conservando el lift del hover. El inline pisa el
@@ -6360,22 +6274,6 @@ onDeferredBootDone(scheduleRefreshLayout);
     });
   });
 
-  window.addEventListener('pointerdown', (e) => {
-    if (e.pointerType === 'touch') return;
-    document.body.classList.add('wow-cursor-down');
-  }, { passive: true });
-  window.addEventListener('pointerup', () => {
-    document.body.classList.remove('wow-cursor-down');
-  }, { passive: true });
-  /* Salir de la ventana: la píldora se retira (sin pointermove que la
-     guíe, quedaría congelada en el borde). Al volver, el primer
-     pointermove la vuelve a poner donde corresponde. */
-  document.addEventListener('mouseleave', () => {
-    document.body.classList.remove('wow-cursor-hot', 'wow-cursor-scene');
-  });
-  document.addEventListener('visibilitychange', () => {
-    if (document.hidden && rafId) { cancelAnimationFrame(rafId); rafId = 0; }
-  });
 })();
 
 /* ────────────────────────────────────────────────────────────────────────
