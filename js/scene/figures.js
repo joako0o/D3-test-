@@ -23,11 +23,14 @@ export const FIGURE_DEFS = [
        estatua. Es la pieza que ancla la composición de La Sala: sin base, la
        figura "flotaba" sobre el navy y el bloque de texto quedaba encima.
        Origen: `Soporte.glb` (Meshy, 1.04 MB) → `figures/soporte.glb`
-       (28 KB, Draco, 6.9 k triángulos, normales con crease 38°). */
+       (28 KB, Draco, 6.9 k triángulos, normales con crease 38°).
+       v2 (2026-12): mismo pedestal rematerializado en DOS primitivas
+       (`PiedraOscura` + `Oro`, 16 KB, 5.8 k tris) — el acabado va por
+       material (`finish.byMaterial`) para no aplanar el oro a piedra. */
     id: 'soporte',
     label: 'Pedestal',
     subtitle: 'Base de la pieza central',
-    glb: 'figures/soporte.glb',
+    glb: 'figures/soporte_v2.glb',
     available: true,
     x: 0, y: 0, z: ROOM_FIGURE_Z,
     /* `scale` normaliza por la dimensión mayor: aquí es el DIÁMETRO.
@@ -40,15 +43,19 @@ export const FIGURE_DEFS = [
     scale: 0.70,
     stretchY: 1.6,
     color: 0x9aa6bd,
-    /* Piedra oscura azulada: contrasta con la caliza de la estatua sin
-       competir con el oro del hero. */
-    finish: { metalness: 0.05, roughness: 0.7, color: 0x424c63 },
+    /* Piedra oscura azulada para el cuerpo (contrasta con la caliza de la
+       estatua sin competir con el oro del hero) y oro de familia para el
+       filo — v2 trae ambos materiales en el mismo mesh. */
+    finish: { byMaterial: {
+      PiedraOscura: { metalness: 0.05, roughness: 0.7, color: 0x424c63 },
+      Oro: { metalness: 0.9, roughness: 0.24, color: 0xffd76a },
+    } },
   },
   {
     id: 'balanza',
     label: 'Balanza',
     subtitle: 'Equilibrio hawkish / dovish',
-    glb: 'figures/balanza.glb',
+    glb: 'figures/balanza_v2.glb',
     available: true,
     /* Centro y al FONDO de la La Sala (pieza central, tipo museo).
        La z sale de `ROOM_FIGURE_Z` (config.js), que viaja con la cámara
@@ -70,10 +77,15 @@ export const FIGURE_DEFS = [
        en portátiles bajos. */
     scale: 1.00,
     color: 0xffd76a,
-    /* Acabado PIEDRA mate (limestone): la figura no compite con la moneda
-       dorada del hero. `applyModel` respeta estos valores en vez de forzar
-       el metal por defecto (ver abajo en model.traverse). */
-    finish: { metalness: 0.0, roughness: 0.82, color: 0xc7b9a4 },
+    /* Acabado PIEDRA mate (limestone) para la figura + ORO de familia para
+       los platillos: v2 trae ambos materiales (`Piedra` + `Oro`) en el mismo
+       mesh. La piedra no compite con la moneda dorada del hero; el oro de
+       la balanza dialoga con ella. `applyModel` respeta estos valores por
+       material (ver abajo en model.traverse). */
+    finish: { byMaterial: {
+      Piedra: { metalness: 0.0, roughness: 0.82, color: 0xc7b9a4 },
+      Oro: { metalness: 0.9, roughness: 0.24, color: 0xffd76a },
+    } },
   },
   {
     id: 'inflacion',
@@ -272,10 +284,14 @@ export function initFigureSystem(scene, { onReady = null, debug = false, dracoLo
         if (!obj.isMesh || !obj.material) return;
         const mats = (Array.isArray(obj.material) ? obj.material : [obj.material]).filter(Boolean);
         mats.forEach((m) => {
-          /* Si la figura define `finish`, se respeta tal cual (p. ej. la
-             balanza en piedra mate). Si no, se mantiene el metal por defecto
-             de la familia aplicado a todas las figuras. */
-          const finish = def.finish;
+          /* El acabado puede ser UNO para toda la figura (`finish: {...}`)
+             o POR MATERIAL (`finish.byMaterial: { NombreGLB: {...} }`): las
+             v2 traen piedra y oro como primitivas del mismo mesh y un
+             acabado único aplanaría el oro a piedra. El lookup usa el nombre
+             de material del GLB; sin match cae al metal por defecto de la
+             familia, conservando el color propio del material. */
+          const defFinish = def.finish;
+          const finish = defFinish?.byMaterial ? defFinish.byMaterial[m.name] : defFinish;
           const metalness = finish?.metalness ?? 0.82;
           const roughness = finish?.roughness ?? 0.24;
           if ('metalness' in m) m.metalness = metalness;
@@ -283,7 +299,8 @@ export function initFigureSystem(scene, { onReady = null, debug = false, dracoLo
           m.color = m.color || new THREE.Color();
           if (finish?.color != null) {
             m.color.set(finish.color);
-          } else if (obj.name.toLowerCase().includes('gold') || obj.name.toLowerCase().includes('oro')) {
+          } else if (obj.name.toLowerCase().includes('gold') || obj.name.toLowerCase().includes('oro')
+            || (m.name || '').toLowerCase().includes('gold') || (m.name || '').toLowerCase().includes('oro')) {
             m.color.set(0xffd76a);
           } else if (obj.name.toLowerCase().includes('blue') || obj.name.toLowerCase().includes('azul')) {
             m.color.set(0x8ab4f8);
