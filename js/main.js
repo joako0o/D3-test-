@@ -174,6 +174,14 @@ const loadEl = document.getElementById('load');
    warmUpScene() —que cede el hilo programa a programa— y el compositor
    queda libre para animar la moneda. */
 let curtainUp = false;
+/* Fase de la cortina "archivo": un solo punto de verdad para el texto de
+   estado (loadPhase) y el evento experience:phase, para que cualquier
+   instrumento externo pueda seguir el arranque real. */
+function setLoadPhase(text) {
+  const el = document.getElementById('loadPhase');
+  if (el && el.textContent !== text) el.textContent = text;
+  try { window.dispatchEvent(new CustomEvent('experience:phase', { detail: text })); } catch { /* sin CustomEvent no pasa nada */ }
+}
 let heroEntrancePlayed = false;
 /* Entrada coreografiada del hero: la cortina se levanta y el titular entra
    de abajo con desenfoque que se enfoca (blur→sharp), la barra superior
@@ -196,6 +204,8 @@ function playHeroEntrance() {
 }
 function liftCurtain() {
   curtainUp = true;
+  setLoadPhase('Listo para explorar');
+  try { window.dispatchEvent(new Event('experience:ready')); } catch { /* idem */ }
   if (loadEl) loadEl.classList.add('hidden');
   /* La entrada espera a que la cortina empiece a disolverse para que el
      titular emerja DE la cortina, no detrás de ella. */
@@ -363,7 +373,9 @@ let perfAvgMs = 0;
 }
 
 if (!renderer) {
-  loadEl.innerHTML = '<span style="opacity:.9">Tu dispositivo no soporta WebGL. Se muestra una versi&oacute;n simplificada.</span>';
+  /* Solo la fase: la estructura de la cortina (moneda, título, barra) se queda. */
+  if (document.getElementById('loadPhase')) setLoadPhase('Tu dispositivo no soporta WebGL. Se muestra una versión simplificada.');
+  else loadEl.innerHTML = '<span style="opacity:.9">Tu dispositivo no soporta WebGL. Se muestra una versi&oacute;n simplificada.</span>';
 }
 
 // WebGL context loss handler
@@ -373,7 +385,8 @@ if (renderer) {
     /* El modo póster pierde el contexto A PROPÓSITO (para liberar VRAM):
        el canvas conserva el último frame pintado y no hay que asustar. */
     if (posterMode) return;
-    loadEl.innerHTML = '<span style="opacity:.9">Conexi&oacute;n WebGL perdida. Recargue la p&aacute;gina.</span>';
+    if (document.getElementById('loadPhase')) setLoadPhase('Conexión WebGL perdida. Recargue la página.');
+    else loadEl.innerHTML = '<span style="opacity:.9">Conexi&oacute;n WebGL perdida. Recargue la p&aacute;gina.</span>';
     loadEl.style.display = 'flex';
   }, false);
 
@@ -951,6 +964,8 @@ const manager = new THREE.LoadingManager();
    pinta (compilar programas, subir texturas) ocurre tapado, no en el primer
    scroll del lector. */
 manager.onLoad = () => {
+  /* GLBs descargados: empieza la compilación/precalentado de shaders. */
+  setLoadPhase('Preparando la visualización…');
   /* Las secciones de datos se construyen en huecos (js/core/deferred-boot.js):
      en un equipo lento pueden ir por la mitad cuando los GLB terminan. A partir
      de aquí dejan de esperar huecos —flushDeferredBoot() las saca de una vez—,
@@ -978,7 +993,9 @@ setTimeout(() => {
   /* Sin WebGL el aviso de fallback es correcto; no debe convertirse en un
      timeout de red que el lector no puede resolver. */
   if (renderer && loadEl && !loadEl.classList.contains('hidden')) {
-    loadEl.innerHTML = '<span style="opacity:.9">La carga est&aacute; tomando m&aacute;s tiempo del esperado. Verifique su conexi&oacute;n a internet.</span>';
+    /* Solo se cambia la fase: reemplazar el innerHTML borraría la moneda,
+       el título y la barra de la cortina "archivo". */
+    setLoadPhase('La carga está tomando más tiempo del esperado. Verifique su conexión a internet.');
   }
 }, 15000);
 /* Red de seguridad: si a los 30s nada terminó de cargar, liberar la página igual.
@@ -6203,9 +6220,23 @@ onDeferredBootDone(scheduleRefreshLayout);
   const ring = document.createElement('div');
   ring.className = 'wow-cursor-ring';
   ring.setAttribute('aria-hidden', 'true');
+  const label = document.createElement('div');
+  label.className = 'wow-cursor-label';
+  label.setAttribute('aria-hidden', 'true');
   document.body.appendChild(dot);
   document.body.appendChild(ring);
+  document.body.appendChild(label);
   document.body.classList.add('wow-cursor-on');
+
+  /* Qué dice la píldora según lo que hay debajo. `data-cursor` manda sobre
+     todo; en el hero la escena es interactiva (la moneda se arrastra) y
+     dice EXPLORAR; sobre una partícula de la nube dice LEER (abre su cita);
+     el resto de enlaces y botones, IR. El canvas no recibe eventos
+     (pointer-events: none), así que "escena" se detecta por etapa, no por
+     el elemento bajo el puntero. En campos editables el cursor nativo
+     vuelve y este se retira (wow-cursor-off). */
+  const CURSOR_SEL = 'a, button, [role="button"], [data-cursor], .voice-card, .signal-card, .jargon-term, .voice-detail, #timelineContainer';
+  const EDITABLE_SEL = 'input, textarea, select, [contenteditable="true"]';
 
   let tx = -100, ty = -100;   /* objetivo (el puntero real) */
   let rx = -100, ry = -100;   /* anillo (llega con inercia) */
@@ -6221,7 +6252,9 @@ onDeferredBootDone(scheduleRefreshLayout);
        cambia su tamaño — sin leer offsetWidth (que forzaría reflow por
        frame, justo lo que esta capa promete no hacer). */
     dot.style.transform = `translate3d(${tx}px, ${ty}px, 0) translate(-50%, -50%)`;
-    ring.style.transform = `translate3d(${rx}px, ${ry}px, 0) translate(-50%, -50%)`;
+    const ringPos = `translate3d(${rx}px, ${ry}px, 0) translate(-50%, -50%)`;
+    ring.style.transform = ringPos;
+    label.style.transform = ringPos;
     if (Math.abs(tx - rx) > 0.1 || Math.abs(ty - ry) > 0.1) schedule();
   };
   const schedule = () => { if (!rafId) rafId = requestAnimationFrame(render); };
@@ -6266,10 +6299,23 @@ onDeferredBootDone(scheduleRefreshLayout);
       rx = tx; ry = ty;
       document.body.classList.add('wow-cursor-visible');
     }
-    /* "Caliente" sobre elementos interactivos del DOM o sobre una partícula
-       de la nube (hoveredPoint lo mantiene updateHover, throttled a 32 ms —
-       leerlo aquí es gratis y la señal es la misma que el cursor nativo). */
-    document.body.classList.toggle('wow-cursor-hot', isInteractiveTarget(e) || hoveredPoint);
+    /* Editable (select del año, etc.): el nativo manda y el nuestro se va. */
+    const el = e.target instanceof Element ? e.target : null;
+    const editable = el?.closest(EDITABLE_SEL);
+    document.body.classList.toggle('wow-cursor-off', !!editable);
+    /* "Caliente" sobre elementos interactivos del DOM, el canvas del 3D o
+       una partícula de la nube (hoveredPoint lo mantiene updateHover,
+       throttled a 32 ms — leerlo aquí es gratis). La píldora anuncia la
+       acción: IR / EXPLORAR / LEER, o el data-cursor del elemento. */
+    const target = editable ? null : el?.closest(CURSOR_SEL);
+    /* Hero (stage 1): el espacio vacío ES la escena — la moneda se puede
+       arrastrar. En las demás etapas el vacío es solo fondo de lectura. */
+    const inScene = !target && currentStage === 1;
+    const hot = !!target || hoveredPoint || inScene;
+    document.body.classList.toggle('wow-cursor-hot', hot);
+    if (target) label.textContent = target.dataset?.cursor || 'IR';
+    else if (hoveredPoint) label.textContent = 'LEER';
+    else if (inScene) label.textContent = 'EXPLORAR';
     magnetize(tx, ty);
     schedule();
   }, { passive: true });

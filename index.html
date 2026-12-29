@@ -88,7 +88,7 @@
        y `npm run check` avisa si quedó viejo. Ver scripts/build-css.mjs y
        css/README.md. Las fuentes siguen siendo self-hosted: sin Google Fonts,
        el render no cambia entre local, CI y producción y funciona offline. -->
-  <link rel="stylesheet" href="css/bundle.css?v=142" />
+  <link rel="stylesheet" href="css/bundle.css?v=143" />
 
   <!-- UNA SOLA ENTRADA DE JS: js/app.js es el bundle de main.js + three.js
        (tree-shaken desde el fuente modular) + addons + core/scene/sections,
@@ -104,7 +104,7 @@
        El <script type=module> real vive al final del <body> (el bundle
        depende de los vendor con `defer`, que se ejecutan en orden de
        documento); aquí solo se ADELANTA la descarga. -->
-  <link rel="modulepreload" href="js/app.js?v=190" />
+  <link rel="modulepreload" href="js/app.js?v=192" />
 
   <!-- Los dos GLB que siempre se usan (moneda y puerta): se empiezan a bajar
        mientras el JS aún se está parseando, no después. La URL (query
@@ -212,10 +212,13 @@
   </aside>
 
   <div id="load">
-    <!-- Divs, no SVG: ver el comentario de .mint en css/19-stage-closing.css.
-         Las cinco capas animan solo transform/opacity, así que las compone la
-         GPU y la moneda sigue girando mientras el arranque bloquea el hilo
+    <!-- Marco "archivo económico": eyebrow + título + fase + barra.
+         La acuñación (mint) se conserva intacta: divs, no SVG — ver el
+         comentario de .mint en css/19-stage-closing.css. Las cinco capas
+         animan solo transform/opacity, así que las compone la GPU y la
+         moneda sigue girando mientras el arranque bloquea el hilo
          principal (que lo bloquea: 2,6 s de precalentado, medido). -->
+    <div class="load-eyebrow" aria-hidden="true">Archivo monetario · Chile</div>
     <div class="mint" role="img" aria-label="Acuñando la moneda del Banco Central">
       <span class="mint-halo" aria-hidden="true"></span>
       <span class="mint-reed" aria-hidden="true"></span>
@@ -224,11 +227,18 @@
       <span class="mint-orbit" aria-hidden="true"></span>
       <span class="mint-mono" aria-hidden="true">RPM</span>
     </div>
-    <span>Acu&ntilde;ando la moneda&hellip;</span>
+    <div class="load-title">Abriendo el archivo</div>
+    <!-- La fase la actualiza main.js según el arranque real (escena 3D →
+         preparación → lista); aria-live para que el lector de pantalla la
+         oiga cambiar. El aviso de demora del arranque también escribe aquí. -->
+    <span class="load-phase" id="loadPhase" role="status" aria-live="polite">Cargando la escena 3D&hellip;</span>
+    <!-- Indeterminada a propósito: no hay porcentaje real de carga y un
+         número inventado confunde. Solo transform (compositor), como el mint. -->
+    <div class="load-bar" aria-hidden="true"><span></span></div>
   </div>
 
   <div id="quotePanel" role="dialog" aria-modal="false" aria-labelledby="qpWho" aria-live="polite" aria-hidden="true" hidden>
-    <button class="close" id="quotePanelClose" type="button" aria-label="Cerrar panel de cita">&#10005;</button>
+    <button class="close" id="quotePanelClose" type="button" aria-label="Cerrar panel de cita" data-cursor="Cerrar">&#10005;</button>
     <div class="head">
       <span class="who" id="qpWho"></span>
       <span class="tag" id="qpTag"></span>
@@ -596,9 +606,9 @@
                 <cite class="voice-detail-citation" id="voiceDetailCitation"></cite>
               </div>
               <div class="voice-detail-actions">
-                <button class="voice-profile-open" id="voiceProfileOpen" type="button">Ver perfil tem&aacute;tico <span aria-hidden="true">↗</span></button>
-                <button class="voice-detail-open" id="voiceDetailOpen" type="button">Leer intervenci&oacute;n <span aria-hidden="true">↗</span></button>
-                <a class="voice-detail-source" id="voiceDetailSource" target="_blank" rel="noopener noreferrer" hidden>Ver acta en bcentral.cl <span aria-hidden="true">↗</span></a>
+                <button class="voice-profile-open" id="voiceProfileOpen" type="button" data-cursor="Perfil">Ver perfil tem&aacute;tico <span aria-hidden="true">↗</span></button>
+                <button class="voice-detail-open" id="voiceDetailOpen" type="button" data-cursor="Leer">Leer intervenci&oacute;n <span aria-hidden="true">↗</span></button>
+                <a class="voice-detail-source" id="voiceDetailSource" target="_blank" rel="noopener noreferrer" data-cursor="Fuente" hidden>Ver acta en bcentral.cl <span aria-hidden="true">↗</span></a>
               </div>
               <p class="voice-detail-corpus" id="voiceDetailCorpus" hidden></p>
               <p class="voice-detail-note">La clasificaci&oacute;n describe la orientaci&oacute;n detectada en el fragmento, no una identidad pol&iacute;tica permanente.</p>
@@ -633,7 +643,7 @@
       Datos y método: corpus de 9.725 filas brutas (9.724 analizables H/D/N) de las actas de Reuniones de Pol&iacute;tica Monetaria publicadas por el Banco Central de Chile (2005&ndash;2015).
       Los fragmentos citados son extractos literales de las actas; el resto del corpus no se reconstruye ni se transcribe.
     </p>
-    <a href="#hero" class="closing-cta" data-closing>Volver al comienzo &uarr;</a>
+    <a href="#hero" class="closing-cta" data-closing data-cursor="Subir">Volver al comienzo &uarr;</a>
   </section>
   </main>
 
@@ -670,7 +680,7 @@
   <!-- quotes.min.js es DERIVADO de js/data/quotes.js (script clásico, define
        window.QUOTES): lo regenera `npm run build:js` y `npm run check` avisa
        si quedó viejo. En el repo se edita siempre el .js. -->
-  <script type="module" src="js/app.js?v=190"></script>
+  <script type="module" src="js/app.js?v=192"></script>
 
 
 </body>
