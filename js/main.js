@@ -3003,7 +3003,7 @@ const _balanceLook = new THREE.Vector3();
    derecha; el platillo queda cerca de ese borde (BALANCE_SHIFT = fracción del ancho). */
 const BALANCE_SHIFT = 0.36;
 function balanceZoomDistance() {
-  return camera.aspect < 1.5 ? 2.5 : 1.6;
+  return camera.aspect < 1.5 ? 2.5 : 1.7;
 }
 function getBalanceCenter(out) {
   const rec = figureSystem?.figures?.get('balanza');
