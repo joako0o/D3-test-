@@ -1480,9 +1480,23 @@ let doorLocalHeight = 0;
          solo quita el tinte que la apagaba.) */
       if (m.color) m.color.set('#ffffff');
       m.vertexColors = false;
-      m.envMapIntensity = Math.max(m.envMapIntensity ?? 1, 1.15);
+      /* Efecto SPOTLIGHT de la referencia del artista: la arquitectura va en
+         penumbra oscura (piedra + hojas de latón casi negras) y SOLO brillan
+         la moneda y los faroles con sus globos. Se logra bajando la luz que
+         llega a piedra y latón (color base reducido → reflejan menos), no
+         tintando: los faroles y los globos conservan su brillo intacto y se
+         convierten en los únicos puntos de luz junto a la moneda central. */
+      const matName = (object.userData.matName || '').toLowerCase();
+      const isFarolOrGlobo = matName.includes('farol') || matName.includes('globo');
+      if (!isFarolOrGlobo) {
+        /* piedra + hojas: penumbra (multiplica su color base hacia abajo) */
+        if (m.color) m.color.multiplyScalar(0.32);
+        m.envMapIntensity = 0.28;
+      } else {
+        /* faroles y globos: brillan como fuentes de luz del hero */
+        m.envMapIntensity = Math.max(m.envMapIntensity ?? 1, 1.15);
+      }
       if (!doorFrameMats.some((r) => r.m === m)) {
-        const matName = (object.userData.matName || '').toLowerCase();
         const tone = matName.includes('granite') ? 'granite' : (matName.includes('farol') || matName.includes('placa') ? 'dark' : 'stone');
         doorFrameMats.push({ m, tone });
       }
@@ -1799,8 +1813,25 @@ function makeBcchMesh(geometry, name, kind = 'frame', glbMaterial = null) {
      textura oscura, lean como el latón #B8994C de la referencia del artista.
      Las medallas (kind 'medal') comparten el material pero se dejan intactas. */
   if (glbMaterial && kind === 'leaf' && mat.color) {
-    mat.color.set('#e8b45a');
-    if (mat.emissive) { mat.emissive.set('#3a2408'); mat.emissiveIntensity = 0.5; }
+    /* SPOTLIGHT (referencia del artista): las hojas van en PENUMBRA — latón
+       casi negro que solo insinúa su relieve con la luz rasante, para que la
+       moneda y los faroles sean los únicos focos. Color base oscuro cálido y
+       brillo especular bajo: se lee la silueta de los florones sin robar el
+       protagonismo a la moneda central. */
+    mat.color.set('#5a4326');
+    mat.envMapIntensity = 0.5;
+    if (mat.emissive) { mat.emissive.set('#1a0f04'); mat.emissiveIntensity = 0.12; }
+  }
+  if (glbMaterial && kind === 'frame' && mat.color) {
+    /* Fachada de piedra en penumbra: baja su reflejo para que sea telón
+       oscuro. Los faroles (metalness 1) y los globos (emissive) NO entran por
+       esta rama porque tienen su propio ajuste arriba y conservan su brillo. */
+    const nm = (mat.name || '').toLowerCase();
+    const esFarolOGlobo = nm.includes('farol') || nm.includes('globo') || nm.includes('laton');
+    if (!esFarolOGlobo) {
+      mat.color.multiplyScalar(0.30);
+      mat.envMapIntensity = Math.min(mat.envMapIntensity ?? 1, 0.32);
+    }
   }
   /* Rol para el traverse de tintado: 'leaf' / 'medal' / 'frame'. La v6 marca
      glbMat → el tintado respeta su PBR de fábrica. */
