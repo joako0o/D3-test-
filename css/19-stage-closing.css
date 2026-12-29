@@ -158,23 +158,11 @@
    baja del centro de la caja al centro del vano. */
 .load-scene {
   position: relative;
-  width: 240px; height: 280px;
   display: grid; place-items: center;
   animation: load-rise 0.9s cubic-bezier(0.16, 1, 0.3, 1) 0.16s backwards;
-  /* Los trazos de la puerta se desvanecen en la tinta hacia los bordes. */
-  -webkit-mask-image: radial-gradient(88% 88% at 50% 50%, #000 55%, transparent 94%);
-  mask-image: radial-gradient(88% 88% at 50% 50%, #000 55%, transparent 94%);
-}
-/* La puerta es SVG pero ESTÁTICO: la ley de arriba prohíbe ANIMAR SVG (el
-   compositor no lo acelera); un trazo quieto se pinta una sola vez y no
-   cuesta nada después. Trazos finos, como un plano del edificio. */
-.load-door {
-  position: absolute; inset: 0;
-  width: 100%; height: 100%;
 }
 .mint {
   position: relative; width: 132px; height: 132px;
-  transform: translateY(28px);
   --mint-ring-period: 1.9s;
   --mint-orbit-period: 2.7s;
 }
