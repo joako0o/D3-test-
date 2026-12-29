@@ -49,7 +49,7 @@ test('the handoff highlight fades back to neutral at Act IV arrival', () => {
 });
 
 test('the handoff heading arrives late while the destination highlight releases before the demo', () => {
-  assert.deepEqual(getBridgeReveal(0), { header: 0, evidence: 0, camera: 0, zoom: 0 });
+  assert.deepEqual(getBridgeReveal(0), { header: 0, evidence: 0, camera: 0, zoom: 0, zoomIn: 0 });
   assert.ok(getBridgeReveal(0.56).header > 0.99);
   assert.equal(getBridgeReveal(0.56).evidence, 0);
   assert.ok(getBridgeReveal(0.8).evidence > 0.99);
@@ -223,4 +223,12 @@ test('the Sala-to-Método bridge reserves a longer scroll runway for the particl
     shortDesktop && Number(shortDesktop[1]) >= 300,
     'short desktop should budget at least 300vh to the passage'
   );
+});
+
+test('the bridge zoom-in never releases before the Method takes over (no push-out and push-in)', () => {
+  // zoomIn sólo sube; la bajada la controla methodT en main.js.
+  assert.equal(getBridgeReveal(0.5).zoomIn, 1);
+  assert.equal(getBridgeReveal(0.84).zoomIn, 1);
+  assert.equal(getBridgeReveal(0.94).zoomIn, 1);
+  assert.equal(getBridgeReveal(1).zoomIn, 1);
 });

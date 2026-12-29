@@ -4932,7 +4932,10 @@ function updateFov(crossEff) {
 const doorKick = DOOR_MODE === 'doorway'
   ? Math.sin(Math.PI * THREE.MathUtils.clamp(crossEff, 0, 1)) * (CONFIG.door?.fovKick ?? 4)
   : 0;
-const transitionZoom = Math.max(heraldHeadReady ? getBridgeReveal(bridgeTSm).zoom : 0, getMethodHold());
+const bridgeFovZoom = heraldHeadReady
+  ? getBridgeReveal(bridgeTSm).zoomIn * (1 - THREE.MathUtils.smoothstep(methodT, 0.9, 1))
+  : 0;
+const transitionZoom = Math.max(bridgeFovZoom, getMethodHold());
 const targetFov = CONFIG.camera.fov + doorKick - CONFIG.camera.fov * 0.28 * transitionZoom;
 if (Math.abs(camera.fov - targetFov) > 0.01) {
   camera.fov = targetFov;
