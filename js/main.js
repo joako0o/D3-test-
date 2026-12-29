@@ -6158,6 +6158,29 @@ onDeferredBootDone(scheduleRefreshLayout);
   document.body.appendChild(vignette);
   document.body.appendChild(grain);
 
+  /* Anclas por Lenis: los enlaces a secciones (#hero del CTA de cierre,
+     etc.) viajan con la inercia del sitio en vez del salto nativo seco.
+     El skip-link queda fuera: es una herramienta de accesibilidad y debe
+     mover el foco YA, sin paseo. Con reduced-motion el viaje es instantáneo
+     (duration 0), que es lo que Lenis hace con la rueda en ese modo. */
+  document.addEventListener('click', (e) => {
+    const a = e.target?.closest?.('a[href^="#"]:not(.skip-link)');
+    if (!a) return;
+    const href = a.getAttribute('href');
+    if (!href || href.length < 2) return;
+    const target = document.querySelector(href);
+    if (!target) return;
+    e.preventDefault();
+    lenis.scrollTo(target, {
+      duration: reduceMotion ? 0 : 1.7,
+      easing: (t) => 1 - Math.pow(1 - t, 4),
+    });
+    /* Accesibilidad: el foco sigue al destino para que Tab continúe desde
+       allí (sin él, el lector de pantalla se queda en el enlace origen). */
+    target.setAttribute('tabindex', '-1');
+    target.focus({ preventScroll: true });
+  });
+
   /* Cursor personalizado: se crea siempre que NO sea táctil puro ni haya
      movimiento reducido. Se excluye por `(pointer: coarse)` y no se exige
      `(pointer: fine)` porque hay entornos (headless, algunos híbridos) que
@@ -6242,6 +6265,27 @@ onDeferredBootDone(scheduleRefreshLayout);
     magnetize(tx, ty);
     schedule();
   }, { passive: true });
+  /* Tilt 3D de las tarjetas de cita del cierre: giran apenas siguiendo el
+     puntero (máx ~5°) conservando el lift del hover. El inline pisa el
+     transform del :hover, así que el lift va incluido; al salir, el retorno
+     con muelle devuelve el control al CSS. Son estáticas en el HTML. */
+  const TILT_EASE = 'border-color .35s cubic-bezier(0.16,1,0.3,1), box-shadow .35s cubic-bezier(0.16,1,0.3,1)';
+  document.querySelectorAll('.quote-card').forEach((card) => {
+    card.addEventListener('pointermove', (e) => {
+      if (e.pointerType === 'touch') return;
+      const r = card.getBoundingClientRect();
+      const px = (e.clientX - r.left) / r.width - 0.5;
+      const py = (e.clientY - r.top) / r.height - 0.5;
+      card.style.transition = `transform .12s ease-out, ${TILT_EASE}`;
+      card.style.transform =
+        `perspective(800px) rotateX(${(-py * 5).toFixed(2)}deg) rotateY(${(px * 6).toFixed(2)}deg) translateY(-3px)`;
+    });
+    card.addEventListener('pointerleave', () => {
+      card.style.transition = `transform .6s cubic-bezier(0.22, 1.2, 0.36, 1), ${TILT_EASE}`;
+      card.style.transform = '';
+    });
+  });
+
   window.addEventListener('pointerdown', (e) => {
     if (e.pointerType === 'touch') return;
     document.body.classList.add('wow-cursor-down');
