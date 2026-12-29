@@ -5607,19 +5607,24 @@ if (DOOR_MODE === 'doorway') {
       },
     })
       /* Posiciones y duraciones en vh DE SCROLL (V = 1vh): el sticky mide
-         285vh, así que la línea de tiempo 0→1 son 285vh. El cruce (`+=250%`
-         desde `top 85%`) termina en +165vh; se dejan 15vh de silencio y
-         recién entra el título. Cada entrada dura 16vh (≈145 px): antes eran
-         0,06 de un sticky de 100vh, o sea 54 px, medio golpe de rueda — un
-         pop, no un fundido. El bloque completo queda compuesto 30vh
-         (225→255) y después se retira en el mismo orden en que entró; el
-         hint es el último en irse (279→285), junto con la sombra, justo
-         antes de soltar el sticky. Si se vuelve a cambiar `+=250%` o el
-         alto de la sección, hay que mover TODOS estos offsets a la vez. */
-      .fromTo(scrim, { v: 0 }, { v: 1, duration: 16 * V, ease: 'none', onUpdate: applyScrim }, 72 * V)
-      .fromTo(roomTitle, { opacity: 0, y: 18 }, { opacity: 1, y: 0, duration: 14 * V, ease: 'none' }, 78 * V)
-      .fromTo(roomLead,  { opacity: 0, y: 18 }, { opacity: 1, y: 0, duration: 14 * V, ease: 'none' }, 90 * V)
-      .fromTo(roomSub,   { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 14 * V, ease: 'none' }, 104 * V)
+         285vh, así que la línea de tiempo 0→1 son 285vh. La coreografía del
+         cruce (documentada en su ScrollTrigger) reserva +100…+115vh de
+         silencio tras el dolly — «que la imagen aterrice antes de leer» — y
+         recién después entran los beats de texto: la sombra abre en 112, el
+         título en 118, la entrada en 130 y la bajada en 144; el bloque está
+         completo en 158. ANTES la sombra entraba en 72, en pleno vuelo de
+         la puerta y ~40vh antes que el texto: se veía una losa negra vacía
+         al fondo, «antes de tiempo». Cada entrada dura 14–16vh (≈130 px):
+         el primer borrador tenía 0,06 de un sticky de 100vh (54 px, medio
+         golpe de rueda — un pop, no un fundido). El bloque se retira en el
+         mismo orden en que entró (255→273) y la sombra se apaga con el
+         hint (279→285), justo antes de soltar el sticky. Si se vuelve a
+         cambiar `+=250%` o el alto de la sección, hay que mover TODOS estos
+         offsets a la vez. */
+      .fromTo(scrim, { v: 0 }, { v: 1, duration: 16 * V, ease: 'none', onUpdate: applyScrim }, 112 * V)
+      .fromTo(roomTitle, { opacity: 0, y: 18 }, { opacity: 1, y: 0, duration: 14 * V, ease: 'none' }, 118 * V)
+      .fromTo(roomLead,  { opacity: 0, y: 18 }, { opacity: 1, y: 0, duration: 14 * V, ease: 'none' }, 130 * V)
+      .fromTo(roomSub,   { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 14 * V, ease: 'none' }, 144 * V)
       .to(roomTitle, { opacity: 0, y: -14, duration: 10 * V, ease: 'none' }, 255 * V)
       .to(roomLead,  { opacity: 0, y: -14, duration: 10 * V, ease: 'none' }, 259 * V)
       .to(roomSub,   { opacity: 0, y: -12, duration: 10 * V, ease: 'none' }, 263 * V)
