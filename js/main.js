@@ -5356,12 +5356,21 @@ const heroGroup = gsap.timeline({
     scrub: true,
   },
 });
-heroGroup.to('.hero-title', { opacity: 0, y: -60, ease: 'cinematicSilk' }, 0);
-heroGroup.to('.scroll-hint', { opacity: 0, ease: 'cinematicSilk' }, 0);
+/* Secuencia, no superposición (la regla del montaje: un plano sale antes
+   de que el siguiente entre). Antes TODO salía a la vez (posición 0): a
+   mitad del tramo el titular semitransparente se cruzaba con la moneda
+   dispersándose y la puerta emergiendo — tres planos compitiendo en un
+   frame. Ahora la palabra cede el paso en el primer tercio del tramo
+   (~18vh de scroll) y la escena hace su cruce DESPUÉS, limpia: la
+   moneda vuelve a la puerta sin texto encima.
+   Las duraciones son fracciones del tramo del trigger (55vh): título
+   0→0,32 · scroll-hint 0→0,22 · halo 0,38→1 (acompaña la dispersión). */
+heroGroup.to('.hero-title', { opacity: 0, y: -34, ease: 'cinematicSilk', duration: 0.32 }, 0);
+heroGroup.to('.scroll-hint', { opacity: 0, ease: 'cinematicSilk', duration: 0.22 }, 0);
 /* #haloWrap no se anima con y aquí: su tranform se fija cada frame desde
    animate() para seguir la proyección de la moneda. Un y de GSAP además
    competía con ese transform y podía descuadrar el halo respecto a la moneda. */
-heroGroup.to('#haloWrap', { opacity: 0, ease: 'cinematicSilk' }, 0);
+heroGroup.to('#haloWrap', { opacity: 0, ease: 'cinematicSilk', duration: 0.62 }, 0.38);
 
 ScrollTrigger.create({
   trigger: '.hero',
