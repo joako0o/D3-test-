@@ -952,7 +952,14 @@ setTimeout(() => {
 
 const loader = new GLTFLoader(manager);
 loader.setDRACOLoader(dracoLoader);
-loader.load('monedav5-draco.glb', (gltf) => {
+/* monedav7-draco.glb reemplaza a monedav5-draco.glb (medido, no al ojo):
+   canto estriado realista y relieve fino frente a las facetas planas de v5,
+   a cambio de 4,5× más triángulos (81k vs 18k) ya Draco-comprimidos — el
+   coste de red extra es despreciable (+262 KB, ~0 ms medido en fetch) y el
+   hero pinta la moneda UNA vez tras el load, sin re-render continuo, así
+   que el triángulo extra no paga FPS. Misma escala (diámetro 1,37) → el
+   encuadre y la corrección de rotación siguen valiendo. */
+loader.load('monedav7-draco.glb', (gltf) => {
   const model = gltf.scene;
   /* El GLB se exportó con el disco en el plano Y-Z (su nodo raíz trae una
      rotación de +90° en X): sin corrección, el eje fino de la moneda queda

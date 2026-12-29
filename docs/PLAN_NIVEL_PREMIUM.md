@@ -111,7 +111,7 @@ El tema es **política monetaria**, no un compositor. Meter música de Pendereck
 - [ ] Progress global + "ruta recomendada de 5 min".
 
 ### Fase 6 — Rendimiento y acabado (2–3 semanas)
-- [x] **GLBs comprimidos (2026-08-31):** `monedav5-draco.glb` 4.38 MB → 434 KB
+- [x] **GLBs comprimidos (2026-08-31):** `monedav5-draco.glb` 4.38 MB → 434 KB · **sustituida (2026-12-28)** por `monedav7-draco.glb` (696 KB, canto estriado realista; 81k tri vs 18k, ya Draco; coste de red extra ~0 ms medido, el hero la pinta una sola vez)
   (−90%) y la puerta de entonces 824 KB → 76 KB (−91%; ese GLB ya se retiró del
   repo: hoy se carga `Puerta_bcch_v3.glb`, 282 KB). Draco re-encode + texturas
   WebP 4:4:4 (normales clave en near-lossless; alfa aplanada con bleed, que no
