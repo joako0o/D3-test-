@@ -326,6 +326,3 @@
 }
 
 
-/* Acto II (La reunión): el rótulo no debe caer sobre el escalón de la puerta
-   de la escena 3D. Se separa del modelo según la altura de la ventana. */
-#stageObjectiveContainer .act-kicker { margin-top: clamp(22px, 4.2vh, 44px); }
