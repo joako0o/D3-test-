@@ -3087,7 +3087,10 @@ function updateHerald({ time }) {
   /* Suave al salir y suave al llegar: la chispa se despega de la órbita, se
      acelera al cruzar el plano de la estatua y FRENA al aterrizar en el
      Acto IV. Sin esa frenada el último tramo pasa como un latigazo. */
-  const ue = getHeraldPathProgress(raw * 1.5);
+  /* La chispa llega a la balanza en 0,86 (no en 0,60): antes se quedaba quieta
+     mucho antes de que se apagara, y la estela parecía cortarse. Ahora sigue
+     en movimiento hasta el traspaso con el titular. */
+  const ue = getHeraldPathProgress(raw * (0.9 / 0.86));
 
   /* Source sits behind the statue in world space; depth testing hides it until
      the spark clears the marble at the shoulder. Cache DOM anchors once per frame. */
