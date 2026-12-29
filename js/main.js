@@ -5870,7 +5870,7 @@ objTimeline
   const pipeFrame = document.getElementById('demoFrame');
   if (pipeHead && pipeFrame) {
     const entrance = gsap.timeline({
-      scrollTrigger: { trigger: pipeHead, start: 'top 62%', end: 'top 32%', scrub: 0.55 },
+      scrollTrigger: { trigger: pipeHead, start: 'top 100%', end: 'top 50%', scrub: 0.55 },
     });
     entrance
       .fromTo(pipeHead, { autoAlpha: 0, y: 14 }, { autoAlpha: 1, y: 0, ease: 'none' }, 0)
