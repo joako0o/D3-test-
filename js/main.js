@@ -2871,6 +2871,9 @@ const heraldCompanions = [
 
 /* Progreso de la transición: la partícula sigue el scroll del puente sin secuencia bloqueante. */
 let bridgeT = 0;
+/* Progreso de la sección del Método (0→1): sostiene el encuadre de la estatua
+   mientras se lee la demo y dispara su disolución al final. */
+let methodT = 0;
 const _heraldA = new THREE.Vector3();
 const _heraldTailPos = new THREE.Vector3();
 const _heraldWorld = new THREE.Vector3();
@@ -2982,9 +2985,68 @@ function updateHeraldCompanions(progress, opacity) {
 
 let bridgeTSm = 0;
 let bridgeTV = 0;
+
 let bridgeDirection = 1;
 let heraldTravelDirection = 1;
 let heraldLastT = null;
+/* Puente → balanza. La chispa ya no vuela al titular: se posa en la BALANZA
+   de la estatua; la pedestal y la balanza giran sobre su eje y la cámara se
+   acerca al platillo. Todo cuelga de la misma curva de scroll (bridgeT). */
+const STATUE_SPIN_RAD = 0.3; /* ~17°: la estatua queda casi de frente, la balanza se lee completa */
+const _balanceBox = new THREE.Box3();
+const _balanceCenter = new THREE.Vector3();
+const _balanceZoomPos = new THREE.Vector3();
+const _balanceZoomOffset = new THREE.Vector3(0, 0.1, 1.9);
+const _balanceLook = new THREE.Vector3();
+/* En ventanas más estrechas (proporción < 1,5) la estatua ocupa más alto y el
+   zoom la cortaba: la cámara se aleja un poco para que quepa completa. */
+/* Encuadre: el texto ocupa ~3/4 del ancho y la estatua la cuarta parte de la
+   derecha; el platillo queda cerca de ese borde (BALANCE_SHIFT = fracción del ancho). */
+const BALANCE_SHIFT = 0.36;
+function balanceZoomDistance() {
+  /* La altura de la estatua depende de la distancia, no del ancho: una sola
+     distancia da el mismo margen superior e inferior en cualquier ventana. */
+  return 4.8;
+}
+function getBalanceCenter(out) {
+  const rec = figureSystem?.figures?.get('balanza');
+  if (rec?.root) {
+    _balanceBox.setFromObject(rec.root);
+    if (!_balanceBox.isEmpty()) return _balanceBox.getCenter(out);
+  }
+  return out.set(CONFIG.room?.figure?.x ?? 0, 1.9, CONFIG.room?.figure?.z ?? -4.8);
+}
+function getMethodHold() {
+  return reduceMotion ? 0
+    : THREE.MathUtils.smoothstep(bridgeTSm, 0.84, 0.95) * (1 - THREE.MathUtils.smoothstep(methodT, 0.9, 1));
+}
+function applyViewShift(shift) {
+  if (shift > 0.001) {
+    camera.setViewOffset(innerWidth, innerHeight, -shift * innerWidth, 0, innerWidth, innerHeight);
+  } else if (camera.view && camera.view.enabled) {
+    camera.clearViewOffset();
+  }
+}
+function applyStatueSpin(progress) {
+  const spinT = reduceMotion ? 0
+    : THREE.MathUtils.smoothstep(progress, 0.08, 0.62);
+  const angle = STATUE_SPIN_RAD * spinT;
+  ['soporte', 'balanza'].forEach((id) => {
+    const rec = figureSystem?.figures?.get(id);
+    if (rec?.root) rec.root.rotation.y = angle;
+  });
+}
+function prepareBalancePath() {
+  getBalanceCenter(_balanceCenter);
+  /* Se posa delante del platillo (hacia la cámara) para que el brillo se vea encima. */
+  _heraldDestination.copy(_balanceCenter);
+  _heraldDestination.z += 0.18;
+  _heraldDestination.y += 0.02;
+  _heraldControlWorld.copy(_heraldDepartureEnd).lerp(_heraldDestination, 0.5);
+  const arc = Math.min(_heraldDepartureEnd.distanceTo(_heraldDestination) * 0.16, 0.55);
+  _heraldControlWorld.addScaledVector(camera.up, arc);
+}
+
 function updateHerald({ time }) {
   /* Muelle críticamente amortiguado (sin rebote): la chispa tiene masa. Arranca
      con suavidad, acelera con el scroll y frena poco a poco al parar, sin
@@ -3003,12 +3065,13 @@ function updateHerald({ time }) {
   else if (bridgeTV > 0.001) bridgeDirection = heraldTravelDirection = 1;
   heraldLastT = time;
   const raw = bridgeTSm;
+  applyStatueSpin(raw);
   if (bridgeDirection < 0) heraldTravelDirection = -1;
   else heraldTravelDirection = 1;
   const reveal = reduceMotion ? { header: 1, evidence: 1, camera: 0, zoom: 0 } : getBridgeReveal(raw);
   if (heraldEmEl) heraldEmEl.style.setProperty('--sig', reveal.header.toFixed(3));
   if (heraldMarkEl) heraldMarkEl.style.setProperty('--herald-lit', reveal.evidence.toFixed(3));
-  if (reduceMotion || raw <= 0.0005 || raw >= 0.9995) {
+  if (reduceMotion || raw <= 0.0005 || (raw >= 0.9995 && methodT >= 0.999)) {
     heraldPoints.visible = false;
     heraldMat.uniforms.uOpacity.value = 0;
     if (heraldBloomEl) heraldBloomEl.style.opacity = '0';
@@ -3022,7 +3085,10 @@ function updateHerald({ time }) {
   /* Suave al salir y suave al llegar: la chispa se despega de la órbita, se
      acelera al cruzar el plano de la estatua y FRENA al aterrizar en el
      Acto IV. Sin esa frenada el último tramo pasa como un latigazo. */
-  const ue = getHeraldPathProgress(raw);
+  /* La chispa llega a la balanza en 0,86 (no en 0,60): antes se quedaba quieta
+     mucho antes de que se apagara, y la estela parecía cortarse. Ahora sigue
+     en movimiento hasta el traspaso con el titular. */
+  const ue = getHeraldPathProgress(raw * (0.9 / 0.86));
 
   /* Source sits behind the statue in world space; depth testing hides it until
      the spark clears the marble at the shoulder. Cache DOM anchors once per frame. */
@@ -3039,7 +3105,7 @@ function updateHerald({ time }) {
   Object.assign(_heraldScreenTargets.title, getViewportTarget(titleRect, titleFallback));
   Object.assign(_heraldScreenTargets.evidence, getViewportTarget(evidenceRect, _heraldScreenTargets.title));
 
-  prepareHeraldPath(ue);
+  prepareBalancePath();
   heraldPoint(ue, _heraldWorld);
   heraldProjectedHead.copy(_heraldWorld).project(camera);
   _heraldCameraForward.copy(camera.getWorldDirection(_heraldCameraForward)).normalize();
@@ -3064,7 +3130,9 @@ function updateHerald({ time }) {
   const fadeIn = THREE.MathUtils.smoothstep(u, 0, 0.06);
   /* Se retira con el Acto IV ya entrando (0,93), no al llegar: el fogonazo
      de la llegada ES el plano que revela la sección. */
-  const fadeOut = 1 - THREE.MathUtils.smoothstep(raw, 0.95, 1.0);
+  /* Las partículas no desaparecen al entrar el Método: se apagan al final de la
+     sección, igual que la estatua (exitHide, methodT 0,88→1). */
+  const fadeOut = 1 - THREE.MathUtils.smoothstep(methodT, 0.88, 1);
   heraldMat.uniforms.uOpacity.value = fadeIn * fadeOut;
   heraldPoints.visible = fadeIn * fadeOut > 0.01;
   updateHeraldCompanions(getCompanionProgress(raw), fadeIn * fadeOut);
@@ -3083,8 +3151,9 @@ function updateHerald({ time }) {
     const bloomS = (1 - 0.88 * THREE.MathUtils.smoothstep(raw, 0.84, 0.92))
       * (1 + Math.hypot(orbitBloom.x, orbitBloom.z) * 0.55);
     heraldBloomEl.style.transform = `translate3d(${px.toFixed(1)}px, ${py.toFixed(1)}px, 0) scale(${bloomS.toFixed(3)})`;
+    /* El halo usa la misma envolvente que la chispa (salida del Método). */
     const glow = Math.pow(THREE.MathUtils.smoothstep(u, 0.45, 1), 1.3)
-      * (1 - THREE.MathUtils.smoothstep(raw, 0.95, 1.0))
+      * (1 - THREE.MathUtils.smoothstep(methodT, 0.88, 1))
       * (1 - 0.85 * THREE.MathUtils.smoothstep(raw, 0.84, 0.92));
     heraldBloomEl.style.opacity = (glow * 0.3).toFixed(3);
   }
@@ -4748,6 +4817,11 @@ if (DOOR_MODE === 'doorway' && crossEff > 0.001) {
     THREE.MathUtils.lerp(enterY, CONFIG.door.roomCamY ?? 0.62, crossEase),
     THREE.MathUtils.lerp(enterZ, CONFIG.door.roomCamZ ?? -0.5, crossEase)
   );
+  /* Zoom sostenido sobre la balanza (puente + Método). Mientras esté activo, la
+     retirada de salida NO se aplica: si no, la cámara se alejaba al entrar el
+     texto y luego volvía a acercarse (medido: z −4,25 → −3,67 → −3,55). */
+  const balanceHold = reduceMotion ? 0
+    : Math.max(THREE.MathUtils.smoothstep(bridgeTSm, 0.28, 0.6) * (1 - THREE.MathUtils.smoothstep(methodT, 0.9, 1)), getMethodHold());
   if (roomExitT > 0.001) {
     /* Salida hacia El Método: retroceso en línea recta por el mismo eje
        del dolly de entrada (x = 0), con la mira todavía en la sala, y el
@@ -4757,11 +4831,12 @@ if (DOOR_MODE === 'doorway' && crossEff > 0.001) {
        iba de lado A LA VEZ que retrocedía y el encuadre la dejaba
        deslizarse ~145 px hacia la derecha mientras se desvanecía: la
        sensación era que la apartaban, no que se quedaba atrás. */
-    const exitSide = THREE.MathUtils.smoothstep(roomExitT, 0.96, 1.0);
+    const exitSide = THREE.MathUtils.smoothstep(roomExitT, 0.96, 1.0) * (1 - balanceHold);
+    const exitT = roomExitT * (1 - balanceHold);
     camera.position.set(
       THREE.MathUtils.lerp(camera.position.x, choreo.pos.x, exitSide),
-      THREE.MathUtils.lerp(camera.position.y, choreo.pos.y, roomExitT),
-      THREE.MathUtils.lerp(camera.position.z, choreo.pos.z, roomExitT)
+      THREE.MathUtils.lerp(camera.position.y, choreo.pos.y, exitT),
+      THREE.MathUtils.lerp(camera.position.z, choreo.pos.z, exitT)
     );
   }
   /* La z del enjambre, con la cámara ya colocada en este frame: la nube
@@ -4802,13 +4877,52 @@ if (DOOR_MODE === 'doorway' && crossEff > 0.001) {
     camera.position.addScaledVector(_heraldCameraRight, orbit.x);
     camera.position.addScaledVector(_heraldCameraUp, orbit.y);
   }
+  /* Zoom a la balanza: el acercamiento final va al platillo (no solo a la chispa). */
+  const bridgeZoom = reduceMotion ? 0
+    /* El acercamiento del puente se mantiene durante el Método y se suelta con
+       methodT (no con bridgeT): antes bajaba a ~0,3 entre 0,84 y 0,88 y volvía
+       a subir con el zoom del Método, lo que se veía como un doble movimiento. */
+    : THREE.MathUtils.smoothstep(bridgeTSm, 0.28, 0.6) * (1 - THREE.MathUtils.smoothstep(methodT, 0.9, 1));
+  const holdZoom = getMethodHold();
+  const balanceZoom = Math.max(bridgeZoom, holdZoom);
+  if (balanceZoom > 0.001) {
+    getBalanceCenter(_balanceCenter);
+    _balanceZoomPos.copy(_balanceCenter).add(_balanceZoomOffset.setZ(balanceZoomDistance()));
+    camera.position.lerp(_balanceZoomPos, balanceZoom * 0.9);
+    /* El punto de mira va un poco por encima de la balanza: así queda en el
+       centro del encuadre y no cortada por el borde superior. */
+    _balanceLook.copy(_balanceCenter);
+    _balanceLook.y += -0.14;
+    _roomLook.lerp(_balanceLook, balanceZoom);
+  }
+  /* Encuadre lateral: la estatua se corre a la DERECHA (el texto del Acto IV
+     queda a la izquierda). setViewOffset desplaza la ventana de render sin
+     mover la cámara ni romper el raycast de la chispa (usa la misma proyección). */
+  const viewShift = balanceZoom * BALANCE_SHIFT;
+  if (viewShift > 0.001) {
+    camera.setViewOffset(innerWidth, innerHeight, -viewShift * innerWidth, 0, innerWidth, innerHeight);
+  } else if (camera.view && camera.view.enabled) {
+    camera.clearViewOffset();
+  }
   camera.lookAt(_roomLook);
 } else {
   /* Coreografía: la cámara viaja por los capítulos en vez de quedarse
      clavada. La rama del dolly (crossEff>0) sigue mandando durante el
      cruce; aquí se aplica el plano-secuencia del resto de la pieza. */
   camera.position.copy(choreo.pos);
-  camera.lookAt(choreo.look);
+  const holdZoom = getMethodHold();
+  if (holdZoom > 0.001) {
+    getBalanceCenter(_balanceCenter);
+    _balanceZoomPos.copy(_balanceCenter).add(_balanceZoomOffset.setZ(balanceZoomDistance()));
+    camera.position.lerp(_balanceZoomPos, holdZoom * 0.9);
+    _balanceLook.copy(_balanceCenter);
+    _balanceLook.y += -0.14;
+    _roomLook.copy(choreo.look).lerp(_balanceLook, holdZoom);
+    camera.lookAt(_roomLook);
+  } else {
+    camera.lookAt(choreo.look);
+  }
+  applyViewShift(holdZoom * BALANCE_SHIFT);
 }
 }
 
@@ -4833,7 +4947,10 @@ function updateFov(crossEff) {
 const doorKick = DOOR_MODE === 'doorway'
   ? Math.sin(Math.PI * THREE.MathUtils.clamp(crossEff, 0, 1)) * (CONFIG.door?.fovKick ?? 4)
   : 0;
-const transitionZoom = heraldHeadReady ? getBridgeReveal(bridgeTSm).zoom : 0;
+const bridgeFovZoom = heraldHeadReady
+  ? getBridgeReveal(bridgeTSm).zoomIn * (1 - THREE.MathUtils.smoothstep(methodT, 0.9, 1))
+  : 0;
+const transitionZoom = Math.max(bridgeFovZoom, getMethodHold());
 const targetFov = CONFIG.camera.fov + doorKick - CONFIG.camera.fov * 0.28 * transitionZoom;
 if (Math.abs(camera.fov - targetFov) > 0.01) {
   camera.fov = targetFov;
@@ -4866,11 +4983,17 @@ const veilShape = DOOR_MODE === 'doorway'
    larga) la figura volvía a verse nítida y luego desaparecía de golpe.
    Solo afecta a las mallas: partículas y órbitas tienen fog:false. */
 const exitClear = 1 - THREE.MathUtils.smoothstep(roomExitT, 0.95, 1.0);
+/* Retención: desde que la estatua aterriza en la balanza (getMethodHold) la
+   niebla de salida no la toca. Antes el hundimiento (exitSink, 0,55→0,90 de
+   roomExitT) caía justo en el aterrizaje: la figura quedaba quieta, se
+   oscurecía casi del todo hacia 0,96 del puente y reaparecía al despejarse
+   la niebla en 1,0. */
+const exitHold = 1 - getMethodHold();
 const exitFogShape = DOOR_MODE === 'doorway'
-  ? THREE.MathUtils.smoothstep(roomExitT, 0.0, 0.5) * exitClear
+  ? THREE.MathUtils.smoothstep(roomExitT, 0.0, 0.5) * exitClear * exitHold
   : 0;
 const exitSink = DOOR_MODE === 'doorway'
-  ? THREE.MathUtils.smoothstep(roomExitT, 0.55, 0.90) * exitClear
+  ? THREE.MathUtils.smoothstep(roomExitT, 0.55, 0.90) * exitClear * exitHold
   : 0;
 if (scene.fog) {
   const veil = veilShape * (CONFIG.door?.veilFog ?? 0);
@@ -4934,13 +5057,10 @@ function updateFigures({ roomExitT, time }) {
 const figureReveal = DOOR_MODE === 'doorway'
   ? THREE.MathUtils.smoothstep((crossT - 0.04) / 0.30, 0, 1)
   : (currentStage !== 1 ? 1 : 0);
-/* La estatua se disuelve en la segunda mitad del puente (0,42→0,78): sigue
+/* La estatua se disuelve al terminar la sección del Método (methodT 0,88→1): sigue
    visible mientras la chispa sale de ella y se apaga antes de que el titular
    y la tarjeta tomen el encuadre. */
-const exitHide = Math.max(
-  DOOR_MODE === 'doorway' ? THREE.MathUtils.smoothstep(roomExitT, 0.85, 0.95) : 0,
-  THREE.MathUtils.smoothstep(bridgeT, 0.42, 0.78)
-);
+const exitHide = THREE.MathUtils.smoothstep(methodT, 0.88, 1);
 /* Luces de museo y órbitas durante la salida: se apagan con la niebla
    (0,25→0,85), no de golpe con el reveal. Las órbitas no reciben niebla,
    así que sin esto seguirían girando alrededor de una estatua ya oculta. */
@@ -5001,7 +5121,9 @@ if (figureSystem) {
   orbitGroup.position.set(statueX, figureSystem.group.position.y + (plinth?.height ?? 0) * 0.25, statueZ);
   orbitGroup.scale.setScalar(figureSystem.group.scale.x);
   orbitMat.uniforms.uFocus.value = orbitFocusOwner();
-  updateOrbitals(reduceMotion ? 0 : time, statueT);
+  /* Las órbitas siguen a la estatua: aparecen con la sala y se apagan al final
+     del Método (exitHide), no al entrar el texto. */
+  updateOrbitals(reduceMotion ? 0 : time, figureReveal * (1 - exitHide));
   }
 }
 }
@@ -5748,26 +5870,34 @@ objTimeline
     onLeaveBack: () => { bridgeT = 0; bridgeDirection = 1; },
   });
 
-  gsap.fromTo('#stagePipeline .pipe-header',
-    { autoAlpha: 0, y: 14 },
-    {
-      autoAlpha: 1,
-      y: 0,
-      ease: 'none',
-      scrollTrigger: { trigger: section, start: 'top 80%', end: 'top 25%', scrub: 0.45 },
-    }
-  );
+  /* Título y marco del acta entran JUNTOS, cuando la estatua ya llegó a su
+     sitio (el puente termina con el encabezado hacia el 57 % del viewport).
+     Antes se fundían contra la sección del puente: el texto ya estaba opaco
+     cuando aparecía en pantalla y la estatua parecía llegar sola. Un solo
+     timeline con el mismo progreso garantiza que ambos avancen a la par. */
+  const pipeHead = document.querySelector('#stagePipeline .pipe-header');
+  const pipeFrame = document.getElementById('demoFrame');
+  if (pipeHead && pipeFrame) {
+    const entrance = gsap.timeline({
+      scrollTrigger: { trigger: pipeHead, start: 'top 100%', end: 'top 60%', scrub: 0.55 },
+    });
+    entrance
+      .fromTo(pipeHead, { autoAlpha: 0, y: 14 }, { autoAlpha: 1, y: 0, ease: 'none' }, 0)
+      .fromTo(pipeFrame, { autoAlpha: 0, y: 18, scale: 0.985 }, { autoAlpha: 1, y: 0, scale: 1, ease: 'none' }, 0);
+  }
+})();
 
-  gsap.fromTo('#demoFrame',
-    { autoAlpha: 0, y: 18, scale: 0.985 },
-    {
-      autoAlpha: 1,
-      y: 0,
-      scale: 1,
-      ease: 'none',
-      scrollTrigger: { trigger: section, start: 'top 20%', end: 'bottom 35%', scrub: 0.55 },
-    }
-  );
+(function initMethodComposition() {
+  const el = document.getElementById('methodDemo');
+  if (!el || typeof ScrollTrigger === 'undefined') return;
+  ScrollTrigger.create({
+    trigger: el,
+    start: 'top top',
+    end: 'bottom bottom',
+    onUpdate: (self) => { methodT = self.progress; },
+    onLeave: () => { methodT = 1; },
+    onLeaveBack: () => { methodT = 0; },
+  });
 })();
 
 /* ────────────────────────────────

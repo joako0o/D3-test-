@@ -27,6 +27,9 @@ export const getBridgeReveal = (progress) => {
     evidence: reveal(0.58, 0.74) * (1 - reveal(0.82, 0.94)),
     camera: reveal(0.12, 0.52) * (1 - reveal(0.82, 0.98)),
     zoom: reveal(0.22, 0.5) * (1 - reveal(0.84, 0.96)),
+    /* Solo la subida del zoom, sin la bajada: la bajada la decide methodT en main.js
+       para que el zoom del puente no se aleje y vuelva a acercarse al entrar al Método. */
+    zoomIn: reveal(0.22, 0.5),
   };
 };
 
