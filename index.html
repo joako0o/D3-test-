@@ -112,7 +112,7 @@
        navegador descarta el preload y baja el archivo dos veces. `crossorigin`
        porque fetch() en modo cors no reutiliza un preload sin ese atributo. -->
   <link rel="preload" as="fetch" href="monedav7-draco.glb" crossorigin />
-  <link rel="preload" as="fetch" href="Puerta_bcch_v7b-draco.glb" crossorigin />
+  <link rel="preload" as="fetch" href="puerta-v7b-fix.glb" crossorigin />
   <!-- El decodificador Draco (wasm + wrapper) se necesita para abrir CUALQUIER
        GLB: se baja junto a ellos, no después de evaluar three.js. -->
   <link rel="preload" as="fetch" href="js/vendor/draco/draco_decoder.wasm" crossorigin />
@@ -695,6 +695,6 @@
 
 
   <!-- DIAGNÓSTICO TEMPORAL: qué versión de la puerta está corriendo (quitar tras confirmar) -->
-  <div id="door-version-badge" style="position:fixed;bottom:8px;right:8px;z-index:99999;background:#c0392b;color:#fff;font:600 12px/1 monospace;padding:6px 9px;border-radius:4px;pointer-events:none;opacity:0.92;">PUERTA: v7b · build 16:30</div>
+  <div id="door-version-badge" style="position:fixed;bottom:8px;right:8px;z-index:99999;background:#c0392b;color:#fff;font:600 12px/1 monospace;padding:6px 9px;border-radius:4px;pointer-events:none;opacity:0.92;">PUERTA: v7b-fix · 17:00</div>
 </body>
 </html>
