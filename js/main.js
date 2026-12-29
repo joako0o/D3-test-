@@ -2991,7 +2991,7 @@ let heraldLastT = null;
 /* Puente → balanza. La chispa ya no vuela al titular: se posa en la BALANZA
    de la estatua; la pedestal y la balanza giran sobre su eje y la cámara se
    acerca al platillo. Todo cuelga de la misma curva de scroll (bridgeT). */
-const STATUE_SPIN_RAD = 0.9;
+const STATUE_SPIN_RAD = 0.3; /* ~17°: la estatua queda casi de frente, la balanza se lee completa */
 const _balanceBox = new THREE.Box3();
 const _balanceCenter = new THREE.Vector3();
 const _balanceZoomPos = new THREE.Vector3();
