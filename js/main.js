@@ -260,10 +260,6 @@ window.addEventListener('resize', syncCompactObjectiveType);
 if (window.visualViewport) window.visualViewport.addEventListener('resize', syncHeroTitleType);
 
 let currentStage = 1;
-/* La página siempre carga en el hero, y setStage(1) haría early-return
-   (la etapa ya es 1): la mano inicial del nativo se asigna aquí. Si la
-   URL trajera un hash a otra sección, el observer corrige al instante. */
-document.body.style.cursor = 'grab';
 function setStage(stage) {
   if (stage === currentStage) return;
   currentStage = stage;
@@ -275,11 +271,13 @@ function setStage(stage) {
     scrollHint.classList.add('hidden');
   }
   if (coin.children.length > 0) coin.visible = (stage === 1) && coinFade > 0.01;
-  /* En el hero el nativo muestra la mano: la escena se arrastra. (El
-     cursor decorativo que reemplazaba esta señal se retiró: estorbaba
-     más de lo que orientaba.) */
-  document.body.style.cursor = stage === 1 ? 'grab' : '';
 }
+
+/* El cursor de reposo es SIEMPRE la pluma (css/30-polish-wow.css, en
+   html): ni el hero ni las etapas lo pisan. La única excepción dinámica
+   es el agarre — 'grabbing' solo MIENTRAS se arrastra la escena— y el
+   pointer puntual sobre una partícula (updateHover). */
+
 
 const stageObserver = new IntersectionObserver((entries) => {
   entries.forEach((entry) => {
@@ -2297,9 +2295,7 @@ function onPointerDown(cx, cy) {
 }
 function onPointerUp() {
   isDragging = false;
-  if (document.body.style.cursor === 'grabbing') {
-    document.body.style.cursor = currentStage === 1 ? 'grab' : '';
-  }
+  if (document.body.style.cursor === 'grabbing') document.body.style.cursor = '';
 }
 
 /* Interacción global (no sobre el canvas, que está con pointer-events:none):
@@ -3428,7 +3424,7 @@ function updateHover(cx, cy) {
   const hasHit = hitIdx >= 0;
   if (hasHit !== hoveredPoint) {
     hoveredPoint = hasHit;
-    document.body.style.cursor = hasHit ? 'pointer' : (currentStage === 1 ? 'grab' : '');
+    document.body.style.cursor = hasHit ? 'pointer' : '';
   }
   if (isPinned()) return;                     // panel fijado: el hover no lo toca
   if (hasHit) {

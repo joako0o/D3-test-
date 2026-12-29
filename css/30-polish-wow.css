@@ -61,11 +61,12 @@
    Chromium/Firefox) y luego PNG (Safari no acepta SVG como cursor).
    Hotspot (2, 2): la punta del nib, como la punta de la flecha nativa.
 
-   DÓNDE MANDA: la pluma es la identidad en zonas neutras y de lectura.
-   Los estados FUNCIONALES siguen siendo los nativos del navegador —
-   pointer en enlaces y tarjetas, text en campos, y el grab/grabbing
-   inline del hero (js/main.js setStage): la mano que arrastra la escena
-   no se reemplaza por una pluma. */
+   DÓNDE MANDA: en TODAS partes, hero incluido — un intento anterior de
+   poner la mano del hero inline en body pisaba la pluma un segundo
+   después del boot (el cursor "aparecía y desaparecía"). Los únicos
+   estados que la relevan son funcionales y puntuales: pointer en
+   enlaces/tarjetas/partículas, text en campos, y 'grabbing' solo
+   MIENTRAS la escena está agarrada (js/main.js onPointerDown). */
 html {
   cursor: url("../assets/cursor-pluma.svg") 2 2,
           url("../assets/cursor-pluma.png") 2 2,
