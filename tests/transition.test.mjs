@@ -104,13 +104,13 @@ test('companion timing follows the leader easing, not raw bridge scroll', () => 
   assert.equal(getHeraldPathProgress(-1), 0);
 });
 
-test('the companions keep formation through the landing and finish before the Act IV title', () => {
+test('the companions keep formation through the landing and finish before the Act IV handoff', () => {
   const midBridge = getCompanionProgress(0.66);
-  const landing = getCompanionProgress(0.8);
-  assert.ok(midBridge > 0.65 && midBridge < 0.85, 'companions are in their orbit through the bridge middle');
-  assert.ok(getCompanionOffset(landing, 0).opacity > 0.5, 'pair is still visible just before the statue lands');
-  assert.equal(getCompanionProgress(0.9), 1, 'companions are done when the Act IV title starts (0.90)');
-  assert.equal(getCompanionOffset(getCompanionProgress(0.9), 1).opacity, 0);
+  const landing = getCompanionProgress(0.9);
+  assert.ok(midBridge > 0.65 && midBridge < 0.75, 'companions are in their orbit through the bridge middle');
+  assert.ok(getCompanionOffset(landing, 0).opacity > 0.9, 'pair remains visible at spark landing');
+  assert.equal(getCompanionProgress(0.95), 1, 'companions fade before the bridge fully hands off');
+  assert.equal(getCompanionOffset(getCompanionProgress(0.95), 1).opacity, 0);
 });
 
 test('doorway swarm gathers, travels with the camera, then releases inside', () => {

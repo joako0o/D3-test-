@@ -2985,6 +2985,9 @@ function updateHeraldCompanions(progress, opacity) {
 
 let bridgeTSm = 0;
 let bridgeTV = 0;
+/* Progreso (0→1) de la entrada del titular y del acta del Método. Las chispas y
+   las órbitas se disuelven con este mismo avance: traspaso continuo, no corte. */
+let methodEntryT = 0;
 let bridgeDirection = 1;
 let heraldTravelDirection = 1;
 let heraldLastT = null;
@@ -3070,7 +3073,7 @@ function updateHerald({ time }) {
   const reveal = reduceMotion ? { header: 1, evidence: 1, camera: 0, zoom: 0 } : getBridgeReveal(raw);
   if (heraldEmEl) heraldEmEl.style.setProperty('--sig', reveal.header.toFixed(3));
   if (heraldMarkEl) heraldMarkEl.style.setProperty('--herald-lit', reveal.evidence.toFixed(3));
-  if (reduceMotion || raw <= 0.0005 || raw >= 0.9995) {
+  if (reduceMotion || raw <= 0.0005 || (raw >= 0.9995 && methodEntryT >= 0.999)) {
     heraldPoints.visible = false;
     heraldMat.uniforms.uOpacity.value = 0;
     if (heraldBloomEl) heraldBloomEl.style.opacity = '0';
@@ -3126,9 +3129,9 @@ function updateHerald({ time }) {
   const fadeIn = THREE.MathUtils.smoothstep(u, 0, 0.06);
   /* Se retira con el Acto IV ya entrando (0,93), no al llegar: el fogonazo
      de la llegada ES el plano que revela la sección. */
-  /* Se apaga entre 0,80 y 0,86: la estatua ya está en la balanza y el titular
+  /* Se apaga en proporción a la entrada del titular (methodEntryT): la estatua ya está en la balanza y el titular
      entra en 0,90. Antes la chispa seguía viva hasta 0,95 y el texto esperaba. */
-  const fadeOut = 1 - THREE.MathUtils.smoothstep(raw, 0.80, 0.86);
+  const fadeOut = 1 - methodEntryT;
   heraldMat.uniforms.uOpacity.value = fadeIn * fadeOut;
   heraldPoints.visible = fadeIn * fadeOut > 0.01;
   updateHeraldCompanions(getCompanionProgress(raw), fadeIn * fadeOut);
@@ -5119,7 +5122,7 @@ if (figureSystem) {
   /* Las órbitas se apagan con el aterrizaje (0,80→0,86 del puente), igual que
      la chispa: antes seguían girando hasta que el texto del Método se
      asentaba (exitFade va con la salida del Método, no con el puente). */
-  const orbitHold = 1 - THREE.MathUtils.smoothstep(bridgeTSm, 0.80, 0.86);
+  const orbitHold = 1 - methodEntryT;
   updateOrbitals(reduceMotion ? 0 : time, statueT * orbitHold);
   }
 }
@@ -5881,6 +5884,7 @@ objTimeline
     entrance
       .fromTo(pipeHead, { autoAlpha: 0, y: 14 }, { autoAlpha: 1, y: 0, ease: 'none' }, 0)
       .fromTo(pipeFrame, { autoAlpha: 0, y: 18, scale: 0.985 }, { autoAlpha: 1, y: 0, scale: 1, ease: 'none' }, 0);
+    entrance.eventCallback('onUpdate', () => { methodEntryT = entrance.progress(); });
   }
 })();
 
