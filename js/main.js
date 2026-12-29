@@ -3985,8 +3985,11 @@ if (coin.children.length > 0) {
   const introEase = 1 - Math.pow(1 - introT, 3);
   const motionScale = reduceMotion ? 0.12 : 1;
   /* Giro sobre su eje Y (como al inicio): la moneda rota completa,
-     no un balanceo. swaySpeedY es rad/s (~0.45 → una vuelta cada ~14s). */
-  coin.rotation.y = tElapsed * C.swaySpeedY * introEase * motionScale
+     no un balanceo. swaySpeedY es rad/s (~0.45 → una vuelta cada ~14s).
+     window.__coinHold (solo tooling de capturas: og-image, hero-check)
+     congela la fase del giro en un valor determinista. */
+  const swayT = (typeof window.__coinHold === 'number') ? window.__coinHold : tElapsed;
+  coin.rotation.y = swayT * C.swaySpeedY * introEase * motionScale
     + smoothMouseX * (HERO_DOOR_LOCKUP ? 0.08 : 0.22) * motionScale
     + dragRotY;
   coin.rotation.x = (HERO_DOOR_LOCKUP ? -0.11 : C.tiltBase)
@@ -5258,7 +5261,7 @@ if (DEBUG_MODE) {
   };
   /* Bisectación visual de artefactos de render: permite ocultar objetos
      concretos desde herramientas externas (solo con ?debug). */
-  window.__objs = { doorGroup, doorFloor, swarm, orbitGroup, figureGroup: figureSystem ? figureSystem.group : null, scene, camera };
+  window.__objs = { doorGroup, doorFloor, swarm, orbitGroup, figureGroup: figureSystem ? figureSystem.group : null, scene, camera, coin };
 }
 
 const lenis = new Lenis({
@@ -6192,6 +6195,37 @@ onDeferredBootDone(scheduleRefreshLayout);
   };
   const schedule = () => { if (!rafId) rafId = requestAnimationFrame(render); };
 
+  /* Botones magnéticos: los CTA atraen apenas el puntero al acercarse
+     (tirón máximo 9 px, retorno con muelle). Son pocos y estáticos en el
+     HTML, así que se resuelven una vez; el cálculo es un hypot por botón
+     por evento de puntero — nada en el rAF ni lecturas en caliente. */
+  const magnets = [...document.querySelectorAll(
+    '.closing-cta, .voice-detail-actions button, .voice-detail-actions a'
+  )];
+  const MAGNET_MAX = 9;
+  const magnetize = (mx, my) => {
+    for (let i = 0; i < magnets.length; i++) {
+      const el = magnets[i];
+      const r = el.getBoundingClientRect();
+      if (r.width === 0) { if (el.style.transform) el.style.transform = ''; continue; }
+      const dx = mx - (r.left + r.width / 2);
+      const dy = my - (r.top + r.height / 2);
+      const rad = Math.max(r.width, r.height) * 0.75 + 46;
+      const d = Math.hypot(dx, dy);
+      if (d < rad) {
+        const pull = (1 - d / rad) * 0.32;
+        const px = THREE.MathUtils.clamp(dx * pull, -MAGNET_MAX, MAGNET_MAX);
+        const py = THREE.MathUtils.clamp(dy * pull, -MAGNET_MAX, MAGNET_MAX);
+        el.style.transition = 'transform .18s ease-out';
+        el.style.transform = `translate(${px.toFixed(1)}px, ${py.toFixed(1)}px)`;
+      } else if (el.style.transform) {
+        /* muelle: un overshoot suave al soltar */
+        el.style.transition = 'transform .55s cubic-bezier(0.22, 1.4, 0.36, 1)';
+        el.style.transform = '';
+      }
+    }
+  };
+
   window.addEventListener('pointermove', (e) => {
     if (e.pointerType === 'touch') return;
     tx = e.clientX;
@@ -6205,6 +6239,7 @@ onDeferredBootDone(scheduleRefreshLayout);
        de la nube (hoveredPoint lo mantiene updateHover, throttled a 32 ms —
        leerlo aquí es gratis y la señal es la misma que el cursor nativo). */
     document.body.classList.toggle('wow-cursor-hot', isInteractiveTarget(e) || hoveredPoint);
+    magnetize(tx, ty);
     schedule();
   }, { passive: true });
   window.addEventListener('pointerdown', (e) => {
