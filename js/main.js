@@ -2277,7 +2277,9 @@ function buildOpenableBcchDoor(sourceModel, rawCenter) {
    emissive) y texturas WebP + Draco, todo soportado por GLTFLoader nativo.
    La puerta está fija como telón del hero (HERO_DOOR_LOCKUP) y se pinta una
    vez tras load → los triángulos extra no pagan FPS. */
-loader.load('Puerta_bcch_v7-draco.glb?v=2', (gltf) => {
+const doorGlbUrl = 'Puerta_bcch_v7-draco.glb?v=2';
+console.info('[puerta] cargando GLB →', doorGlbUrl);
+loader.load(doorGlbUrl, (gltf) => {
   const rawBox = new THREE.Box3().setFromObject(gltf.scene);
   const rawCenter = rawBox.getCenter(new THREE.Vector3());
   const model = buildOpenableBcchDoor(gltf.scene, rawCenter);
