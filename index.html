@@ -88,7 +88,7 @@
        y `npm run check` avisa si quedó viejo. Ver scripts/build-css.mjs y
        css/README.md. Las fuentes siguen siendo self-hosted: sin Google Fonts,
        el render no cambia entre local, CI y producción y funciona offline. -->
-  <link rel="stylesheet" href="css/bundle.css?v=154" />
+  <link rel="stylesheet" href="css/bundle.css?v=155" />
 
   <!-- UNA SOLA ENTRADA DE JS: js/app.js es el bundle de main.js + three.js
        (tree-shaken desde el fuente modular) + addons + core/scene/sections,
@@ -434,6 +434,30 @@
               </article>
 
               <aside class="demo-signals" aria-label="Se&ntilde;ales de la lectura">
+                <!-- Balanza del método: se inclina según la señal activa (s1 hawkish a la
+                     izquierda, s2 dovish a la derecha, s0/s3 en equilibrio). Decorativa:
+                     la lectura textual está en las dos señales de abajo. Los platillos
+                     contrarrotan para quedar nivelados, como una balanza real. -->
+                <div class="demo-scale" aria-hidden="true">
+                  <svg viewBox="0 0 240 150" focusable="false">
+                    <path d="M120 44 L120 120" stroke="#8d95a8" stroke-width="2" fill="none"/>
+                    <path d="M102 150 L138 150 L130 120 L110 120 Z" fill="#2c3346"/>
+                    <g class="scale-beam">
+                      <line x1="30" y1="44" x2="210" y2="44" stroke="#c9ccd6" stroke-width="3" stroke-linecap="round"/>
+                      <g class="scale-pan scale-pan--l">
+                        <line x1="30" y1="44" x2="12" y2="100" stroke="#8d95a8" stroke-width="1.5"/>
+                        <line x1="30" y1="44" x2="48" y2="100" stroke="#8d95a8" stroke-width="1.5"/>
+                        <path d="M4 100 H56 Q52 116 30 116 Q8 116 4 100 Z" fill="#ffd76a"/>
+                      </g>
+                      <g class="scale-pan scale-pan--r">
+                        <line x1="210" y1="44" x2="192" y2="100" stroke="#8d95a8" stroke-width="1.5"/>
+                        <line x1="210" y1="44" x2="228" y2="100" stroke="#8d95a8" stroke-width="1.5"/>
+                        <path d="M184 100 H236 Q232 116 210 116 Q188 116 184 100 Z" fill="#8ab4f8"/>
+                      </g>
+                    </g>
+                    <circle cx="120" cy="44" r="5" fill="#ece6d6"/>
+                  </svg>
+                </div>
                 <div class="demo-signal demo-signal--hawk">
                   <span class="demo-symbol" aria-hidden="true">&uarr;</span>
                   <div>
