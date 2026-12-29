@@ -1376,6 +1376,8 @@ let doorLocalHeight = 0;
     const isFacade = role === 'facade';
     const isMedal = role === 'medal';
     const isFrame = role === 'frame';
+    /* La v6 preserva su PBR de fábrica: ni tintar ni tocar sus mapas. */
+    const isGlb = !!object.userData.glbMat;
     /* La fachada (muros, pilastras, cornisa) vive en portada Y en el Acto 2:
        la puerta de la portada debe ser la MISMA figura completa que la del
        Acto 2 (antes le "faltaba parte del marco" respecto de La Reunión;
@@ -1387,7 +1389,7 @@ let doorLocalHeight = 0;
     if (isDoorLeaf) {
       if (!doorLeafMeshes.includes(object)) doorLeafMeshes.push(object);
       const matName = object.userData.matName || '';
-      if (matName !== 'bronze_dark') {
+      if (matName !== 'bronze_dark' && !isGlb) {
         m.map = null;
         m.bumpMap = null;
         m.bumpScale = 0;
@@ -1444,6 +1446,37 @@ let doorLocalHeight = 0;
       return;
     }   // el glow lo gobierna el scroll
     m.side = THREE.FrontSide;
+    if (isGlb) {
+      /* Puerta v6: sus materiales GLB traen latón / piedra / faroles / globos
+         con texturas WebP. El brief dice «no aplicar nada, solo iluminación»:
+         no tintar, no meter doorStoneMap ni vertexColors. Solo se registra el
+         material para que el fade de portada/acto siga controlando su opacidad
+         (attachBcchMaterialHooks ya la puso transparente + opacity 0). Se le da
+         un envMapIntensity generoso para que el latón y los globos lean con la
+         RoomEnvironment tenue del hero. */
+      /* vertexColors venía activado y multiplica el color/la textura por los
+         colores horneados de Blender (que son ~#24251e, casi negros) → apaga
+         toda la fachada. Se desactiva para que la piedra #C5B397 y el latón
+         #B8994C lean con su color de textura real, sin ese oscurecimiento. */
+      /* baseColorFactor #24251e (tinte oscuro de Blender) MULTIPLICA la
+         textura beige (#7b6f5f medido) y la deja negra: 0.48 × 0.14 = 0.07.
+         Se resetea a blanco para que la piedra #C5B397 y el latón #B8994C
+         lean con el color real de su textura, como en el render del artista.
+         (El brief: «no aplicar nada, solo iluminación» → esto NO añade color,
+         solo quita el tinte que la apagaba.) */
+      if (m.color) m.color.set('#ffffff');
+      m.vertexColors = false;
+      m.envMapIntensity = Math.max(m.envMapIntensity ?? 1, 1.15);
+      if (!doorFrameMats.some((r) => r.m === m)) {
+        const matName = (object.userData.matName || '').toLowerCase();
+        const tone = matName.includes('granite') ? 'granite' : (matName.includes('farol') || matName.includes('placa') ? 'dark' : 'stone');
+        doorFrameMats.push({ m, tone });
+      }
+      if (!doorMats.includes(m)) doorMats.push(m);
+      if (!proceduralDoorMats.includes(m)) proceduralDoorMats.push(m);
+      m.needsUpdate = true;
+      return;
+    }
     if (isDoorLeaf) {
       if (HERO_DOOR_LOCKUP) {
         /* Vano del still: las hojas se apagan a noche. El oro vuelve en el acto 2. */
@@ -1612,40 +1645,107 @@ function makeBcchDoorMaterial(kind = 'frame') {
 }
 function buildGeometryFromTriangles(tris, pivotX = 0, pivotZ = 0) {
   if (!tris.length) return null;
-  const positions = new Float32Array(tris.length * 9);
-  const normals = new Float32Array(tris.length * 9);
-  const colors = new Float32Array(tris.length * 9);
-  const masks = new Float32Array(tris.length * 3);
-  let pi = 0, ni = 0, ci = 0, mi = 0;
+  /* Agrupa los triángulos por material para emitir UN BufferGeometry por
+     material (malla multi-material vía geometry.groups es más frágil aquí).
+     Así cada sub-geometría conserva su material GLB con sus texturas. */
+  const byMat = new Map();
   for (const tri of tris) {
-    for (const v of tri) {
-      positions[pi++] = v.p.x - pivotX;
-      positions[pi++] = v.p.y;
-      positions[pi++] = v.p.z - pivotZ;
-      normals[ni++] = v.n.x;
-      normals[ni++] = v.n.y;
-      normals[ni++] = v.n.z;
-      colors[ci++] = v.c.r;
-      colors[ci++] = v.c.g;
-      colors[ci++] = v.c.b;
-      masks[mi++] = v.mask;
-    }
+    const key = tri[0].mat;
+    if (!byMat.has(key)) byMat.set(key, []);
+    byMat.get(key).push(tri);
   }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-  geo.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
-  geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-  geo.setAttribute('bcchDoorMask', new THREE.BufferAttribute(masks, 1));
-  geo.computeBoundingSphere();
-  return geo;
+  const buildOne = (list) => {
+    /* Si el material GLB trae textura, sus colores horneados (~#24251e) la
+       apagan vía vertexColors → se omite el atributo `color` por completo.
+       En el fallback procedural (sin mapa) se conserva para el sombreado. */
+    const hasMap = !!(list[0]?.mat?.map);
+    const positions = new Float32Array(list.length * 9);
+    const normals = new Float32Array(list.length * 9);
+    const uvs = new Float32Array(list.length * 6);
+    const colors = hasMap ? null : new Float32Array(list.length * 9);
+    const masks = new Float32Array(list.length * 3);
+    let hasUv = false;
+    let pi = 0, ni = 0, ui = 0, ci = 0, mi = 0;
+    for (const tri of list) {
+      for (const v of tri) {
+        positions[pi++] = v.p.x - pivotX;
+        positions[pi++] = v.p.y;
+        positions[pi++] = v.p.z - pivotZ;
+        normals[ni++] = v.n.x;
+        normals[ni++] = v.n.y;
+        normals[ni++] = v.n.z;
+        if (v.uv) { uvs[ui++] = v.uv.u; uvs[ui++] = v.uv.v; hasUv = true; }
+        else { uvs[ui++] = 0; uvs[ui++] = 0; }
+        if (colors) { colors[ci++] = v.c.r; colors[ci++] = v.c.g; colors[ci++] = v.c.b; }
+        masks[mi++] = v.mask;
+      }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    geo.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
+    if (hasUv) geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+    if (colors) geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    geo.setAttribute('bcchDoorMask', new THREE.BufferAttribute(masks, 1));
+    geo.computeBoundingSphere();
+    return geo;
+  };
+  /* Si todo comparte un solo material (caso v3, que no preserva), devolvemos
+     la geometría plana como antes para no cambiar el comportamiento. */
+  if (byMat.size === 1) {
+    const [mat, list] = [...byMat.entries()][0];
+    return { geometry: buildOne(list), material: mat };
+  }
+  /* Varios materiales: devolvemos una lista de {geometry, material}. */
+  return [...byMat.entries()].map(([mat, list]) => ({ geometry: buildOne(list), material: mat }));
 }
-function makeBcchMesh(geometry, name, kind = 'frame') {
+/* Anexa al material los hooks de fade-in y de máscara de la puerta, sin
+   pisar sus mapas ni su color (la v6 trae latón/piedra/faroles de fábrica).
+   Se aplica tanto a materiales GLB preservados como al fallback procedural. */
+function attachBcchMaterialHooks(mat, kind) {
+  mat.transparent = true;
+  if (mat.opacity === undefined || mat.opacity === 1) mat.opacity = 0;
+  mat.depthWrite = true;
+  mat.userData.bcchKind = kind;
+  mat.userData.bcchIsGlb = !!mat.map; // conserva su PBR de fábrica
+  const prevOnBeforeCompile = mat.onBeforeCompile;
+  mat.onBeforeCompile = (shader) => {
+    if (typeof prevOnBeforeCompile === 'function') prevOnBeforeCompile(shader);
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute float bcchDoorMask;\nvarying float vBcchDoorMask;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvBcchDoorMask = bcchDoorMask;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying float vBcchDoorMask;');
+  };
+  mat.customProgramCacheKey = () => `bcch-door-openable-v14-${kind}-${mat.map ? 'glb' : 'proc'}`;
+  mat.needsUpdate = true;
+}
+
+function makeBcchMesh(geometry, name, kind = 'frame', glbMaterial = null) {
   if (!geometry) return null;
-  const mat = makeBcchDoorMaterial(kind);
+  /* La v6 trae su material PBR: se respeta (con hooks de fade/máscara). La v3
+     no preservaba materiales → fallback procedural gris como antes. */
+  const mat = glbMaterial || makeBcchDoorMaterial(kind);
+  attachBcchMaterialHooks(mat, kind);
+  if (glbMaterial) {
+    /* baseColorFactor #24251e (tinte oscuro de Blender) MULTIPLICA la textura
+       beige y la deja negra (0.48 × 0.14 ≈ 0.07). Se resetea a blanco para que
+       la piedra #C5B397 / latón #B8994C lean con su color de textura real.
+       (El traverse de tintado de doorModelGroup corre sobre la puerta
+       procedural, que carga ANTES que el GLB — por eso la preservación vive
+       aquí, en el punto de creación, no en ese traverse.) */
+    if (mat.color) mat.color.set('#ffffff');
+    mat.vertexColors = false;
+    mat.envMapIntensity = Math.max(mat.envMapIntensity ?? 1, 1.15);
+    mat.needsUpdate = true;
+  }
   const mesh = new THREE.Mesh(geometry, mat);
   mesh.name = name;
   mesh.renderOrder = 5;
-  mesh.userData.role = 'bcchDoor';
+  /* Rol para el traverse de tintado: 'leaf' / 'medal' / 'frame'. La v6 marca
+     glbMat → el tintado respeta su PBR de fábrica. */
+  mesh.userData.role = kind === 'frame' ? 'frame' : kind;
+  mesh.userData.glbMat = glbMaterial ? (glbMaterial.name || 'glb') : null;
+  mesh.userData.matName = glbMaterial ? (glbMaterial.name || 'glb') : (mesh.userData.matName || '');
   if (geometry.attributes.position?.count > 0) {
     const bronzeEdges = kind === 'leaf' || kind === 'medal';
     const edgeMat = new THREE.LineBasicMaterial({
@@ -1728,7 +1828,13 @@ function buildOpenableBcchDoor(sourceModel, rawCenter) {
   const staticTris = [];
   const leftTris = [];
   const rightTris = [];
-  const mkVert = (p, n) => ({ p, n, c: new THREE.Color(), mask: 0 });
+  /* La v6 trae materiales PBR propios (latón #B8994C, piedra #C5B397, faroles,
+     globos) con texturas WebP: hay que preservarlos. Antes el builder tiraba
+     los UVs y el índice de material y todo salía como un sólido gris (#24251e).
+     Ahora cada triángulo lleva su UV y su material, y cada malla reconstruida
+     se subdivide en grupos por material (geometry.groups) para renderizar con
+     los materiales GLB originales. */
+  const mkVert = (p, n, uv, mat) => ({ p, n, uv: uv || null, mat, c: new THREE.Color(), mask: 0 });
   const isSlabZ = (z) => Math.abs(z - BCCH_V3.slabZ[0]) < 3e-3 || Math.abs(z - BCCH_V3.slabZ[1]) < 3e-3;
 
   sourceModel.updateMatrixWorld(true);
@@ -1738,9 +1844,11 @@ function buildOpenableBcchDoor(sourceModel, rawCenter) {
     const pos = geo.attributes.position;
     const normal = geo.attributes.normal;
     if (!pos || !normal) return;
+    const uvAttr = geo.attributes.uv || null;
     const normalMatrix = new THREE.Matrix3().getNormalMatrix(object.matrixWorld);
     const isLeftLeaf = /Puerta_Izquierda/i.test(object.name);
     const isRightLeaf = /Puerta_Derecha/i.test(object.name);
+    const meshMat = object.material || null;
     const index = geo.index;
     const triCount = index ? index.count / 3 : pos.count / 3;
     for (let t = 0; t < triCount; t++) {
@@ -1749,7 +1857,9 @@ function buildOpenableBcchDoor(sourceModel, rawCenter) {
         : [t * 3, t * 3 + 1, t * 3 + 2];
       const tri = ids.map((id) => mkVert(
         new THREE.Vector3().fromBufferAttribute(pos, id).applyMatrix4(object.matrixWorld).sub(center),
-        new THREE.Vector3().fromBufferAttribute(normal, id).applyMatrix3(normalMatrix).normalize()
+        new THREE.Vector3().fromBufferAttribute(normal, id).applyMatrix3(normalMatrix).normalize(),
+        uvAttr ? { u: uvAttr.getX(id), v: uvAttr.getY(id) } : null,
+        meshMat
       ));
       if (isLeftLeaf) { leftTris.push(tri); continue; }
       if (isRightLeaf) { rightTris.push(tri); continue; }
@@ -1958,17 +2068,30 @@ function buildOpenableBcchDoor(sourceModel, rawCenter) {
 
   for (const tri of medalTris) for (const v of tri) v.mask = bcchColorAt(v.p, true, v.c);
 
-  const staticMesh = makeBcchMesh(buildGeometryFromTriangles(staticTris), 'Puerta_bcch_frame', 'frame');
-  const leftMesh = makeBcchMesh(buildGeometryFromTriangles(leftTris, hingeL, hingeZ), 'Puerta_bcch_left_leaf', 'leaf');
-  const rightMesh = makeBcchMesh(buildGeometryFromTriangles(rightTris, hingeR, hingeZ), 'Puerta_bcch_right_leaf', 'leaf');
+  /* buildGeometryFromTriangles devuelve {geometry, material} (un solo
+     material) o una lista de ellos (la v6 separa latón / piedra / faroles /
+     globos). Se expande a UNA malla por material, conservando el PBR GLB. */
+  const buildMeshes = (built, name, kind) => {
+    if (!built) return [];
+    const list = Array.isArray(built) ? built : [built];
+    return list
+      .map((part, i) => {
+        const mesh = makeBcchMesh(part.geometry, list.length > 1 ? `${name}_${i}` : name, kind, part.material);
+        return mesh;
+      })
+      .filter(Boolean);
+  };
+  const staticMeshes = buildMeshes(buildGeometryFromTriangles(staticTris), 'Puerta_bcch_frame', 'frame');
+  const leftMeshes = buildMeshes(buildGeometryFromTriangles(leftTris, hingeL, hingeZ), 'Puerta_bcch_left_leaf', 'leaf');
+  const rightMeshes = buildMeshes(buildGeometryFromTriangles(rightTris, hingeR, hingeZ), 'Puerta_bcch_right_leaf', 'leaf');
   /* Medallas: malla propia, estática (no gira con las hojas) y con el
      acabado de bronce de las hojas ('medal' hereda el material de 'leaf'
      salvo el fundido: se quedan en la pared cuando las hojas se disuelven). */
-  const medalMesh = makeBcchMesh(buildGeometryFromTriangles(medalTris), 'Puerta_bcch_medals', 'medal');
-  if (staticMesh) group.add(staticMesh);
-  if (medalMesh) group.add(medalMesh);
-  if (leftMesh) pivotL.add(leftMesh);
-  if (rightMesh) pivotR.add(rightMesh);
+  const medalMeshes = buildMeshes(buildGeometryFromTriangles(medalTris), 'Puerta_bcch_medals', 'medal');
+  for (const m of staticMeshes) group.add(m);
+  for (const m of medalMeshes) group.add(m);
+  for (const m of leftMeshes) pivotL.add(m);
+  for (const m of rightMeshes) pivotR.add(m);
   group.add(pivotL, pivotR);
   bcchPivotL = pivotL;
   bcchPivotR = pivotR;
@@ -1976,7 +2099,15 @@ function buildOpenableBcchDoor(sourceModel, rawCenter) {
   return group;
 }
 
-loader.load('Puerta_bcch_v3.glb?v=16', (gltf) => {
+/* Puerta v6 reemplaza a la v3: MISMO esqueleto (nodos Puerta_Izquierda /
+   Puerta_Derecha / Bisagra_* / Cubo.015), así que buildOpenableBcchDoor y sus
+   constantes BCCH_V3 siguen aplicando igual — es una v3 con 65× más detalle
+   (217.558 tris vs 3.328): faroles, placas, globos y latón real. Trae sus
+   propios materiales PBR (latón #B8994C, piedra #C5B397, faroles, globos con
+   emissive) y texturas WebP + Draco, todo soportado por GLTFLoader nativo.
+   La puerta está fija como telón del hero (HERO_DOOR_LOCKUP) y se pinta una
+   vez tras load → los triángulos extra no pagan FPS. */
+loader.load('Puerta_bcch_v6-draco.glb', (gltf) => {
   const rawBox = new THREE.Box3().setFromObject(gltf.scene);
   const rawCenter = rawBox.getCenter(new THREE.Vector3());
   const model = buildOpenableBcchDoor(gltf.scene, rawCenter);
@@ -1996,7 +2127,7 @@ loader.load('Puerta_bcch_v3.glb?v=16', (gltf) => {
   doorMatCache.fade = -1;
   if (HERO_DOOR_LOCKUP) doorGroup.visible = true;
 }, undefined, (err) => {
-  console.warn('No se pudo cargar Puerta_bcch_v3.glb; se usa la puerta procedural:', err);
+  console.warn('No se pudo cargar Puerta_bcch_v6-draco.glb; se usa la puerta procedural:', err);
 });
 
 const clock = new THREE.Clock();
@@ -3962,6 +4093,10 @@ if (doorGroup.children.length > 0) {
        de una superficie que en realidad no es transparente. */
     m.transparent = op < 0.999;
     m.opacity = op;
+    /* Los materiales GLB de la v6 conservan su PBR de fábrica: NO se les pisa
+       color ni envMapIntensity (su piedra/latón/faroles ya traen el tono
+       correcto); solo el fade de opacidad de arriba los gobierna. */
+    if (m.userData?.bcchIsGlb) continue;
     m.color.copy(bcchHeroTint).lerp(bcchMeetTint, bcchColorT);
     m.envMapIntensity = isBronze
       ? THREE.MathUtils.lerp(0.22, 0.58, lightT)
@@ -4029,6 +4164,10 @@ if (doorGroup.children.length > 0) {
     for (let i = 0; i < doorFrameMats.length; i++) {
       const rec = doorFrameMats[i];
       const m = rec.m;
+      /* Los materiales GLB de la v6 conservan su PBR de fábrica: este loop
+         repintaría su piedra #C5B397 / latón #B8994C a gris azulado cada
+         fotograma. Se saltan — su color ya es el correcto (solo iluminación). */
+      if (m.userData?.bcchIsGlb) continue;
       const colors = doorFrameToneColors[rec.tone] || doorFrameToneColors.stone;
       m.color.copy(colors.hero).lerp(colors.meet, leafT);
       const FR = CONFIG.door.frameAnim;
