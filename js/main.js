@@ -2985,6 +2985,42 @@ let bridgeTV = 0;
 let bridgeDirection = 1;
 let heraldTravelDirection = 1;
 let heraldLastT = null;
+/* Puente → balanza. La chispa ya no vuela al titular: se posa en la BALANZA
+   de la estatua; la pedestal y la balanza giran sobre su eje y la cámara se
+   acerca al platillo. Todo cuelga de la misma curva de scroll (bridgeT). */
+const STATUE_SPIN_RAD = 0.9;
+const _balanceBox = new THREE.Box3();
+const _balanceCenter = new THREE.Vector3();
+const _balanceZoomPos = new THREE.Vector3();
+const _balanceZoomOffset = new THREE.Vector3(0, 0.25, 2.1);
+function getBalanceCenter(out) {
+  const rec = figureSystem?.figures?.get('balanza');
+  if (rec?.root) {
+    _balanceBox.setFromObject(rec.root);
+    if (!_balanceBox.isEmpty()) return _balanceBox.getCenter(out);
+  }
+  return out.set(CONFIG.room?.figure?.x ?? 0, 1.9, CONFIG.room?.figure?.z ?? -4.8);
+}
+function applyStatueSpin(progress) {
+  const spinT = reduceMotion ? 0
+    : THREE.MathUtils.smoothstep(progress, 0.08, 0.62) * (1 - THREE.MathUtils.smoothstep(progress, 0.9, 1));
+  const angle = STATUE_SPIN_RAD * spinT;
+  ['soporte', 'balanza'].forEach((id) => {
+    const rec = figureSystem?.figures?.get(id);
+    if (rec?.root) rec.root.rotation.y = angle;
+  });
+}
+function prepareBalancePath() {
+  getBalanceCenter(_balanceCenter);
+  /* Se posa delante del platillo (hacia la cámara) para que el brillo se vea encima. */
+  _heraldDestination.copy(_balanceCenter);
+  _heraldDestination.z += 0.18;
+  _heraldDestination.y += 0.02;
+  _heraldControlWorld.copy(_heraldDepartureEnd).lerp(_heraldDestination, 0.5);
+  const arc = Math.min(_heraldDepartureEnd.distanceTo(_heraldDestination) * 0.16, 0.55);
+  _heraldControlWorld.addScaledVector(camera.up, arc);
+}
+
 function updateHerald({ time }) {
   /* Muelle críticamente amortiguado (sin rebote): la chispa tiene masa. Arranca
      con suavidad, acelera con el scroll y frena poco a poco al parar, sin
@@ -3003,6 +3039,7 @@ function updateHerald({ time }) {
   else if (bridgeTV > 0.001) bridgeDirection = heraldTravelDirection = 1;
   heraldLastT = time;
   const raw = bridgeTSm;
+  applyStatueSpin(raw);
   if (bridgeDirection < 0) heraldTravelDirection = -1;
   else heraldTravelDirection = 1;
   const reveal = reduceMotion ? { header: 1, evidence: 1, camera: 0, zoom: 0 } : getBridgeReveal(raw);
@@ -3022,7 +3059,7 @@ function updateHerald({ time }) {
   /* Suave al salir y suave al llegar: la chispa se despega de la órbita, se
      acelera al cruzar el plano de la estatua y FRENA al aterrizar en el
      Acto IV. Sin esa frenada el último tramo pasa como un latigazo. */
-  const ue = getHeraldPathProgress(raw);
+  const ue = getHeraldPathProgress(raw * 1.5);
 
   /* Source sits behind the statue in world space; depth testing hides it until
      the spark clears the marble at the shoulder. Cache DOM anchors once per frame. */
@@ -3039,7 +3076,7 @@ function updateHerald({ time }) {
   Object.assign(_heraldScreenTargets.title, getViewportTarget(titleRect, titleFallback));
   Object.assign(_heraldScreenTargets.evidence, getViewportTarget(evidenceRect, _heraldScreenTargets.title));
 
-  prepareHeraldPath(ue);
+  prepareBalancePath();
   heraldPoint(ue, _heraldWorld);
   heraldProjectedHead.copy(_heraldWorld).project(camera);
   _heraldCameraForward.copy(camera.getWorldDirection(_heraldCameraForward)).normalize();
@@ -4802,6 +4839,15 @@ if (DOOR_MODE === 'doorway' && crossEff > 0.001) {
     camera.position.addScaledVector(_heraldCameraRight, orbit.x);
     camera.position.addScaledVector(_heraldCameraUp, orbit.y);
   }
+  /* Zoom a la balanza: el acercamiento final va al platillo (no solo a la chispa). */
+  const balanceZoom = reduceMotion ? 0
+    : THREE.MathUtils.smoothstep(bridgeTSm, 0.28, 0.6) * (1 - THREE.MathUtils.smoothstep(bridgeTSm, 0.82, 0.9));
+  if (balanceZoom > 0.001) {
+    getBalanceCenter(_balanceCenter);
+    _balanceZoomPos.copy(_balanceCenter).add(_balanceZoomOffset);
+    camera.position.lerp(_balanceZoomPos, balanceZoom * 0.8);
+    _roomLook.lerp(_balanceCenter, balanceZoom);
+  }
   camera.lookAt(_roomLook);
 } else {
   /* Coreografía: la cámara viaja por los capítulos en vez de quedarse
@@ -4934,12 +4980,12 @@ function updateFigures({ roomExitT, time }) {
 const figureReveal = DOOR_MODE === 'doorway'
   ? THREE.MathUtils.smoothstep((crossT - 0.04) / 0.30, 0, 1)
   : (currentStage !== 1 ? 1 : 0);
-/* La estatua se disuelve en la segunda mitad del puente (0,42→0,78): sigue
+/* La estatua se disuelve después de que la chispa se posa en la balanza (0,76→0,88): sigue
    visible mientras la chispa sale de ella y se apaga antes de que el titular
    y la tarjeta tomen el encuadre. */
 const exitHide = Math.max(
   DOOR_MODE === 'doorway' ? THREE.MathUtils.smoothstep(roomExitT, 0.85, 0.95) : 0,
-  THREE.MathUtils.smoothstep(bridgeT, 0.42, 0.78)
+  THREE.MathUtils.smoothstep(bridgeT, 0.76, 0.88)
 );
 /* Luces de museo y órbitas durante la salida: se apagan con la niebla
    (0,25→0,85), no de golpe con el reveal. Las órbitas no reciben niebla,
