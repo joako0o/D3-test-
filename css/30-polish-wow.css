@@ -1,0 +1,153 @@
+/* 30-polish-wow.css
+   Capa de acabado "de estudio": las cosas pequeñas que alguien del rubro
+   nota en los primeros 5 segundos. Nada de esto cambia el layout; todo es
+   overlay o reacción al puntero.
+
+   Contenido:
+     1. Film grain cinematográfico animado (feTurbulence, pasos discretos).
+     2. Viñeta suave que cierra los bordes del encuadre.
+     3. Cursor personalizado (punto + anillo con inercia) solo en puntero fino.
+     4. Selección de texto dorada.
+     5. Scrollbar a tono con la paleta.
+     6. Reglas de respeto: touch, reduced-motion, transparencia reducida. */
+
+/* ── 1 · Film grain ───────────────────────────────────────────────────
+   Ruido estático SVG en data-URI, animado saltando de posición con
+   steps(): es el "gate weave" del cine, 8 saltos por ciclo. Opacidad
+   bajísima (0,05) y blend soft-light: textura, no suciedad. El elemento
+   lo crea JS (js/main.js, initPolishLayer) para no ensuciar el HTML. */
+.wow-grain {
+  position: fixed;
+  inset: -100px;               /* sobra para que los saltos no enseñen el borde */
+  z-index: 9998;
+  pointer-events: none;
+  opacity: 0.05;
+  mix-blend-mode: soft-light;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  animation: wow-grain-jump 0.9s steps(8) infinite;
+  will-change: transform;
+}
+@keyframes wow-grain-jump {
+  0%   { transform: translate3d(0, 0, 0); }
+  12%  { transform: translate3d(-38px, 22px, 0); }
+  25%  { transform: translate3d(24px, -41px, 0); }
+  37%  { transform: translate3d(-30px, -18px, 0); }
+  50%  { transform: translate3d(41px, 30px, 0); }
+  62%  { transform: translate3d(-19px, 44px, 0); }
+  75%  { transform: translate3d(33px, -27px, 0); }
+  87%  { transform: translate3d(-44px, -35px, 0); }
+  100% { transform: translate3d(0, 0, 0); }
+}
+
+/* ── 2 · Viñeta ───────────────────────────────────────────────────────
+   Cierra el encuadre como un lente: centro limpio, bordes apenas más
+   oscuros. Radial + lineal para que las esquinas pesen un poco más. */
+.wow-vignette {
+  position: fixed;
+  inset: 0;
+  z-index: 9997;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 118% 96% at 50% 46%, transparent 58%, rgba(4, 6, 12, 0.38) 100%),
+    linear-gradient(to bottom, rgba(4, 6, 12, 0.14), transparent 12%, transparent 90%, rgba(4, 6, 12, 0.2));
+}
+
+/* ── 3 · Cursor personalizado ─────────────────────────────────────────
+   Punto dorado que sigue al instante + anillo que llega con inercia
+   (lerp en JS). Sobre elementos interactivos el anillo crece y se
+   rellena apenas: la señal de "esto se puede tocar" sin nativo.
+   Solo existe con puntero fino; en touch no se crea el DOM. */
+@media (pointer: fine) {
+  body.wow-cursor-on,
+  body.wow-cursor-on a,
+  body.wow-cursor-on button,
+  body.wow-cursor-on [role="button"],
+  body.wow-cursor-on canvas,
+  body.wow-cursor-on .voice-card,
+  body.wow-cursor-on .signal-card,
+  body.wow-cursor-on .jargon-term,
+  body.wow-cursor-on summary {
+    cursor: none;
+  }
+}
+.wow-cursor-dot,
+.wow-cursor-ring {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 9999;
+  pointer-events: none;
+  border-radius: 50%;
+  opacity: 0;
+  transition: opacity 0.25s ease;
+}
+.wow-cursor-dot {
+  width: 6px;
+  height: 6px;
+  background: var(--color-gold);
+  box-shadow: 0 0 8px rgba(255, 215, 106, 0.55);
+}
+.wow-cursor-ring {
+  width: 34px;
+  height: 34px;
+  border: 1px solid rgba(255, 215, 106, 0.5);
+  background: rgba(255, 215, 106, 0);
+  transition: opacity 0.25s ease, width 0.28s cubic-bezier(0.33, 1, 0.68, 1),
+              height 0.28s cubic-bezier(0.33, 1, 0.68, 1),
+              border-color 0.28s ease, background 0.28s ease;
+}
+body.wow-cursor-visible .wow-cursor-dot,
+body.wow-cursor-visible .wow-cursor-ring {
+  opacity: 1;
+}
+body.wow-cursor-hot .wow-cursor-ring {
+  width: 52px;
+  height: 52px;
+  border-color: rgba(255, 215, 106, 0.9);
+  background: rgba(255, 215, 106, 0.08);
+}
+/* Presionar: el anillo se contrae un gesto — feedback de click sin nativo. */
+body.wow-cursor-down .wow-cursor-ring {
+  width: 26px;
+  height: 26px;
+}
+
+/* ── 4 · Selección ──────────────────────────────────────────────────── */
+::selection {
+  background: rgba(255, 215, 106, 0.92);
+  color: #131720;
+  text-shadow: none;
+}
+
+/* ── 5 · Scrollbar ────────────────────────────────────────────────────
+   Fina, oscura, con el pulgar dorado al hover. En Firefox vía
+   scrollbar-color; en Chromium vía pseudo-elementos. */
+html {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 215, 106, 0.28) #0a0e1a;
+}
+::-webkit-scrollbar {
+  width: 10px;
+}
+::-webkit-scrollbar-track {
+  background: #0a0e1a;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 215, 106, 0.22);
+  border-radius: 5px;
+  border: 2px solid #0a0e1a;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 215, 106, 0.45);
+}
+
+/* ── 6 · Respeto al lector ────────────────────────────────────────────
+   Reduced motion: el grain se congela (queda como textura fija de papel)
+   y el cursor no se crea (JS lo decide, esto es red de seguridad). */
+@media (prefers-reduced-motion: reduce) {
+  .wow-grain { animation: none; }
+  .wow-cursor-dot, .wow-cursor-ring { display: none; }
+}
+@media (pointer: coarse) {
+  .wow-cursor-dot, .wow-cursor-ring { display: none; }
+}

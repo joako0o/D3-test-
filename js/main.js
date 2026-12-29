@@ -6085,3 +6085,109 @@ onDeferredBootDone(scheduleRefreshLayout);
   tick();
 })();
 
+
+/* ────────────────────────────────────────────────────────────────────────
+   Capa de acabado "wow" — grain, viñeta, cursor de estudio y firma en
+   consola. Todo es overlay o reacción al puntero: nada toca el layout ni
+   el relato. Las reglas visuales viven en css/30-polish-wow.css.
+
+   Decisiones:
+   - El cursor solo existe con puntero fino y sin reduced-motion; en touch
+     o con movimiento reducido ni se crea el DOM.
+   - El anillo sigue con inercia (lerp 0,16) en un rAF propio que se
+     detiene cuando la pestaña no es visible: cero coste en segundo plano.
+   - `wow-cursor-hot` reutiliza el mismo isInteractiveTarget del relato,
+     así la señal de "interactivo" es idéntica en toda la página.
+──────────────────────────────────────────────────────────────────────── */
+(function initPolishLayer() {
+  /* Firma en consola: el primer sitio que un dev inspecciona es este. */
+  try {
+    const gold = 'color:#ffd76a;background:#0a0e1a;padding:2px 8px;border-radius:3px;';
+    const dim = 'color:#8a93a6;background:#0a0e1a;padding:2px 0;';
+    console.log('%cRPM · La sala donde ocurre la política monetaria', gold + 'font-weight:bold;font-size:13px;');
+    console.log('%cThree.js + scroll cuadro a cuadro. Once años de actas del Consejo del Banco Central de Chile, 2005–2015.', dim);
+    console.log('%cSi estás leyendo esto, eres de los nuestros: view-source bienvenido.', dim);
+  } catch { /* consola no disponible: no pasa nada */ }
+
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  /* Grain + viñeta: overlays fijos, sin eventos. El grain se congela con
+     reduced-motion (la regla CSS apaga su animación) pero se conserva como
+     textura estática. */
+  const grain = document.createElement('div');
+  grain.className = 'wow-grain';
+  grain.setAttribute('aria-hidden', 'true');
+  const vignette = document.createElement('div');
+  vignette.className = 'wow-vignette';
+  vignette.setAttribute('aria-hidden', 'true');
+  document.body.appendChild(vignette);
+  document.body.appendChild(grain);
+
+  /* Cursor personalizado: se crea siempre que NO sea táctil puro ni haya
+     movimiento reducido. Se excluye por `(pointer: coarse)` y no se exige
+     `(pointer: fine)` porque hay entornos (headless, algunos híbridos) que
+     no reportan ninguna de las dos; si un táctil llegara a crearlo, sus
+     pointermove llegan con pointerType touch y el cursor nunca se muestra. */
+  const coarsePointer = window.matchMedia('(pointer: coarse)').matches;
+  if (coarsePointer || reduceMotion) return;
+
+  const dot = document.createElement('div');
+  dot.className = 'wow-cursor-dot';
+  dot.setAttribute('aria-hidden', 'true');
+  const ring = document.createElement('div');
+  ring.className = 'wow-cursor-ring';
+  ring.setAttribute('aria-hidden', 'true');
+  document.body.appendChild(dot);
+  document.body.appendChild(ring);
+  document.body.classList.add('wow-cursor-on');
+
+  let tx = -100, ty = -100;   /* objetivo (el puntero real) */
+  let rx = -100, ry = -100;   /* anillo (llega con inercia) */
+  let seen = false;
+  let rafId = 0;
+
+  const render = () => {
+    rafId = 0;
+    rx += (tx - rx) * 0.16;
+    ry += (ty - ry) * 0.16;
+    /* translate3d + translate(-50%): el centrado es porcentaje de la caja
+       del propio elemento, así sigue centrado mientras la transición CSS
+       cambia su tamaño — sin leer offsetWidth (que forzaría reflow por
+       frame, justo lo que esta capa promete no hacer). */
+    dot.style.transform = `translate3d(${tx}px, ${ty}px, 0) translate(-50%, -50%)`;
+    ring.style.transform = `translate3d(${rx}px, ${ry}px, 0) translate(-50%, -50%)`;
+    if (Math.abs(tx - rx) > 0.1 || Math.abs(ty - ry) > 0.1) schedule();
+  };
+  const schedule = () => { if (!rafId) rafId = requestAnimationFrame(render); };
+
+  window.addEventListener('pointermove', (e) => {
+    if (e.pointerType === 'touch') return;
+    tx = e.clientX;
+    ty = e.clientY;
+    if (!seen) {
+      seen = true;
+      rx = tx; ry = ty;
+      document.body.classList.add('wow-cursor-visible');
+    }
+    document.body.classList.toggle('wow-cursor-hot', isInteractiveTarget(e));
+    schedule();
+  }, { passive: true });
+  window.addEventListener('pointerdown', (e) => {
+    if (e.pointerType === 'touch') return;
+    document.body.classList.add('wow-cursor-down');
+  }, { passive: true });
+  window.addEventListener('pointerup', () => {
+    document.body.classList.remove('wow-cursor-down');
+  }, { passive: true });
+  /* Salir de la ventana o perder visibilidad: el cursor se esconde y el
+     rAF se detiene; al volver, el primer pointermove lo despierta. */
+  document.addEventListener('mouseleave', () => {
+    document.body.classList.remove('wow-cursor-visible');
+  });
+  document.addEventListener('mouseenter', () => {
+    if (seen) document.body.classList.add('wow-cursor-visible');
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+  });
+})();
