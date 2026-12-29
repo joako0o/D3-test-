@@ -2871,6 +2871,9 @@ const heraldCompanions = [
 
 /* Progreso de la transición: la partícula sigue el scroll del puente sin secuencia bloqueante. */
 let bridgeT = 0;
+/* Progreso de la sección del Método (0→1): sostiene el encuadre de la estatua
+   mientras se lee la demo y dispara su disolución al final. */
+let methodT = 0;
 const _heraldA = new THREE.Vector3();
 const _heraldTailPos = new THREE.Vector3();
 const _heraldWorld = new THREE.Vector3();
@@ -3002,9 +3005,20 @@ function getBalanceCenter(out) {
   }
   return out.set(CONFIG.room?.figure?.x ?? 0, 1.9, CONFIG.room?.figure?.z ?? -4.8);
 }
+function getMethodHold() {
+  return reduceMotion ? 0
+    : THREE.MathUtils.smoothstep(bridgeTSm, 0.84, 0.95) * (1 - THREE.MathUtils.smoothstep(methodT, 0.9, 1));
+}
+function applyViewShift(shift) {
+  if (shift > 0.001) {
+    camera.setViewOffset(innerWidth, innerHeight, -shift * innerWidth, 0, innerWidth, innerHeight);
+  } else if (camera.view && camera.view.enabled) {
+    camera.clearViewOffset();
+  }
+}
 function applyStatueSpin(progress) {
   const spinT = reduceMotion ? 0
-    : THREE.MathUtils.smoothstep(progress, 0.08, 0.62) * (1 - THREE.MathUtils.smoothstep(progress, 0.9, 1));
+    : THREE.MathUtils.smoothstep(progress, 0.08, 0.62);
   const angle = STATUE_SPIN_RAD * spinT;
   ['soporte', 'balanza'].forEach((id) => {
     const rec = figureSystem?.figures?.get(id);
@@ -4841,8 +4855,10 @@ if (DOOR_MODE === 'doorway' && crossEff > 0.001) {
     camera.position.addScaledVector(_heraldCameraUp, orbit.y);
   }
   /* Zoom a la balanza: el acercamiento final va al platillo (no solo a la chispa). */
-  const balanceZoom = reduceMotion ? 0
+  const bridgeZoom = reduceMotion ? 0
     : THREE.MathUtils.smoothstep(bridgeTSm, 0.28, 0.6) * (1 - THREE.MathUtils.smoothstep(bridgeTSm, 0.82, 0.9));
+  const holdZoom = getMethodHold();
+  const balanceZoom = Math.max(bridgeZoom, holdZoom);
   if (balanceZoom > 0.001) {
     getBalanceCenter(_balanceCenter);
     _balanceZoomPos.copy(_balanceCenter).add(_balanceZoomOffset);
@@ -4868,7 +4884,19 @@ if (DOOR_MODE === 'doorway' && crossEff > 0.001) {
      clavada. La rama del dolly (crossEff>0) sigue mandando durante el
      cruce; aquí se aplica el plano-secuencia del resto de la pieza. */
   camera.position.copy(choreo.pos);
-  camera.lookAt(choreo.look);
+  const holdZoom = getMethodHold();
+  if (holdZoom > 0.001) {
+    getBalanceCenter(_balanceCenter);
+    _balanceZoomPos.copy(_balanceCenter).add(_balanceZoomOffset);
+    camera.position.lerp(_balanceZoomPos, holdZoom * 0.9);
+    _balanceLook.copy(_balanceCenter);
+    _balanceLook.y += 0.3;
+    _roomLook.copy(choreo.look).lerp(_balanceLook, holdZoom);
+    camera.lookAt(_roomLook);
+  } else {
+    camera.lookAt(choreo.look);
+  }
+  applyViewShift(holdZoom * 0.26);
 }
 }
 
@@ -4893,7 +4921,7 @@ function updateFov(crossEff) {
 const doorKick = DOOR_MODE === 'doorway'
   ? Math.sin(Math.PI * THREE.MathUtils.clamp(crossEff, 0, 1)) * (CONFIG.door?.fovKick ?? 4)
   : 0;
-const transitionZoom = heraldHeadReady ? getBridgeReveal(bridgeTSm).zoom : 0;
+const transitionZoom = Math.max(heraldHeadReady ? getBridgeReveal(bridgeTSm).zoom : 0, getMethodHold());
 const targetFov = CONFIG.camera.fov + doorKick - CONFIG.camera.fov * 0.28 * transitionZoom;
 if (Math.abs(camera.fov - targetFov) > 0.01) {
   camera.fov = targetFov;
@@ -4994,13 +5022,10 @@ function updateFigures({ roomExitT, time }) {
 const figureReveal = DOOR_MODE === 'doorway'
   ? THREE.MathUtils.smoothstep((crossT - 0.04) / 0.30, 0, 1)
   : (currentStage !== 1 ? 1 : 0);
-/* La estatua se disuelve después de que la chispa se posa en la balanza (0,76→0,88): sigue
+/* La estatua se disuelve al terminar la sección del Método (methodT 0,88→1): sigue
    visible mientras la chispa sale de ella y se apaga antes de que el titular
    y la tarjeta tomen el encuadre. */
-const exitHide = Math.max(
-  DOOR_MODE === 'doorway' ? THREE.MathUtils.smoothstep(roomExitT, 0.85, 0.95) : 0,
-  THREE.MathUtils.smoothstep(bridgeT, 0.76, 0.88)
-);
+const exitHide = THREE.MathUtils.smoothstep(methodT, 0.88, 1);
 /* Luces de museo y órbitas durante la salida: se apagan con la niebla
    (0,25→0,85), no de golpe con el reveal. Las órbitas no reciben niebla,
    así que sin esto seguirían girando alrededor de una estatua ya oculta. */
@@ -5828,6 +5853,19 @@ objTimeline
       scrollTrigger: { trigger: section, start: 'top 20%', end: 'bottom 35%', scrub: 0.55 },
     }
   );
+})();
+
+(function initMethodComposition() {
+  const el = document.getElementById('methodDemo');
+  if (!el || typeof ScrollTrigger === 'undefined') return;
+  ScrollTrigger.create({
+    trigger: el,
+    start: 'top top',
+    end: 'bottom bottom',
+    onUpdate: (self) => { methodT = self.progress; },
+    onLeave: () => { methodT = 1; },
+    onLeaveBack: () => { methodT = 0; },
+  });
 })();
 
 /* ────────────────────────────────
