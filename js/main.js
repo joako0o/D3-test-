@@ -1645,16 +1645,12 @@ function makeBcchDoorMaterial(kind = 'frame') {
     side: THREE.DoubleSide,
   });
   mat.userData.bcchKind = kind;
-  mat.onBeforeCompile = (shader) => {
-    shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute float bcchDoorMask;\nvarying float vBcchDoorMask;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvBcchDoorMask = bcchDoorMask;');
-    shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying float vBcchDoorMask;')
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(0.92, 0.38, vBcchDoorMask);')
-      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = mix(0.035, 0.82, vBcchDoorMask);');
-  };
-  mat.customProgramCacheKey = () => 'bcch-door-openable-recolor-v13';
+  /* La inyección de bcchDoorMask la hace attachBcchMaterialHooks (única,
+     idempotente). Antes este material TAMBIÉN la inyectaba y, al encadenarse
+     los dos onBeforeCompile, el atributo quedaba declarado dos veces →
+     Shader Error 1282 (redefinition) y la puerta no renderizaba. El tinte
+     procedural no necesita la máscara por píxel: usa valores fijos. */
+  mat.customProgramCacheKey = () => `bcch-door-openable-recolor-v16-${kind}`;
   return mat;
 }
 function buildGeometryFromTriangles(tris, pivotX = 0, pivotZ = 0) {
@@ -1725,16 +1721,11 @@ function attachBcchMaterialHooks(mat, kind) {
      y hay que respetarlos. Antes era `!!mat.map` → los globos sin textura
      perdían el flag y los loops por frame les reseteaban color y emissive a 0. */
   mat.userData.bcchIsGlb = !!mat.userData.bcchIsGlb || mat.userData.bcchFromGlb === true;
-  const prevOnBeforeCompile = mat.onBeforeCompile;
-  mat.onBeforeCompile = (shader) => {
-    if (typeof prevOnBeforeCompile === 'function') prevOnBeforeCompile(shader);
-    shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute float bcchDoorMask;\nvarying float vBcchDoorMask;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvBcchDoorMask = bcchDoorMask;');
-    shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying float vBcchDoorMask;');
-  };
-  mat.customProgramCacheKey = () => `bcch-door-openable-v14-${kind}-${mat.map ? 'glb' : 'proc'}`;
+  /* El atributo `bcchDoorMask` ya NO se inyecta en ningún shader: solo lo usaba
+     el tinte procedural por píxel (eliminado) y los materiales GLB traen su
+     propio acabado. Inyectarlo duplicaba la declaración (Shader Error 1282,
+     redefinition) cuando el mismo programa se compilaba para varios materiales
+     (hojas clonadas + frame) y la puerta dejaba de renderizar. */
   mat.needsUpdate = true;
 }
 
