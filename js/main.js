@@ -3005,7 +3005,7 @@ const BALANCE_SHIFT = 0.40;
 function balanceZoomDistance() {
   /* La altura de la estatua depende de la distancia, no del ancho: una sola
      distancia da el mismo margen superior e inferior en cualquier ventana. */
-  return 3.55;
+  return 4.4;
 }
 function getBalanceCenter(out) {
   const rec = figureSystem?.figures?.get('balanza');
@@ -4885,7 +4885,7 @@ if (DOOR_MODE === 'doorway' && crossEff > 0.001) {
     /* El punto de mira va un poco por encima de la balanza: así queda en el
        centro del encuadre y no cortada por el borde superior. */
     _balanceLook.copy(_balanceCenter);
-    _balanceLook.y += -0.06;
+    _balanceLook.y += -0.14;
     _roomLook.lerp(_balanceLook, balanceZoom);
   }
   /* Encuadre lateral: la estatua se corre a la DERECHA (el texto del Acto IV
@@ -4909,7 +4909,7 @@ if (DOOR_MODE === 'doorway' && crossEff > 0.001) {
     _balanceZoomPos.copy(_balanceCenter).add(_balanceZoomOffset.setZ(balanceZoomDistance()));
     camera.position.lerp(_balanceZoomPos, holdZoom * 0.9);
     _balanceLook.copy(_balanceCenter);
-    _balanceLook.y += -0.06;
+    _balanceLook.y += -0.14;
     _roomLook.copy(choreo.look).lerp(_balanceLook, holdZoom);
     camera.lookAt(_roomLook);
   } else {

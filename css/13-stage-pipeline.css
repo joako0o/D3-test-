@@ -473,7 +473,7 @@
    come el marco. */
 .demo-stage .pipe-header { margin: 0 0 clamp(12px, 2vh, 26px); }
 .demo-stage .pipe-kicker { margin-bottom: 8px; letter-spacing: 3.4px; }
-.demo-stage .pipe-header h2 { font-size: clamp(22px, 2.75vw, 38px); line-height: 1.12; }
+.demo-stage .pipe-header h2 { font-size: clamp(22px, min(2.75vw, 4.4vh), 38px); line-height: 1.12; }
 .demo-stage .pipe-lead { margin-top: 10px; max-width: 720px; font-size: 13px; line-height: 1.55; }
 
 /* — Cabecera del marco — */
@@ -845,14 +845,15 @@
 /* Composición del Método (escritorio): el texto ocupa ~3/4 del ancho a la
    IZQUIERDA; la estatua y la balanza 3D quedan en la cuarta parte derecha. */
 @media (min-width: 769px) {
-  .method-demo .demo-stage { align-items: flex-start; padding-left: clamp(40px, 4vw, 80px); padding-right: 0; }
+  /* Margen relativo a la altura: el contenido nunca toca el borde superior ni el inferior. */
+  .method-demo .demo-stage { align-items: flex-start; padding-left: clamp(40px, 4vw, 80px); padding-right: 0; padding-top: clamp(14px, 5vh, 44px); padding-bottom: clamp(14px, 5vh, 44px); gap: clamp(10px, 1.6vh, 18px); }
   .method-demo .demo-stage .pipe-header { text-align: left; max-width: min(960px, 70vw); }
   .method-demo .demo-stage .pipe-lead { margin-left: 0; }
   .method-demo .demo-frame { width: min(1000px, 60vw); }
   .method-demo .method-demo-note { text-align: left; max-width: 54vw; margin-left: 0; }
   .method-demo .demo-grid { grid-template-columns: 1fr; }
-  .method-demo .demo-quote { padding: clamp(20px, 2.2vw, 34px); }
-  .method-demo .demo-text { font-size: clamp(18px, 1.6vw, 24px); }
+  .method-demo .demo-quote { padding: clamp(14px, min(2vw, 2.6vh), 30px); }
+  .method-demo .demo-text { font-size: clamp(15px, min(1.5vw, 2.2vh), 22px); line-height: 1.55; }
   .method-demo .demo-signals {
     border-left: 0; border-top: 1px dashed rgba(255, 215, 106, 0.22);
     flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between;
