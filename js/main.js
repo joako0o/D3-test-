@@ -3005,7 +3005,7 @@ const BALANCE_SHIFT = 0.40;
 function balanceZoomDistance() {
   /* La altura de la estatua depende de la distancia, no del ancho: una sola
      distancia da el mismo margen superior e inferior en cualquier ventana. */
-  return 4.4;
+  return 4.8;
 }
 function getBalanceCenter(out) {
   const rec = figureSystem?.figures?.get('balanza');
