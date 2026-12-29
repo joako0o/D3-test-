@@ -994,27 +994,30 @@ loader.load('monedav7-draco.glb', (gltf) => {
     [object.material].flat().forEach((m) => {
       if (!m || !('metalness' in m)) return;
       m.side = THREE.FrontSide;
-      /* La moneda v7 trae el oro DENTRO de sus texturas PBR (fondo #D6A64E,
-         letras #FFDE92, canto #FAD076, sombras #966428) — no tintar ni dar
-         emissive, que pisaría ese color y aplanaría el grabado. El artista la
-         renderizó a exposición 1.0 y nuestra escena corre ~1.08, así que basta
-         respetar los mapas (metalness/roughness de fábrica) y darle un leve
-         realce ambiental, 1.15, solo a ella (la piedra de la puerta queda
-         intacta). */
-      m.envMapIntensity = 1.15;
+      /* Ajuste de tono (brief del artista): la moneda se veía naranja/cobriza
+         y su lado derecho se apagaba a café. Se lleva a un oro más CLARO y
+         suave: el color deja de ser blanco puro y se enfría un punto
+         (menos naranja, más dorado pálido como el título y los faroles), la
+         rugosidad sube para reflejos más suaves y menos espejo, y el realce
+         ambiental baja para no quemar el grabado «RPM». */
+      if (m.color) m.color.setRGB(1.0, 1.06, 1.18);
+      m.roughness = Math.min(m.roughness ?? 0.22, 1.35);
+      m.envMapIntensity = 1.1;
       m.needsUpdate = true;
       coinMats.push(m);
     });
   });
   coin.add(model);
-  /* Rim light cálido y tenue, SOLO en el lockup del hero y solo para la
-     moneda: de canto un metal puro (metalness 1) no emite luz propia, solo
-     refleja el entorno — y detrás de ella está la puerta oscura y el vacío,
-     así que la cara caía a negro al girar. Una PointLight suave desde
-     atrás-derecha roza el borde metálico y el grabado cuando gira, sin
-     quemar el frente (ya perfecto) ni tocar la puerta de piedra. */
+  /* Luces SOLO para la moneda (no tocan la puerta de piedra): un rim cálido
+     desde atrás-derecha levanta el borde metálico al girar (de canto un metal
+     puro no emite luz, solo refleja el entorno), y un relleno suave desde la
+     DERECHA evita que ese lado se apague a café. */
   if (HERO_DOOR_LOCKUP) {
     const coinRim = new THREE.PointLight(0xffd9a0, 0.55, 12, 1.8);
+    const coinFill = new THREE.DirectionalLight(0xfff2dc, 0.7);
+    coinFill.position.set(3.5, 1.2, 2.0); // relleno desde la derecha
+    coin.add(coinFill);
+    coin.add(coinFill.target);
     coinRim.position.set(3.2, 1.6, -2.6);
     coin.add(coinRim);
   }

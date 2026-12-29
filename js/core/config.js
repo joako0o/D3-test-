@@ -71,9 +71,12 @@ export const HERO = {
      - por alto, para que en una banda enorme (tablet vertical) la moneda
        no se convierta en un planeta;
      - mínimo, para que en un viewport bajísimo siga siendo reconocible. */
-  coinWidthRatio: heroParam('coinWide', 0.40),
-  maxSizeRatio: heroParam('coinSize', 0.42),
-  minSizeRatio: heroParam('coinMin', 0.20),
+  /* La moneda tapaba casi toda la fachada v6 (lo más lindo: faroles, latón,
+     pilastras). Se reduce al 65 % para que la puerta respire y se vea el
+     edificio, sin perder la moneda como pieza central del hero. */
+  coinWidthRatio: heroParam('coinWide', 0.26),
+  maxSizeRatio: heroParam('coinSize', 0.27),
+  minSizeRatio: heroParam('coinMin', 0.14),
 
   /* SOLO gobierna a qué altura se planta la PUERTA detrás de la moneda
      (CONFIG.coin.baseY). No mueve la moneda en pantalla: la cámara apunta
