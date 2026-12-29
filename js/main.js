@@ -183,24 +183,29 @@ function setLoadPhase(text) {
   try { window.dispatchEvent(new CustomEvent('experience:phase', { detail: text })); } catch { /* sin CustomEvent no pasa nada */ }
 }
 let heroEntrancePlayed = false;
-/* Entrada coreografiada del hero: la cortina se levanta y el titular entra
-   de abajo con desenfoque que se enfoca (blur→sharp), la barra superior
-   baja apenas y el hint de scroll llega al final. Es la primera impresión
-   del sitio — el " momento de estudio". Apunta a los HIJOS (.hero-title h1/p)
-   y no al contenedor, para no pelear con el heroGroup de GSAP que desvanece
-   el contenedor al hacer scroll. Con reduced-motion no se hace nada: el
-   contenido ya está visible en su estado natural. */
+/* Entrada del hero, versi\u00f3n sobria: la ceremonia YA la hace la cortina
+   ("Abriendo el archivo"), as\u00ed que el texto no necesita la suya. La
+   primera versi\u00f3n tra\u00eda al titular desde abajo con desenfoque
+   (blur 14px\u2192n\u00edtido + y:36, 1,5 s): doble ceremonia y el \u00faltimo gesto
+   "de plantilla" que quedaba \u2014 el lector ped\ueda el texto de una. Ahora
+   solo OPACIDAD: fades cortos (0,6\u20130,7 s) con un escalonado de ~0,2 s
+   entre piezas, que no se percibe como efecto sino como orden \u2014 el
+   texto "ya estaba ah\u00ed" cuando el tel\u00f3n termina de subir. Nada se
+   desplaza, nada se enfoca. Apunta a los HIJOS (.hero-title h1/p) y no
+   al contenedor, para no pelear con el heroGroup de GSAP que desvanece
+   el contenedor al hacer scroll. Con reduced-motion no se hace nada:
+   el contenido ya est\u00e1 visible en su estado natural. */
 function playHeroEntrance() {
   if (heroEntrancePlayed || reduceMotion || typeof gsap === 'undefined') return;
   heroEntrancePlayed = true;
-  const tl = gsap.timeline({ defaults: { ease: 'power3.out' } });
-  tl.from('.top', { opacity: 0, y: -14, duration: 0.9 }, 0.15)
-    .from('.hero-title h1', { opacity: 0, y: 36, filter: 'blur(14px)', duration: 1.5, ease: 'cinematicSilk' }, 0.35)
-    .from('.hero-title p', { opacity: 0, y: 18, filter: 'blur(8px)', duration: 1.1 }, 0.85)
-    .from('.scroll-hint', { opacity: 0, y: 10, duration: 0.9 }, 1.25)
-    /* Al terminar se limpian los estilos inline: el blur animado deja un
-       filter residual que crea contexto de apilamiento y gasta GPU. */
-    .set(['.top', '.hero-title h1', '.hero-title p', '.scroll-hint'], { clearProps: 'opacity,transform,filter' });
+  const tl = gsap.timeline({ defaults: { ease: 'power2.out' } });
+  tl.from('.top', { opacity: 0, duration: 0.6 }, 0.1)
+    .from('.hero-title h1', { opacity: 0, duration: 0.7 }, 0.25)
+    .from('.hero-title p', { opacity: 0, duration: 0.7 }, 0.45)
+    .from('.scroll-hint', { opacity: 0, duration: 0.6 }, 0.75)
+    /* Al terminar se limpia el inline: sin restos que creen contexto de
+       apilamiento tras la entrada. */
+    .set(['.top', '.hero-title h1', '.hero-title p', '.scroll-hint'], { clearProps: 'opacity' });
 }
 function liftCurtain() {
   curtainUp = true;
