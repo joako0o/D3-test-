@@ -4864,7 +4864,10 @@ if (DOOR_MODE === 'doorway' && crossEff > 0.001) {
   }
   /* Zoom a la balanza: el acercamiento final va al platillo (no solo a la chispa). */
   const bridgeZoom = reduceMotion ? 0
-    : THREE.MathUtils.smoothstep(bridgeTSm, 0.28, 0.6) * (1 - THREE.MathUtils.smoothstep(bridgeTSm, 0.82, 0.9));
+    /* El acercamiento del puente se mantiene durante el Método y se suelta con
+       methodT (no con bridgeT): antes bajaba a ~0,3 entre 0,84 y 0,88 y volvía
+       a subir con el zoom del Método, lo que se veía como un doble movimiento. */
+    : THREE.MathUtils.smoothstep(bridgeTSm, 0.28, 0.6) * (1 - THREE.MathUtils.smoothstep(methodT, 0.9, 1));
   const holdZoom = getMethodHold();
   const balanceZoom = Math.max(bridgeZoom, holdZoom);
   if (balanceZoom > 0.001) {
