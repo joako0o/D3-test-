@@ -5855,26 +5855,21 @@ objTimeline
     onLeaveBack: () => { bridgeT = 0; bridgeDirection = 1; },
   });
 
-  gsap.fromTo('#stagePipeline .pipe-header',
-    { autoAlpha: 0, y: 14 },
-    {
-      autoAlpha: 1,
-      y: 0,
-      ease: 'none',
-      scrollTrigger: { trigger: section, start: 'top 80%', end: 'top 25%', scrub: 0.45 },
-    }
-  );
-
-  gsap.fromTo('#demoFrame',
-    { autoAlpha: 0, y: 18, scale: 0.985 },
-    {
-      autoAlpha: 1,
-      y: 0,
-      scale: 1,
-      ease: 'none',
-      scrollTrigger: { trigger: section, start: 'top 20%', end: 'bottom 35%', scrub: 0.55 },
-    }
-  );
+  /* Título y marco del acta entran JUNTOS, cuando la estatua ya llegó a su
+     sitio (el puente termina con el encabezado hacia el 57 % del viewport).
+     Antes se fundían contra la sección del puente: el texto ya estaba opaco
+     cuando aparecía en pantalla y la estatua parecía llegar sola. Un solo
+     timeline con el mismo progreso garantiza que ambos avancen a la par. */
+  const pipeHead = document.querySelector('#stagePipeline .pipe-header');
+  const pipeFrame = document.getElementById('demoFrame');
+  if (pipeHead && pipeFrame) {
+    const entrance = gsap.timeline({
+      scrollTrigger: { trigger: pipeHead, start: 'top 62%', end: 'top 32%', scrub: 0.55 },
+    });
+    entrance
+      .fromTo(pipeHead, { autoAlpha: 0, y: 14 }, { autoAlpha: 1, y: 0, ease: 'none' }, 0)
+      .fromTo(pipeFrame, { autoAlpha: 0, y: 18, scale: 0.985 }, { autoAlpha: 1, y: 0, scale: 1, ease: 'none' }, 0);
+  }
 })();
 
 (function initMethodComposition() {
