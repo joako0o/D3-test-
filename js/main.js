@@ -3424,7 +3424,9 @@ function updateHover(cx, cy) {
   const hasHit = hitIdx >= 0;
   if (hasHit !== hoveredPoint) {
     hoveredPoint = hasHit;
-    document.body.style.cursor = hasHit ? 'pointer' : '';
+    /* El cursor NO cambia sobre una partícula: la pluma es constante
+       (css/30-polish-wow.css). La señal de "esto se puede leer" la da el
+       propio hover — la cita se asoma en el panel. */
   }
   if (isPinned()) return;                     // panel fijado: el hover no lo toca
   if (hasHit) {

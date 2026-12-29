@@ -61,16 +61,31 @@
    Chromium/Firefox) y luego PNG (Safari no acepta SVG como cursor).
    Hotspot (2, 2): la punta del nib, como la punta de la flecha nativa.
 
-   DÓNDE MANDA: en TODAS partes, hero incluido — un intento anterior de
-   poner la mano del hero inline en body pisaba la pluma un segundo
-   después del boot (el cursor "aparecía y desaparecía"). Los únicos
-   estados que la relevan son funcionales y puntuales: pointer en
-   enlaces/tarjetas/partículas, text en campos, y 'grabbing' solo
-   MIENTRAS la escena está agarrada (js/main.js onPointerDown). */
-html {
-  cursor: url("../assets/cursor-pluma.svg") 2 2,
-          url("../assets/cursor-pluma.png") 2 2,
-          auto;
+   DÓNDE MANDA: en TODAS partes, SIEMPRE — enlaces, botones, tarjetas y
+   partículas incluidos. Una versión anterior dejaba el pointer nativo
+   sobre lo interactivo y el lector veía "la mano que come a la pluma" al
+   acercarse a un botón: la identidad no puede parpadear. Los únicos
+   relevos que quedan son de ESCRITURA o de ACCIÓN EN CURSO: 'text'
+   dentro de campos de formulario (lo pone el navegador) y 'grabbing'
+   solo MIENTRAS la escena está agarrada (js/main.js onPointerDown).
+   La cadena vive en una variable para no repetirla en cada regla. */
+:root {
+  --cursor-pluma: url("../assets/cursor-pluma.svg") 2 2,
+                  url("../assets/cursor-pluma.png") 2 2;
+}
+html { cursor: var(--cursor-pluma), auto; }
+/* La pluma NO parpadea: todo el documento hereda el cursor de su
+   contexto — la pluma de `html` en reposo; el 'grabbing' inline del body
+   mientras la escena está agarrada. Con herencia forzada no hay lista de
+   componentes que mantener: ningún cursor:pointer de hoja o del
+   navegador (enlaces, tarjetas, #quotePanel .close, .demo-steps button…)
+   releva a la pluma, presente o futuro. El !important es deliberado: es
+   la ley de identidad del sitio por encima del cursor de cualquier
+   componente, y el inline del body no lo sufre porque la regla solo mira
+   DESCENDIENTES. Única excepción: campos de escritura, donde el I-beam
+   es funcional (su cursor lo pone el navegador). */
+body :not(input):not(textarea):not([contenteditable="true"]) {
+  cursor: inherit !important;
 }
 
 /* ── 4 · Selección ──────────────────────────────────────────────────── */
