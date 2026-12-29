@@ -3126,7 +3126,9 @@ function updateHerald({ time }) {
   const fadeIn = THREE.MathUtils.smoothstep(u, 0, 0.06);
   /* Se retira con el Acto IV ya entrando (0,93), no al llegar: el fogonazo
      de la llegada ES el plano que revela la sección. */
-  const fadeOut = 1 - THREE.MathUtils.smoothstep(raw, 0.95, 1.0);
+  /* Se apaga entre 0,80 y 0,86: la estatua ya está en la balanza y el titular
+     entra en 0,90. Antes la chispa seguía viva hasta 0,95 y el texto esperaba. */
+  const fadeOut = 1 - THREE.MathUtils.smoothstep(raw, 0.80, 0.86);
   heraldMat.uniforms.uOpacity.value = fadeIn * fadeOut;
   heraldPoints.visible = fadeIn * fadeOut > 0.01;
   updateHeraldCompanions(getCompanionProgress(raw), fadeIn * fadeOut);
@@ -5114,7 +5116,11 @@ if (figureSystem) {
   orbitGroup.position.set(statueX, figureSystem.group.position.y + (plinth?.height ?? 0) * 0.25, statueZ);
   orbitGroup.scale.setScalar(figureSystem.group.scale.x);
   orbitMat.uniforms.uFocus.value = orbitFocusOwner();
-  updateOrbitals(reduceMotion ? 0 : time, statueT);
+  /* Las órbitas se apagan con el aterrizaje (0,80→0,86 del puente), igual que
+     la chispa: antes seguían girando hasta que el texto del Método se
+     asentaba (exitFade va con la salida del Método, no con el puente). */
+  const orbitHold = 1 - THREE.MathUtils.smoothstep(bridgeTSm, 0.80, 0.86);
+  updateOrbitals(reduceMotion ? 0 : time, statueT * orbitHold);
   }
 }
 }

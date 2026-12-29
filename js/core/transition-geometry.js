@@ -38,9 +38,10 @@ export const getHeraldPathProgress = (bridgeProgress) => {
   return normalized * normalized * (3 - 2 * normalized);
 };
 
-/* Hold the pair around the leader's landing, then finish the fade in the last
-   5% of the bridge so the Act IV handoff is clear and unhurried. */
-export const getCompanionProgress = (bridgeProgress) => Math.max(0, Math.min(1, bridgeProgress / 0.95));
+/* Los acompañantes terminan ANTES de que entre el titular del Método (0,90):
+   así la última chispa se apaga cuando la estatua ya llegó a la balanza, y
+   no quedan partículas moviéndose cuando aparece el texto. */
+export const getCompanionProgress = (bridgeProgress) => Math.max(0, Math.min(1, bridgeProgress / 0.86));
 
 const smoothstep = (edge0, edge1, value) => {
   const t = Math.max(0, Math.min(1, (value - edge0) / (edge1 - edge0)));
