@@ -3001,7 +3001,7 @@ const _balanceLook = new THREE.Vector3();
    zoom la cortaba: la cámara se aleja un poco para que quepa completa. */
 /* Encuadre: el texto ocupa ~3/4 del ancho y la estatua la cuarta parte de la
    derecha; el platillo queda cerca de ese borde (BALANCE_SHIFT = fracción del ancho). */
-const BALANCE_SHIFT = 0.40;
+const BALANCE_SHIFT = 0.36;
 function balanceZoomDistance() {
   /* La altura de la estatua depende de la distancia, no del ancho: una sola
      distancia da el mismo margen superior e inferior en cualquier ventana. */
