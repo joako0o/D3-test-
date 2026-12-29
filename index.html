@@ -104,7 +104,7 @@
        El <script type=module> real vive al final del <body> (el bundle
        depende de los vendor con `defer`, que se ejecutan en orden de
        documento); aquí solo se ADELANTA la descarga. -->
-  <link rel="modulepreload" href="js/app.js?v=220" />
+  <link rel="modulepreload" href="js/app.js?v=221" />
 
   <!-- Los dos GLB que siempre se usan (moneda y puerta): se empiezan a bajar
        mientras el JS aún se está parseando, no después. La URL (query
@@ -112,7 +112,7 @@
        navegador descarta el preload y baja el archivo dos veces. `crossorigin`
        porque fetch() en modo cors no reutiliza un preload sin ese atributo. -->
   <link rel="preload" as="fetch" href="monedav7-draco.glb" crossorigin />
-  <link rel="preload" as="fetch" href="Puerta_bcch_v7-draco.glb?v=3" crossorigin />
+  <link rel="preload" as="fetch" href="Puerta_bcch_v7b-draco.glb" crossorigin />
   <!-- El decodificador Draco (wasm + wrapper) se necesita para abrir CUALQUIER
        GLB: se baja junto a ellos, no después de evaluar three.js. -->
   <link rel="preload" as="fetch" href="js/vendor/draco/draco_decoder.wasm" crossorigin />
@@ -691,7 +691,7 @@
   <!-- quotes.min.js es DERIVADO de js/data/quotes.js (script clásico, define
        window.QUOTES): lo regenera `npm run build:js` y `npm run check` avisa
        si quedó viejo. En el repo se edita siempre el .js. -->
-  <script type="module" src="js/app.js?v=220"></script>
+  <script type="module" src="js/app.js?v=221"></script>
 
 
 </body>

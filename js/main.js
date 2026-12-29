@@ -2277,8 +2277,8 @@ function buildOpenableBcchDoor(sourceModel, rawCenter) {
    emissive) y texturas WebP + Draco, todo soportado por GLTFLoader nativo.
    La puerta está fija como telón del hero (HERO_DOOR_LOCKUP) y se pinta una
    vez tras load → los triángulos extra no pagan FPS. */
-const doorGlbUrl = 'Puerta_bcch_v7-draco.glb?v=3';
-console.info('[puerta] cargando GLB →', doorGlbUrl, '· build', '2026-12-29T16');
+const doorGlbUrl = 'Puerta_bcch_v7b-draco.glb';
+console.info('[puerta] cargando GLB →', doorGlbUrl, '· build', '2026-12-29T16:30');
 loader.load(doorGlbUrl, (gltf) => {
   const rawBox = new THREE.Box3().setFromObject(gltf.scene);
   const rawCenter = rawBox.getCenter(new THREE.Vector3());
@@ -2299,7 +2299,7 @@ loader.load(doorGlbUrl, (gltf) => {
   doorMatCache.fade = -1;
   if (HERO_DOOR_LOCKUP) doorGroup.visible = true;
 }, undefined, (err) => {
-  console.warn('No se pudo cargar Puerta_bcch_v7-draco.glb; se usa la puerta procedural:', err);
+  console.warn('No se pudo cargar ' + doorGlbUrl + '; se usa la puerta procedural:', err);
 });
 
 const clock = new THREE.Clock();
