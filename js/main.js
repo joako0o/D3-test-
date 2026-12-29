@@ -6148,8 +6148,13 @@ onDeferredBootDone(scheduleRefreshLayout);
      o con movimiento reducido ni se crea el DOM.
    - El anillo sigue con inercia (lerp 0,16) en un rAF propio que se
      detiene cuando la pestaña no es visible: cero coste en segundo plano.
-   - `wow-cursor-hot` reutiliza el mismo isInteractiveTarget del relato,
-     así la señal de "interactivo" es idéntica en toda la página.
+   - `wow-cursor-hot` se decide con un selector propio (CURSOR_SEL) sobre
+     el que manda `data-cursor`; la escena del hero se detecta por etapa
+     (el canvas tiene pointer-events: none y nunca es target).
+   - El nativo NUNCA se oculta sobre texto: `cursor: none` solo aplica
+     sobre interactivos y sobre la escena del hero, y un watchdog desmonta
+     la capa entera si el manejador lanza — este adorno jamás puede
+     costarle el puntero al lector.
 ──────────────────────────────────────────────────────────────────────── */
 (function initPolishLayer() {
   /* Firma en consola: el primer sitio que un dev inspecciona es este. */
@@ -6214,19 +6219,24 @@ onDeferredBootDone(scheduleRefreshLayout);
   const coarsePointer = window.matchMedia('(pointer: coarse)').matches;
   if (coarsePointer || reduceMotion) return;
 
-  const dot = document.createElement('div');
-  dot.className = 'wow-cursor-dot';
-  dot.setAttribute('aria-hidden', 'true');
   const ring = document.createElement('div');
   ring.className = 'wow-cursor-ring';
   ring.setAttribute('aria-hidden', 'true');
   const label = document.createElement('div');
   label.className = 'wow-cursor-label';
   label.setAttribute('aria-hidden', 'true');
-  document.body.appendChild(dot);
   document.body.appendChild(ring);
   document.body.appendChild(label);
   document.body.classList.add('wow-cursor-on');
+
+  /* Watchdog: si el manejador del cursor falla en algún navegador, se
+     desmonta la capa entera y el cursor nativo queda intacto en todas
+     partes — este adorno jamás puede costarle el puntero al lector. */
+  const disarmCursor = () => {
+    document.body.classList.remove('wow-cursor-on', 'wow-cursor-hot', 'wow-cursor-scene', 'wow-cursor-down');
+    ring.remove();
+    label.remove();
+  };
 
   /* Qué dice la píldora según lo que hay debajo. `data-cursor` manda sobre
      todo; en el hero la escena es interactiva (la moneda se arrastra) y
@@ -6234,13 +6244,19 @@ onDeferredBootDone(scheduleRefreshLayout);
      el resto de enlaces y botones, IR. El canvas no recibe eventos
      (pointer-events: none), así que "escena" se detecta por etapa, no por
      el elemento bajo el puntero. En campos editables el cursor nativo
-     vuelve y este se retira (wow-cursor-off). */
+     sigue mandando y la píldora no aparece. */
   const CURSOR_SEL = 'a, button, [role="button"], [data-cursor], .voice-card, .signal-card, .jargon-term, .voice-detail, #timelineContainer';
   const EDITABLE_SEL = 'input, textarea, select, [contenteditable="true"]';
+  /* Texto de lectura: sobre párrafos y titulares manda el nativo, no la
+     píldora. Ojo: en el hero esto no aplica — la sección entera es
+     pointer-events: none (el titular es parte del cartel y el arrastre de
+     la escena pasa "a través"), así que allí todo es EXPLORAR. TEXT_SEL
+     protege las secciones de lectura posteriores, donde la nube de
+     partículas queda detrás del texto. */
+  const TEXT_SEL = 'p, h1, h2, h3, h4, h5, h6, li, blockquote, figcaption, dd, dt, td, th';
 
   let tx = -100, ty = -100;   /* objetivo (el puntero real) */
-  let rx = -100, ry = -100;   /* anillo (llega con inercia) */
-  let seen = false;
+  let rx = -100, ry = -100;   /* píldora (llega con inercia) */
   let rafId = 0;
 
   const render = () => {
@@ -6251,10 +6267,9 @@ onDeferredBootDone(scheduleRefreshLayout);
        del propio elemento, así sigue centrado mientras la transición CSS
        cambia su tamaño — sin leer offsetWidth (que forzaría reflow por
        frame, justo lo que esta capa promete no hacer). */
-    dot.style.transform = `translate3d(${tx}px, ${ty}px, 0) translate(-50%, -50%)`;
-    const ringPos = `translate3d(${rx}px, ${ry}px, 0) translate(-50%, -50%)`;
-    ring.style.transform = ringPos;
-    label.style.transform = ringPos;
+    const pos = `translate3d(${rx}px, ${ry}px, 0) translate(-50%, -50%)`;
+    ring.style.transform = pos;
+    label.style.transform = pos;
     if (Math.abs(tx - rx) > 0.1 || Math.abs(ty - ry) > 0.1) schedule();
   };
   const schedule = () => { if (!rafId) rafId = requestAnimationFrame(render); };
@@ -6292,32 +6307,30 @@ onDeferredBootDone(scheduleRefreshLayout);
 
   window.addEventListener('pointermove', (e) => {
     if (e.pointerType === 'touch') return;
-    tx = e.clientX;
-    ty = e.clientY;
-    if (!seen) {
-      seen = true;
-      rx = tx; ry = ty;
-      document.body.classList.add('wow-cursor-visible');
+    try {
+      tx = e.clientX;
+      ty = e.clientY;
+      /* Editable (select del año, etc.): el nativo manda, sin píldora. */
+      const el = e.target instanceof Element ? e.target : null;
+      const editable = el?.closest(EDITABLE_SEL);
+      /* "Caliente" sobre elementos interactivos del DOM o una partícula de
+         la nube (hoveredPoint lo mantiene updateHover, throttled a 32 ms).
+         Hero (stage 1): el espacio vacío ES la escena — la moneda se puede
+         arrastrar; en las demás etapas el vacío es solo fondo de lectura. */
+      const target = editable ? null : el?.closest(CURSOR_SEL);
+      const onText = !target && !!el?.closest(TEXT_SEL);
+      const inScene = !target && !editable && !onText && currentStage === 1;
+      const hot = !!target || !!hoveredPoint || inScene;
+      document.body.classList.toggle('wow-cursor-hot', hot);
+      document.body.classList.toggle('wow-cursor-scene', inScene);
+      if (target) label.textContent = target.dataset?.cursor || 'IR';
+      else if (hoveredPoint) label.textContent = 'LEER';
+      else if (inScene) label.textContent = 'EXPLORAR';
+      magnetize(tx, ty);
+      schedule();
+    } catch {
+      disarmCursor();
     }
-    /* Editable (select del año, etc.): el nativo manda y el nuestro se va. */
-    const el = e.target instanceof Element ? e.target : null;
-    const editable = el?.closest(EDITABLE_SEL);
-    document.body.classList.toggle('wow-cursor-off', !!editable);
-    /* "Caliente" sobre elementos interactivos del DOM, el canvas del 3D o
-       una partícula de la nube (hoveredPoint lo mantiene updateHover,
-       throttled a 32 ms — leerlo aquí es gratis). La píldora anuncia la
-       acción: IR / EXPLORAR / LEER, o el data-cursor del elemento. */
-    const target = editable ? null : el?.closest(CURSOR_SEL);
-    /* Hero (stage 1): el espacio vacío ES la escena — la moneda se puede
-       arrastrar. En las demás etapas el vacío es solo fondo de lectura. */
-    const inScene = !target && currentStage === 1;
-    const hot = !!target || hoveredPoint || inScene;
-    document.body.classList.toggle('wow-cursor-hot', hot);
-    if (target) label.textContent = target.dataset?.cursor || 'IR';
-    else if (hoveredPoint) label.textContent = 'LEER';
-    else if (inScene) label.textContent = 'EXPLORAR';
-    magnetize(tx, ty);
-    schedule();
   }, { passive: true });
   /* Tilt 3D de las tarjetas de cita del cierre: giran apenas siguiendo el
      puntero (máx ~5°) conservando el lift del hover. El inline pisa el
@@ -6347,13 +6360,11 @@ onDeferredBootDone(scheduleRefreshLayout);
   window.addEventListener('pointerup', () => {
     document.body.classList.remove('wow-cursor-down');
   }, { passive: true });
-  /* Salir de la ventana o perder visibilidad: el cursor se esconde y el
-     rAF se detiene; al volver, el primer pointermove lo despierta. */
+  /* Salir de la ventana: la píldora se retira (sin pointermove que la
+     guíe, quedaría congelada en el borde). Al volver, el primer
+     pointermove la vuelve a poner donde corresponde. */
   document.addEventListener('mouseleave', () => {
-    document.body.classList.remove('wow-cursor-visible');
-  });
-  document.addEventListener('mouseenter', () => {
-    if (seen) document.body.classList.add('wow-cursor-visible');
+    document.body.classList.remove('wow-cursor-hot', 'wow-cursor-scene');
   });
   document.addEventListener('visibilitychange', () => {
     if (document.hidden && rafId) { cancelAnimationFrame(rafId); rafId = 0; }

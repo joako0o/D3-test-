@@ -52,25 +52,21 @@
     linear-gradient(to bottom, rgba(4, 6, 12, 0.14), transparent 12%, transparent 90%, rgba(4, 6, 12, 0.2));
 }
 
-/* ── 3 · Cursor personalizado ─────────────────────────────────────────
-   Punto dorado que sigue al instante + anillo que llega con inercia
-   (lerp en JS). Sobre elementos interactivos el anillo crece y se
-   rellena apenas: la señal de "esto se puede tocar" sin nativo.
+/* ── 3 · Cursor "la moneda" ───────────────────────────────────────────
+   Modelo a prueba de fallos: el cursor NATIVO nunca se oculta en texto ni
+   en zonas de lectura — solo cede sobre elementos interactivos y sobre la
+   escena del hero (body.wow-cursor-scene), donde la píldora toma el
+   mando. Si el JS del cursor fallara, el watchdog quita wow-cursor-on y
+   el nativo vuelve en todas partes. La píldora (anillo→pastilla con
+   etiqueta IR/EXPLORAR/LEER) sigue al puntero con inercia (lerp en rAF).
    Solo existe con puntero fino; en touch no se crea el DOM. */
 @media (pointer: fine) {
-  body.wow-cursor-on,
-  body.wow-cursor-on a,
-  body.wow-cursor-on button,
-  body.wow-cursor-on [role="button"],
-  body.wow-cursor-on canvas,
-  body.wow-cursor-on .voice-card,
-  body.wow-cursor-on .signal-card,
-  body.wow-cursor-on .jargon-term,
-  body.wow-cursor-on summary {
+  body.wow-cursor-on :is(a, button, [role="button"], [data-cursor], .voice-card, .signal-card, .jargon-term, .voice-detail, #timelineContainer),
+  body.wow-cursor-on.wow-cursor-scene,
+  body.wow-cursor-on.wow-cursor-scene .hero {
     cursor: none;
   }
 }
-.wow-cursor-dot,
 .wow-cursor-ring,
 .wow-cursor-label {
   position: fixed;
@@ -79,29 +75,25 @@
   z-index: 9999;
   pointer-events: none;
   opacity: 0;
-  transition: opacity 0.25s ease;
-}
-.wow-cursor-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--color-gold);
-  box-shadow: 0 0 8px rgba(255, 215, 106, 0.55);
+  transition: opacity 0.18s ease;
 }
 .wow-cursor-ring {
-  width: 34px;
-  height: 34px;
+  /* Caja base de la píldora: invisible en reposo; sobre lo interactivo
+     crece a pastilla con etiqueta (más abajo). El tamaño chico queda como
+     punto de partida de la transición. */
+  width: 30px;
+  height: 30px;
   border-radius: 50%;
-  border: 1px solid rgba(255, 215, 106, 0.5);
-  background: rgba(255, 215, 106, 0);
-  transition: opacity 0.25s ease, width 0.28s cubic-bezier(0.33, 1, 0.68, 1),
-              height 0.28s cubic-bezier(0.33, 1, 0.68, 1),
-              border-radius 0.28s cubic-bezier(0.33, 1, 0.68, 1),
-              border-color 0.28s ease, background 0.28s ease;
+  border: 1px solid rgba(195, 161, 95, 0.85);   /* oro envejecido del archivo */
+  background: rgba(246, 243, 235, 0.06);        /* papel, apenas */
+  transition: opacity 0.18s ease, width 0.22s cubic-bezier(0.33, 1, 0.68, 1),
+              height 0.22s cubic-bezier(0.33, 1, 0.68, 1),
+              border-radius 0.22s cubic-bezier(0.33, 1, 0.68, 1),
+              border-color 0.22s ease, background 0.22s ease;
 }
 .wow-cursor-label {
-  /* La etiqueta de la píldora: tinta azul del archivo sobre papel, dentro
-     de la pastilla dorada. Sigue al anillo (mismo transform, vía JS). */
+  /* La etiqueta de la píldora: papel sobre tinta azul del archivo.
+     Sigue al anillo (mismo transform, vía JS). */
   color: #f6f3eb;
   font: 700 8px/1 var(--font-body);
   letter-spacing: 0.08em;
@@ -109,12 +101,11 @@
   white-space: nowrap;
   transition: opacity 0.14s ease;
 }
-body.wow-cursor-visible .wow-cursor-dot,
-body.wow-cursor-visible .wow-cursor-ring {
-  opacity: 1;
-}
-/* Estado "caliente": el aro se vuelve píldora con la acción (IR, EXPLORAR,
-   LEER…). El punto cede: la etiqueta es el mensaje. */
+/* Solo hay cursor propio cuando algo se puede tocar o la escena responde;
+   en texto y zonas de lectura manda el nativo (así lo pide la propuesta y
+   así un fallo del cursor nunca deja al lector sin puntero). */
+body.wow-cursor-hot .wow-cursor-ring,
+body.wow-cursor-hot .wow-cursor-label { opacity: 1; }
 body.wow-cursor-hot .wow-cursor-ring {
   width: 88px;
   height: 34px;
@@ -122,26 +113,10 @@ body.wow-cursor-hot .wow-cursor-ring {
   border-color: var(--color-gold);
   background: rgba(23, 36, 58, 0.92);
 }
-body.wow-cursor-hot .wow-cursor-dot { opacity: 0; }
-body.wow-cursor-hot .wow-cursor-label { opacity: 1; }
 /* Presionar: la píldora se encoge un gesto — feedback de click sin nativo. */
-body.wow-cursor-down .wow-cursor-ring {
-  width: 26px;
-  height: 26px;
-}
 body.wow-cursor-hot.wow-cursor-down .wow-cursor-ring {
   width: 78px;
   height: 30px;
-}
-/* Campos editables (el selector de año de la línea de tiempo es un
-   <select>): allí manda el cursor nativo y el nuestro se retira. */
-body.wow-cursor-on :is(input, textarea, select, [contenteditable="true"]) {
-  cursor: auto;
-}
-body.wow-cursor-off .wow-cursor-dot,
-body.wow-cursor-off .wow-cursor-ring,
-body.wow-cursor-off .wow-cursor-label {
-  opacity: 0 !important;
 }
 
 /* ── 4 · Selección ──────────────────────────────────────────────────── */
@@ -178,8 +153,8 @@ html {
    y el cursor no se crea (JS lo decide, esto es red de seguridad). */
 @media (prefers-reduced-motion: reduce) {
   .wow-grain { animation: none; }
-  .wow-cursor-dot, .wow-cursor-ring, .wow-cursor-label { display: none; }
+  .wow-cursor-ring, .wow-cursor-label { display: none; }
 }
 @media (pointer: coarse) {
-  .wow-cursor-dot, .wow-cursor-ring, .wow-cursor-label { display: none; }
+  .wow-cursor-ring, .wow-cursor-label { display: none; }
 }
