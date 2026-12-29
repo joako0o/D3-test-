@@ -53,20 +53,15 @@
 }
 
 /* ── 3 · Cursor "la moneda" ───────────────────────────────────────────
-   Modelo a prueba de fallos: el cursor NATIVO nunca se oculta en texto ni
-   en zonas de lectura — solo cede sobre elementos interactivos y sobre la
-   escena del hero (body.wow-cursor-scene), donde la píldora toma el
-   mando. Si el JS del cursor fallara, el watchdog quita wow-cursor-on y
-   el nativo vuelve en todas partes. La píldora (anillo→pastilla con
-   etiqueta IR/EXPLORAR/LEER) sigue al puntero con inercia (lerp en rAF).
-   Solo existe con puntero fino; en touch no se crea el DOM. */
-@media (pointer: fine) {
-  body.wow-cursor-on :is(a, button, [role="button"], [data-cursor], .voice-card, .signal-card, .jargon-term, .voice-detail, #timelineContainer),
-  body.wow-cursor-on.wow-cursor-scene,
-  body.wow-cursor-on.wow-cursor-scene .hero {
-    cursor: none;
-  }
-}
+   ACOMPAÑANTE, nunca reemplazo: el cursor nativo queda visible SIEMPRE —
+   no existe ninguna regla cursor:none en esta capa (la v1 lo ocultaba en
+   todo el body y, cuando el adorno fallaba, el lector se quedaba sin
+   puntero; la v2 lo acotaba a interactivos, pero seguía desapareciendo
+   justo donde más se necesita orientación). El aro dorado rodea al
+   nativo; sobre lo interactivo se ensancha y una pastilla-etiqueta
+   (IR / LEER / EXPLORAR / data-cursor) se asoma abajo a la derecha,
+   como el cursor con nombre de un editor colaborativo. Si el JS falla,
+   el watchdog desmonta la capa y el puntero jamás se entera. */
 .wow-cursor-ring,
 .wow-cursor-label {
   position: fixed;
@@ -75,25 +70,41 @@
   z-index: 9999;
   pointer-events: none;
   opacity: 0;
-  transition: opacity 0.18s ease;
 }
 .wow-cursor-ring {
-  /* Caja base de la píldora: invisible en reposo; sobre lo interactivo
-     crece a pastilla con etiqueta (más abajo). El tamaño chico queda como
-     punto de partida de la transición. */
+  /* El aro de la moneda, con el nativo atravesándolo: la flecha se lee
+     dentro del círculo como en las maquetas de estudio. */
   width: 30px;
   height: 30px;
   border-radius: 50%;
-  border: 1px solid rgba(195, 161, 95, 0.85);   /* oro envejecido del archivo */
-  background: rgba(246, 243, 235, 0.06);        /* papel, apenas */
-  transition: opacity 0.18s ease, width 0.22s cubic-bezier(0.33, 1, 0.68, 1),
+  border: 1px solid rgba(195, 161, 95, 0.75);   /* oro envejecido del archivo */
+  background: rgba(246, 243, 235, 0.05);        /* papel, apenas */
+  box-shadow: 0 0 12px rgba(255, 215, 106, 0.12);
+  transition: opacity 0.25s ease, width 0.22s cubic-bezier(0.33, 1, 0.68, 1),
               height 0.22s cubic-bezier(0.33, 1, 0.68, 1),
-              border-radius 0.22s cubic-bezier(0.33, 1, 0.68, 1),
               border-color 0.22s ease, background 0.22s ease;
 }
+body.wow-cursor-on .wow-cursor-ring { opacity: 1; }
+/* Sobre lo interactivo (o la escena del hero) el aro se ensancha y toma
+   el oro pleno: el gesto de "aquí se puede tocar" sin tapar al nativo. */
+body.wow-cursor-hot .wow-cursor-ring {
+  width: 44px;
+  height: 44px;
+  border-color: var(--color-gold);
+  background: rgba(255, 215, 106, 0.08);
+}
+/* Presionar: el aro se encoge un gesto — feedback de click. */
+body.wow-cursor-hot.wow-cursor-down .wow-cursor-ring {
+  width: 34px;
+  height: 34px;
+}
 .wow-cursor-label {
-  /* La etiqueta de la píldora: papel sobre tinta azul del archivo.
-     Sigue al anillo (mismo transform, vía JS). */
+  /* La pastilla se asoma DESPLAZADA del aro (el offset lo pone el JS en el
+     transform): no tapa ni al nativo ni al objetivo del click. */
+  padding: 5px 9px;
+  border-radius: 99px;
+  background: rgba(23, 36, 58, 0.92);
+  border: 1px solid var(--color-gold);
   color: #f6f3eb;
   font: 700 8px/1 var(--font-body);
   letter-spacing: 0.08em;
@@ -101,23 +112,12 @@
   white-space: nowrap;
   transition: opacity 0.14s ease;
 }
-/* Solo hay cursor propio cuando algo se puede tocar o la escena responde;
-   en texto y zonas de lectura manda el nativo (así lo pide la propuesta y
-   así un fallo del cursor nunca deja al lector sin puntero). */
-body.wow-cursor-hot .wow-cursor-ring,
 body.wow-cursor-hot .wow-cursor-label { opacity: 1; }
-body.wow-cursor-hot .wow-cursor-ring {
-  width: 88px;
-  height: 34px;
-  border-radius: 99px;
-  border-color: var(--color-gold);
-  background: rgba(23, 36, 58, 0.92);
-}
-/* Presionar: la píldora se encoge un gesto — feedback de click sin nativo. */
-body.wow-cursor-hot.wow-cursor-down .wow-cursor-ring {
-  width: 78px;
-  height: 30px;
-}
+
+/* El nativo refuerza el relato: en el hero la mano invita a arrastrar la
+   escena (las clases solo existen cuando la capa JS está viva). */
+body.wow-cursor-scene { cursor: grab; }
+body.wow-cursor-scene.wow-cursor-down { cursor: grabbing; }
 
 /* ── 4 · Selección ──────────────────────────────────────────────────── */
 ::selection {

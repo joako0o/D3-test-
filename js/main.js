@@ -6151,10 +6151,12 @@ onDeferredBootDone(scheduleRefreshLayout);
    - `wow-cursor-hot` se decide con un selector propio (CURSOR_SEL) sobre
      el que manda `data-cursor`; la escena del hero se detecta por etapa
      (el canvas tiene pointer-events: none y nunca es target).
-   - El nativo NUNCA se oculta sobre texto: `cursor: none` solo aplica
-     sobre interactivos y sobre la escena del hero, y un watchdog desmonta
-     la capa entera si el manejador lanza — este adorno jamás puede
-     costarle el puntero al lector.
+   - El nativo NUNCA se oculta: no existe ninguna regla cursor:none. El
+     aro dorado ACOMPAÑA al puntero y la pastilla-etiqueta se asoma a un
+     lado sobre lo interactivo; si el manejador lanza, el watchdog
+     desmonta la capa entera — este adorno jamás puede costarle el
+     puntero al lector (v1 lo ocultaba en todo el body: cuando fallaba,
+     el lector se quedaba sin mouse).
 ──────────────────────────────────────────────────────────────────────── */
 (function initPolishLayer() {
   /* Firma en consola: el primer sitio que un dev inspecciona es este. */
@@ -6261,15 +6263,20 @@ onDeferredBootDone(scheduleRefreshLayout);
 
   const render = () => {
     rafId = 0;
-    rx += (tx - rx) * 0.16;
-    ry += (ty - ry) * 0.16;
+    /* 0,35: la inercia se nota como suavidad, no como retraso — si el
+       acompañante "persigue" al puntero desde lejos, la sensación es la
+       de haber perdido el mouse. */
+    rx += (tx - rx) * 0.35;
+    ry += (ty - ry) * 0.35;
     /* translate3d + translate(-50%): el centrado es porcentaje de la caja
        del propio elemento, así sigue centrado mientras la transición CSS
        cambia su tamaño — sin leer offsetWidth (que forzaría reflow por
        frame, justo lo que esta capa promete no hacer). */
-    const pos = `translate3d(${rx}px, ${ry}px, 0) translate(-50%, -50%)`;
-    ring.style.transform = pos;
-    label.style.transform = pos;
+    /* El aro se centra en el puntero (con el nativo dentro); la pastilla
+       se asoma abajo a la derecha, sin tapar ni la flecha ni el objetivo
+       del click. */
+    ring.style.transform = `translate3d(${rx}px, ${ry}px, 0) translate(-50%, -50%)`;
+    label.style.transform = `translate3d(${rx}px, ${ry}px, 0) translate(20px, 22px)`;
     if (Math.abs(tx - rx) > 0.1 || Math.abs(ty - ry) > 0.1) schedule();
   };
   const schedule = () => { if (!rafId) rafId = requestAnimationFrame(render); };
