@@ -5903,24 +5903,44 @@ quoteEls.forEach((el) => {
    Stage 7 — Closing
 ──────────────────────────────── */
 document.querySelectorAll('[data-closing]').forEach((el) => {
-  /* SplitText (aria:'auto') resume el texto en un aria-label sobre el propio
-     elemento; en un <p> ese atributo está prohibido (Lighthouse:
-     aria-prohibited-attr) y los lectores de pantalla lo ignoran. Aquí se
-     hace a mano: los fragmentos animados quedan aria-hidden y una copia
-     íntegra, solo para tecnología asistiva, conserva la lectura corrida. */
+  /* Reveal del cierre, versión sobria. La primera versión animaba
+     CARACTERES con rotationX (letras que giran en 3D): gesto de plantilla
+     que en un archivo se siente barato. Ahora el texto asienta por
+     PALABRAS — fade + 12 px de subida, sin rotación — como tinta que se
+     posa; y el CTA entra como pieza entera (un botón cuyas letras llegan
+     por separado no es premium, es ruido).
+
+     Accesibilidad a mano: SplitText (aria:'auto') resume el texto en un
+     aria-label sobre el propio elemento; en un <p> ese atributo está
+     prohibido (Lighthouse: aria-prohibited-attr) y los lectores de
+     pantalla lo ignoran. Los fragmentos animados quedan aria-hidden y
+     una copia íntegra, solo para tecnología asistiva, conserva la
+     lectura corrida. */
+  if (el.matches('a, button')) {
+    gsap.fromTo(el,
+      { opacity: 0, y: 16 },
+      {
+        opacity: 1, y: 0,
+        duration: 0.9,
+        ease: 'cinematicOut',
+        scrollTrigger: { trigger: el, start: 'top 92%', toggleActions: 'play none none reverse' }
+      }
+    );
+    return;
+  }
   const plainText = el.textContent.replace(/\s+/g, ' ').trim();
-  const split = new SplitText(el, { type: 'chars,words', charsClass: 'char-reveal', wordsClass: 'word-reveal', aria: 'none' });
+  const split = new SplitText(el, { type: 'words', wordsClass: 'word-reveal', aria: 'none' });
   split.words.forEach((w) => w.setAttribute('aria-hidden', 'true'));
   const sr = document.createElement('span');
   sr.className = 'sr-only';
   sr.textContent = plainText;
   el.appendChild(sr);
-  gsap.fromTo(split.chars,
-    { opacity: 0, y: 15, rotationX: -30 },
+  gsap.fromTo(split.words,
+    { opacity: 0, y: 12 },
     {
-      opacity: 1, y: 0, rotationX: 0,
-      duration: 0.5,
-      stagger: 0.015,
+      opacity: 1, y: 0,
+      duration: 0.7,
+      stagger: 0.028,
       ease: 'cinematicOut',
       scrollTrigger: { trigger: el, start: 'top 85%', toggleActions: 'play none none reverse' }
     }

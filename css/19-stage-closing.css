@@ -6,11 +6,12 @@
 .stage-closing {
   /* data-pin: misma convención que .stage-timeline. */
   position: relative; z-index: 4;
-  /* 148vh: compacta el cierre. 175vh (fijado cuando la sección tenía mucho
-     más movimiento) dejaba un tramo muerto bajo el CTA hasta el final del
-     pin. Sigue por encima del 140vh original, que apretujaba texto, cartas
-     y CTA (13,6 px/250 px medidos). */
-  min-height: 148vh;
+  /* 100vh, no más: el contenido actual (texto + dos tarjetas + método +
+     CTA ≈ 620 px) cabe con aire en una pantalla, y los 148vh heredados de
+     cuando la sección tenía más piezas dejaban ~340 px de tramo muerto
+     bajo el CTA al llegar al fondo — el cierre se veía "corrido arriba".
+     Es min-height: si el viewport es bajo, la sección crece sola. */
+  min-height: 100vh;
   display: flex; flex-direction: column;
   align-items: center; justify-content: center;
   padding: var(--space-section) 10%;
@@ -453,9 +454,9 @@
 .quote-kind { color: var(--color-text-faint); }
 
 @media (max-width: 768px) {
-  /* 150vh: columna única apilada llena menos alto; compacta como el desktop
-     (148vh) en vez de dejar el tramo muerto bajo el CTA. */
-  .stage-closing { min-height: 150vh; }
+  /* 100svh: en columna única el contenido supera el alto de pantalla y la
+     sección crece sola; el piso solo evita que quede apretada arriba. */
+  .stage-closing { min-height: 100svh; }
   .closing-quotes { grid-template-columns: 1fr; gap: 16px; }
   .quote-card { padding: 20px 20px; }
   .quote-card::after { display: none; }
