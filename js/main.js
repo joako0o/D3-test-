@@ -3003,7 +3003,7 @@ const _balanceLook = new THREE.Vector3();
    derecha; el platillo queda cerca de ese borde (BALANCE_SHIFT = fracción del ancho). */
 const BALANCE_SHIFT = 0.36;
 function balanceZoomDistance() {
-  return camera.aspect < 1.5 ? 2.5 : 1.7;
+  return camera.aspect < 1.5 ? 2.5 : 2.5;
 }
 function getBalanceCenter(out) {
   const rec = figureSystem?.figures?.get('balanza');
@@ -4883,7 +4883,7 @@ if (DOOR_MODE === 'doorway' && crossEff > 0.001) {
     /* El punto de mira va un poco por encima de la balanza: así queda en el
        centro del encuadre y no cortada por el borde superior. */
     _balanceLook.copy(_balanceCenter);
-    _balanceLook.y += -0.12;
+    _balanceLook.y += -0.06;
     _roomLook.lerp(_balanceLook, balanceZoom);
   }
   /* Encuadre lateral: la estatua se corre a la DERECHA (el texto del Acto IV
@@ -4907,7 +4907,7 @@ if (DOOR_MODE === 'doorway' && crossEff > 0.001) {
     _balanceZoomPos.copy(_balanceCenter).add(_balanceZoomOffset.setZ(balanceZoomDistance()));
     camera.position.lerp(_balanceZoomPos, holdZoom * 0.9);
     _balanceLook.copy(_balanceCenter);
-    _balanceLook.y += -0.12;
+    _balanceLook.y += -0.06;
     _roomLook.copy(choreo.look).lerp(_balanceLook, holdZoom);
     camera.lookAt(_roomLook);
   } else {
