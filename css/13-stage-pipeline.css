@@ -841,45 +841,21 @@
 #demoFrame.s2 .demo-signal--dove h3,
 #demoFrame.s3 .demo-signal--dove h3 { color: #8ab4f8; }
 
-/* Balanza */
-.demo-scale { width: min(230px, 100%); margin: 0 auto 8px; }
-.demo-scale svg { display: block; width: 100%; height: auto; overflow: visible; }
-.scale-beam {
-  transform-origin: 120px 44px;
-  transition: transform 0.8s cubic-bezier(0.3, 0.7, 0.2, 1);
-}
-.scale-pan {
-  transition: transform 0.8s cubic-bezier(0.3, 0.7, 0.2, 1);
-}
-.scale-pan--l { transform-origin: 30px 44px; }
-.scale-pan--r { transform-origin: 210px 44px; }
-/* hawkish (s1): cae el platillo izquierdo (dorado) */
-#demoFrame.s1 .scale-beam { transform: rotate(-9deg); }
-#demoFrame.s1 .scale-pan { transform: rotate(9deg); }
-/* dovish (s2): cae el platillo derecho (azul) */
-#demoFrame.s2 .scale-beam { transform: rotate(9deg); }
-#demoFrame.s2 .scale-pan { transform: rotate(-9deg); }
-/* s0 / s3: equilibrio, como el neutral del acta */
-@media (prefers-reduced-motion: reduce) {
-  .scale-beam, .scale-pan { transition: none; }
-}
 
-/* Composición del Método (escritorio): texto a la IZQUIERDA; la estatua y la
-   balanza 3D quedan a la derecha. La balanza 2D de la demo pasa a la fila de
-   señales para no competir con la balanza real de la escena. */
+/* Composición del Método (escritorio): el texto ocupa ~3/4 del ancho a la
+   IZQUIERDA; la estatua y la balanza 3D quedan en la cuarta parte derecha. */
 @media (min-width: 900px) and (min-height: 600px) {
-  .method-demo .demo-stage { align-items: flex-start; padding-left: clamp(40px, 5.5vw, 110px); padding-right: 0; }
-  .method-demo .demo-stage .pipe-header { text-align: left; max-width: 620px; }
+  .method-demo .demo-stage { align-items: flex-start; padding-left: clamp(40px, 4vw, 80px); padding-right: 0; }
+  .method-demo .demo-stage .pipe-header { text-align: left; max-width: min(960px, 70vw); }
   .method-demo .demo-stage .pipe-lead { margin-left: 0; }
-  .method-demo .demo-frame { width: min(600px, 44vw); }
+  .method-demo .demo-frame { width: min(1000px, 70vw); }
   .method-demo .demo-grid { grid-template-columns: 1fr; }
-  .method-demo .demo-quote { padding: clamp(18px, 2.4vw, 30px); }
-  .method-demo .demo-text { font-size: clamp(16px, 1.45vw, 20px); }
+  .method-demo .demo-quote { padding: clamp(20px, 2.2vw, 34px); }
+  .method-demo .demo-text { font-size: clamp(18px, 1.6vw, 24px); }
   .method-demo .demo-signals {
     border-left: 0; border-top: 1px dashed rgba(255, 215, 106, 0.22);
     flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between;
     padding: 14px 22px; gap: 8px 18px;
   }
   .method-demo .demo-signal { flex: 1 1 200px; }
-  .method-demo .demo-scale { width: 140px; flex: 0 0 140px; margin: 0; }
 }

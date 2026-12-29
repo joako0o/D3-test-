@@ -2999,8 +2999,11 @@ const _balanceZoomOffset = new THREE.Vector3(0, 0.1, 1.9);
 const _balanceLook = new THREE.Vector3();
 /* En ventanas más estrechas (proporción < 1,5) la estatua ocupa más alto y el
    zoom la cortaba: la cámara se aleja un poco para que quepa completa. */
+/* Encuadre: el texto ocupa ~3/4 del ancho y la estatua la cuarta parte de la
+   derecha; el platillo queda cerca de ese borde (BALANCE_SHIFT = fracción del ancho). */
+const BALANCE_SHIFT = 0.36;
 function balanceZoomDistance() {
-  return camera.aspect < 1.5 ? 2.5 : 1.9;
+  return camera.aspect < 1.5 ? 2.5 : 1.6;
 }
 function getBalanceCenter(out) {
   const rec = figureSystem?.figures?.get('balanza');
@@ -4877,7 +4880,7 @@ if (DOOR_MODE === 'doorway' && crossEff > 0.001) {
   /* Encuadre lateral: la estatua se corre a la DERECHA (el texto del Acto IV
      queda a la izquierda). setViewOffset desplaza la ventana de render sin
      mover la cámara ni romper el raycast de la chispa (usa la misma proyección). */
-  const viewShift = balanceZoom * 0.26;
+  const viewShift = balanceZoom * BALANCE_SHIFT;
   if (viewShift > 0.001) {
     camera.setViewOffset(innerWidth, innerHeight, -viewShift * innerWidth, 0, innerWidth, innerHeight);
   } else if (camera.view && camera.view.enabled) {
@@ -4901,7 +4904,7 @@ if (DOOR_MODE === 'doorway' && crossEff > 0.001) {
   } else {
     camera.lookAt(choreo.look);
   }
-  applyViewShift(holdZoom * 0.26);
+  applyViewShift(holdZoom * BALANCE_SHIFT);
 }
 }
 
