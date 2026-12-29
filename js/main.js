@@ -174,9 +174,32 @@ const loadEl = document.getElementById('load');
    warmUpScene() —que cede el hilo programa a programa— y el compositor
    queda libre para animar la moneda. */
 let curtainUp = false;
+let heroEntrancePlayed = false;
+/* Entrada coreografiada del hero: la cortina se levanta y el titular entra
+   de abajo con desenfoque que se enfoca (blur→sharp), la barra superior
+   baja apenas y el hint de scroll llega al final. Es la primera impresión
+   del sitio — el " momento de estudio". Apunta a los HIJOS (.hero-title h1/p)
+   y no al contenedor, para no pelear con el heroGroup de GSAP que desvanece
+   el contenedor al hacer scroll. Con reduced-motion no se hace nada: el
+   contenido ya está visible en su estado natural. */
+function playHeroEntrance() {
+  if (heroEntrancePlayed || reduceMotion || typeof gsap === 'undefined') return;
+  heroEntrancePlayed = true;
+  const tl = gsap.timeline({ defaults: { ease: 'power3.out' } });
+  tl.from('.top', { opacity: 0, y: -14, duration: 0.9 }, 0.15)
+    .from('.hero-title h1', { opacity: 0, y: 36, filter: 'blur(14px)', duration: 1.5, ease: 'cinematicSilk' }, 0.35)
+    .from('.hero-title p', { opacity: 0, y: 18, filter: 'blur(8px)', duration: 1.1 }, 0.85)
+    .from('.scroll-hint', { opacity: 0, y: 10, duration: 0.9 }, 1.25)
+    /* Al terminar se limpian los estilos inline: el blur animado deja un
+       filter residual que crea contexto de apilamiento y gasta GPU. */
+    .set(['.top', '.hero-title h1', '.hero-title p', '.scroll-hint'], { clearProps: 'opacity,transform,filter' });
+}
 function liftCurtain() {
   curtainUp = true;
   if (loadEl) loadEl.classList.add('hidden');
+  /* La entrada espera a que la cortina empiece a disolverse para que el
+     titular emerja DE la cortina, no detrás de ella. */
+  setTimeout(playHeroEntrance, 250);
 }
 const haloWrap = document.getElementById('haloWrap');
 const objectReflection = document.getElementById('objectReflection');
@@ -238,7 +261,12 @@ function setStage(stage) {
     scrollHint.classList.add('hidden');
   }
   if (coin.children.length > 0) coin.visible = (stage === 1) && coinFade > 0.01;
-  document.body.style.cursor = stage === 1 ? 'grab' : '';
+  /* Con el cursor personalizado activo, cursor:none (clase wow-cursor-on)
+     manda y el anillo ES la señal; un cursor inline 'grab' lo pisaría y se
+     verían dos cursores a la vez. */
+  if (!document.body.classList.contains('wow-cursor-on')) {
+    document.body.style.cursor = stage === 1 ? 'grab' : '';
+  }
 }
 
 const stageObserver = new IntersectionObserver((entries) => {
@@ -3369,7 +3397,11 @@ function updateHover(cx, cy) {
   const hasHit = hitIdx >= 0;
   if (hasHit !== hoveredPoint) {
     hoveredPoint = hasHit;
-    document.body.style.cursor = hasHit ? 'pointer' : (currentStage === 1 ? 'grab' : '');
+    /* Misma regla que en setStage: con el cursor personalizado activo el
+       anillo reacciona vía wow-cursor-hot y el nativo queda oculto. */
+    if (!document.body.classList.contains('wow-cursor-on')) {
+      document.body.style.cursor = hasHit ? 'pointer' : (currentStage === 1 ? 'grab' : '');
+    }
   }
   if (isPinned()) return;                     // panel fijado: el hover no lo toca
   if (hasHit) {
@@ -6169,7 +6201,10 @@ onDeferredBootDone(scheduleRefreshLayout);
       rx = tx; ry = ty;
       document.body.classList.add('wow-cursor-visible');
     }
-    document.body.classList.toggle('wow-cursor-hot', isInteractiveTarget(e));
+    /* "Caliente" sobre elementos interactivos del DOM o sobre una partícula
+       de la nube (hoveredPoint lo mantiene updateHover, throttled a 32 ms —
+       leerlo aquí es gratis y la señal es la misma que el cursor nativo). */
+    document.body.classList.toggle('wow-cursor-hot', isInteractiveTarget(e) || hoveredPoint);
     schedule();
   }, { passive: true });
   window.addEventListener('pointerdown', (e) => {
