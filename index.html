@@ -7,6 +7,7 @@
 
   <meta name="description" content="Exploración interactiva de once años de reuniones de política monetaria en Chile (2005–2015). Un scrollytelling 3D con datos, gráficos y citas del Banco Central." />
   <meta name="theme-color" content="#0a0e1a" />
+  <link rel="author" href="humans.txt" />
   <meta property="og:title" content="En la sala donde ocurre la política monetaria: once años de deliberación del Banco Central de Chile" />
   <meta property="og:description" content="Exploración interactiva de once años de reuniones de política monetaria en Chile (2005–2015)." />
   <meta property="og:type" content="website" />
@@ -103,7 +104,7 @@
        El <script type=module> real vive al final del <body> (el bundle
        depende de los vendor con `defer`, que se ejecutan en orden de
        documento); aquí solo se ADELANTA la descarga. -->
-  <link rel="modulepreload" href="js/app.js?v=189" />
+  <link rel="modulepreload" href="js/app.js?v=190" />
 
   <!-- Los dos GLB que siempre se usan (moneda y puerta): se empiezan a bajar
        mientras el JS aún se está parseando, no después. La URL (query
@@ -669,7 +670,7 @@
   <!-- quotes.min.js es DERIVADO de js/data/quotes.js (script clásico, define
        window.QUOTES): lo regenera `npm run build:js` y `npm run check` avisa
        si quedó viejo. En el repo se edita siempre el .js. -->
-  <script type="module" src="js/app.js?v=189"></script>
+  <script type="module" src="js/app.js?v=190"></script>
 
 
 </body>

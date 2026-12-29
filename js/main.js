@@ -6146,6 +6146,14 @@ onDeferredBootDone(scheduleRefreshLayout);
 
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+  /* Título dinámico: al cambiar de pestaña el documento saluda desde la
+     barra de pestañas ("Vuelve a la sala…"). Un detalle mínimo que delata
+     el cuidado; se restaura al volver. */
+  const docTitle = document.title;
+  document.addEventListener('visibilitychange', () => {
+    document.title = document.hidden ? 'Vuelve a la sala · RPM 2005–2015' : docTitle;
+  });
+
   /* Grain + viñeta: overlays fijos, sin eventos. El grain se congela con
      reduced-motion (la regla CSS apaga su animación) pero se conserva como
      textura estática. */

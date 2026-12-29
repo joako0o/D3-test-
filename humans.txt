@@ -1,0 +1,12 @@
+/* TEAM */
+Sitio: En la sala donde ocurre la política monetaria
+Datos: Actas de las Reuniones de Política Monetaria del Banco Central de Chile, 2005–2015
+Corpus: 9.725 filas brutas · 9.724 analizables H/D/N · 45 citas curadas
+
+/* TECH */
+3D: Three.js (moneda, fachada del Banco Central, figuras de Blender)
+Scroll: GSAP ScrollTrigger + Lenis
+Modelo de lenguaje: clasificador H/D/N con score descriptivo no calibrado (gold v2)
+Tipografía: Playfair Display + Inter
+Sin framework de UI: DOM y CSS a mano
+Detalles: grain de película, cursor propio, botones magnéticos, conteo animado de métricas
