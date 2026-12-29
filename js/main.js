@@ -2992,7 +2992,8 @@ const STATUE_SPIN_RAD = 0.9;
 const _balanceBox = new THREE.Box3();
 const _balanceCenter = new THREE.Vector3();
 const _balanceZoomPos = new THREE.Vector3();
-const _balanceZoomOffset = new THREE.Vector3(0, 0.25, 2.1);
+const _balanceZoomOffset = new THREE.Vector3(0, 0.1, 1.9);
+const _balanceLook = new THREE.Vector3();
 function getBalanceCenter(out) {
   const rec = figureSystem?.figures?.get('balanza');
   if (rec?.root) {
@@ -4845,8 +4846,21 @@ if (DOOR_MODE === 'doorway' && crossEff > 0.001) {
   if (balanceZoom > 0.001) {
     getBalanceCenter(_balanceCenter);
     _balanceZoomPos.copy(_balanceCenter).add(_balanceZoomOffset);
-    camera.position.lerp(_balanceZoomPos, balanceZoom * 0.8);
-    _roomLook.lerp(_balanceCenter, balanceZoom);
+    camera.position.lerp(_balanceZoomPos, balanceZoom * 0.9);
+    /* El punto de mira va un poco por encima de la balanza: así queda en el
+       centro del encuadre y no cortada por el borde superior. */
+    _balanceLook.copy(_balanceCenter);
+    _balanceLook.y += 0.3;
+    _roomLook.lerp(_balanceLook, balanceZoom);
+  }
+  /* Encuadre lateral: la estatua se corre a la DERECHA (el texto del Acto IV
+     queda a la izquierda). setViewOffset desplaza la ventana de render sin
+     mover la cámara ni romper el raycast de la chispa (usa la misma proyección). */
+  const viewShift = balanceZoom * 0.26;
+  if (viewShift > 0.001) {
+    camera.setViewOffset(innerWidth, innerHeight, -viewShift * innerWidth, 0, innerWidth, innerHeight);
+  } else if (camera.view && camera.view.enabled) {
+    camera.clearViewOffset();
   }
   camera.lookAt(_roomLook);
 } else {
