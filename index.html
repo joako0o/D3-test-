@@ -103,7 +103,7 @@
        El <script type=module> real vive al final del <body> (el bundle
        depende de los vendor con `defer`, que se ejecutan en orden de
        documento); aquí solo se ADELANTA la descarga. -->
-  <link rel="modulepreload" href="js/app.js?v=182" />
+  <link rel="modulepreload" href="js/app.js?v=187" />
 
   <!-- Los dos GLB que siempre se usan (moneda y puerta): se empiezan a bajar
        mientras el JS aún se está parseando, no después. La URL (query
@@ -504,9 +504,9 @@
             <h3>¿Qué tan bien reproduce las etiquetas de referencia?</h3>
             <p class="pipe-p">El artefacto de evaluación reporta 299 intervenciones evaluables de reuniones no vistas durante el entrenamiento. En ese conjunto, el modelo obtuvo 85,6&nbsp;% de exactitud, 0,746 de Macro‑F1 y 0,663 de F1 para las clases direccionales H/D.</p>
             <div class="method-eval-grid" id="methodEvaluation" aria-label="Métricas de evaluación ciega">
-              <div><strong>85,6&nbsp;%</strong><span>exactitud</span></div>
-              <div><strong>0,746</strong><span>Macro‑F1 · promedio de las tres clases</span></div>
-              <div><strong>0,663</strong><span>F1 H/D · promedio de las clases direccionales</span></div>
+              <div><strong data-count="85.6" data-decimals="1" data-suffix="&nbsp;%">85,6&nbsp;%</strong><span>exactitud</span></div>
+              <div><strong data-count="0.746" data-decimals="3">0,746</strong><span>Macro‑F1 · promedio de las tres clases</span></div>
+              <div><strong data-count="0.663" data-decimals="3">0,663</strong><span>F1 H/D · promedio de las clases direccionales</span></div>
             </div>
             <p class="method-warning"><strong>Límite importante:</strong> el conjunto contiene 234 neutrales, 44 hawkish y solo 21 dovish. El Macro‑F1 da igual peso a cada clase, pero las métricas —en especial la de dovish— tienen una base pequeña. Evalúan concordancia con esas etiquetas de referencia; no prueban que el modelo mida preferencias privadas, causalidad o decisiones futuras. Es un resultado histórico del gold v2; no mide el desempeño de una revisión v3 del criterio de etiquetado. La documentación indica que el test se cerró tras una apertura; no debe tratarse como evaluación externa intacta para ajustar una nueva versión.</p>
             <p class="method-footnote">Resultados transcritos del artefacto de evaluación ciega del proyecto. <a href="https://github.com/joako0o/FASE_2/blob/9848cc75412b5ab06ab75f0c0b23fa7e4e3c5bea/data/resultados_evaluacion_ciega.json" target="_blank" rel="noopener noreferrer">Ver métricas, soportes y matriz de confusión</a>.</p>
@@ -669,7 +669,7 @@
   <!-- quotes.min.js es DERIVADO de js/data/quotes.js (script clásico, define
        window.QUOTES): lo regenera `npm run build:js` y `npm run check` avisa
        si quedó viejo. En el repo se edita siempre el .js. -->
-  <script type="module" src="js/app.js?v=182"></script>
+  <script type="module" src="js/app.js?v=187"></script>
 
 
 </body>

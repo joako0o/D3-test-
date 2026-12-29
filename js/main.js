@@ -6261,3 +6261,44 @@ onDeferredBootDone(scheduleRefreshLayout);
     if (document.hidden && rafId) { cancelAnimationFrame(rafId); rafId = 0; }
   });
 })();
+
+/* ────────────────────────────────────────────────────────────────────────
+   Count-up de las métricas de evaluación (Acto IV). Los números llegan
+   como texto final en el HTML (sin JS o con reduced-motion se leen
+   igual); con JS y movimiento completo cuentan desde 0 al entrar en
+   viewport, escalonados 120 ms, con easeOutQuart — el dígito se "asienta"
+   en vez de frenar de golpe. Formato es-CL: coma decimal y espacio duro
+   antes del %. Se dispara una sola vez.
+──────────────────────────────────────────────────────────────────────── */
+(function initCountUp() {
+  const els = [...document.querySelectorAll('#methodEvaluation strong[data-count]')];
+  if (!els.length || reduceMotion || !('IntersectionObserver' in window)) return;
+  const fmt = (v, decimals, suffix) =>
+    v.toFixed(decimals).replace('.', ',') + suffix.replace(/&nbsp;/g, ' ');
+  const run = (el, delay) => {
+    const target = parseFloat(el.dataset.count);
+    const decimals = parseInt(el.dataset.decimals || '0', 10);
+    const suffix = el.dataset.suffix || '';
+    const D = 1500;
+    const t0 = performance.now() + delay;
+    const tick = (now) => {
+      const t = Math.min(Math.max((now - t0) / D, 0), 1);
+      const e = 1 - Math.pow(1 - t, 4);
+      el.textContent = fmt(target * e, decimals, suffix);
+      if (t < 1) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  };
+  /* La observación se arma recién cuando termina el boot diferido: antes de
+     eso las secciones no tienen su altura final y el grid podría quedar
+     "en viewport" con el documento comprimido — el conteo correría detrás
+     de la cortina y el lector nunca lo vería. */
+  onDeferredBootDone(() => {
+    const io = new IntersectionObserver((entries) => {
+      if (!entries.some((en) => en.isIntersecting)) return;
+      io.disconnect();
+      els.forEach((el, i) => run(el, i * 120));
+    }, { threshold: 0.4 });
+    io.observe(els[0].closest('.method-eval-grid') || els[0]);
+  });
+})();
