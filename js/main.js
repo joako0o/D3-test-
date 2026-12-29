@@ -4302,10 +4302,17 @@ if (doorGroup.children.length > 0) {
         /* penumbra → color real. lightT suaviza el arranque para que la
            portada quede bien oscura y el encendido sea progresivo. */
         const rt = THREE.MathUtils.smoothstep(bcchColorT, 0.05, 0.95);
-        /* Piso de penumbra bajo (0.16) para que la piedra clara #C5B397 y el
-           latón queden en sepia profundo en portada — como en la referencia—
-           y suban a su color real al hacer scroll. */
-        const dim = THREE.MathUtils.lerp(0.16, 1.0, rt);
+        /* Piso de penumbra bajo para que la piedra y el latón queden en sepia
+           profundo en portada — como en la referencia— y suban a su color
+           real al hacer scroll.
+           CONTRASTE (referencia del artista): la FACHADA va más oscura que
+           el latón para que el dorado destaque sobre la piedra en penumbra.
+           Antes ambos compartían el mismo piso (0.16) y el hero quedaba
+           plano/grisáceo. Ahora el latón parte más alto (0.34) y la piedra
+           más baja (0.13), así el dorado lee desde la portada. */
+        const isLeaf = kind === 'leaf';
+        const dimFloor = isLeaf ? 0.55 : 0.10;
+        const dim = THREE.MathUtils.lerp(dimFloor, 1.0, rt);
         m.color.setRGB(lit.r * dim, lit.g * dim, lit.b * dim);
         m.envMapIntensity = THREE.MathUtils.lerp(0.20, m.userData.litEnv ?? 1, rt);
         if (m.emissive && m.userData.litEmissive) {

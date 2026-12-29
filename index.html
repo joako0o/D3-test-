@@ -104,7 +104,7 @@
        El <script type=module> real vive al final del <body> (el bundle
        depende de los vendor con `defer`, que se ejecutan en orden de
        documento); aquí solo se ADELANTA la descarga. -->
-  <link rel="modulepreload" href="js/app.js?v=222" />
+  <link rel="modulepreload" href="js/app.js?v=224" />
 
   <!-- Los dos GLB que siempre se usan (moneda y puerta): se empiezan a bajar
        mientras el JS aún se está parseando, no después. La URL (query
@@ -691,10 +691,8 @@
   <!-- quotes.min.js es DERIVADO de js/data/quotes.js (script clásico, define
        window.QUOTES): lo regenera `npm run build:js` y `npm run check` avisa
        si quedó viejo. En el repo se edita siempre el .js. -->
-  <script type="module" src="js/app.js?v=222"></script>
+  <script type="module" src="js/app.js?v=224"></script>
 
 
-  <!-- DIAGNÓSTICO TEMPORAL: qué versión de la puerta está corriendo (quitar tras confirmar) -->
-  <div id="door-version-badge" style="position:fixed;bottom:8px;right:8px;z-index:99999;background:#c0392b;color:#fff;font:600 12px/1 monospace;padding:6px 9px;border-radius:4px;pointer-events:none;opacity:0.92;">PUERTA: v7b-fix · 17:00</div>
 </body>
 </html>
