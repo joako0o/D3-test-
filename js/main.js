@@ -4976,11 +4976,17 @@ const veilShape = DOOR_MODE === 'doorway'
    larga) la figura volvía a verse nítida y luego desaparecía de golpe.
    Solo afecta a las mallas: partículas y órbitas tienen fog:false. */
 const exitClear = 1 - THREE.MathUtils.smoothstep(roomExitT, 0.95, 1.0);
+/* Retención: desde que la estatua aterriza en la balanza (getMethodHold) la
+   niebla de salida no la toca. Antes el hundimiento (exitSink, 0,55→0,90 de
+   roomExitT) caía justo en el aterrizaje: la figura quedaba quieta, se
+   oscurecía casi del todo hacia 0,96 del puente y reaparecía al despejarse
+   la niebla en 1,0. */
+const exitHold = 1 - getMethodHold();
 const exitFogShape = DOOR_MODE === 'doorway'
-  ? THREE.MathUtils.smoothstep(roomExitT, 0.0, 0.5) * exitClear
+  ? THREE.MathUtils.smoothstep(roomExitT, 0.0, 0.5) * exitClear * exitHold
   : 0;
 const exitSink = DOOR_MODE === 'doorway'
-  ? THREE.MathUtils.smoothstep(roomExitT, 0.55, 0.90) * exitClear
+  ? THREE.MathUtils.smoothstep(roomExitT, 0.55, 0.90) * exitClear * exitHold
   : 0;
 if (scene.fog) {
   const veil = veilShape * (CONFIG.door?.veilFog ?? 0);
