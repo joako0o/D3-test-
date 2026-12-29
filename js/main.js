@@ -3518,6 +3518,7 @@ let crossT = 0;      // 0 = afuera de la puerta · 1 = dentro de la sala
    empieza el cruce. Evita que el tope responsive del plano estable se
    deshaga en el primer frame del dolly. */
 let doorCrossScaleHold = 1;
+let doorCrossDropHold = 0;
 let lastDoorCrossT = 0;
 /* Salida de La Sala hacia El Método. Importante: NO invierte `crossT` ni
    reabre la puerta en sentido contrario; solo disuelve sala/puerta y devuelve
@@ -4178,8 +4179,8 @@ if (doorGroup.children.length > 0) {
      comienza el cruce (`crossT`), la cámara debe acercarse libremente a la
      puerta; aplicar aquí el tope responsive encogía la puerta mientras el
      lector atravesaba el umbral y rompía la animación. */
+  const vpFit = getViewportSnapshot();
   if (HERO_DOOR_LOCKUP && crossT < 0.01 && doorModel && doorLocalHeight > 0) {
-    const vpFit = getViewportSnapshot();
     const worldH = doorLocalHeight * doorModelGroup.scale.y * doorGroup.scale.y;
     const dist = Math.max(camera.position.distanceTo(doorGroup.position), 0.1);
     const screenH = (worldH * vpFit.height) /
@@ -4212,7 +4213,19 @@ if (doorGroup.children.length > 0) {
      Anclar el pivote (el `baseY` anterior) hacía que al cambiar el tamaño la
      puerta subiera o bajara sola y se despegara de su propia sombra. */
   const doorBottomWorld = doorModel ? doorBottomOffset * doorModelGroup.scale.y * doorGroup.scale.x : 0;
-  const plantedY = (CONFIG.door.groundY ?? 0) - doorBottomWorld;
+  /* En el plano estable de La Reunión (crossT==0) la puerta se apoya más
+     baja: el parche `meetingMaxH` limita su ALTO, no su posición, y en
+     viewports bajos la escalinata quedaba pegada al kicker del titular.
+     Este drop (≈3,5% del alto; se aplica también a la cámara del cruce) da aire entre los escalones y "ACTO II".
+     Solo aplica cuando NO hay cruce activo: durante crossT la puerta debe
+     quedar exactamente donde el latch de escala/posición la capturó, si no
+     el cruce 2→3 saltaba verticalmente. */
+  const dropNow = (vpFit.height * 0.035 * (CONFIG.door.approachCamZ ?? CONFIG.camera.z) * 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov * 0.5))) / vpFit.height;
+  if (crossT < 0.001) {
+    doorCrossDropHold = dropNow;
+  }
+  const doorDrop = doorModel ? doorCrossDropHold : 0;
+  const plantedY = (CONFIG.door.groundY ?? 0) - doorBottomWorld - doorDrop;
   doorGroup.rotation.x = -0.12 * lockupMix + smoothMouseY * -0.03 * doorEase * doorMouse;
   doorGroup.position.y = THREE.MathUtils.lerp(plantedY, CONFIG.coin.baseY, lockupMix) + smoothMouseY * -0.06 * doorEase * doorMouse;
   const bcchVisualT = bcchDoorModel ? 1 : 0;
@@ -4714,7 +4727,7 @@ if (lockupCamMix > 0) {
    ya NO invierte este plano: se mezcla hacia la coreografía general con el
    pórtico oculto, para que no parezca que volvemos por la misma puerta. */
 if (DOOR_MODE === 'doorway' && crossEff > 0.001) {
-  const enterY = CONFIG.door.approachCamY ?? 0.62;
+  const enterY = (CONFIG.door.approachCamY ?? 0.62) - doorCrossDropHold;
   const enterZ = CONFIG.door.approachCamZ ?? CONFIG.camera.z;
   const crossEase = THREE.MathUtils.smoothstep(crossEff, 0, 1);
   /* Trayectoria de entrada: aproximación frontal y cruce del umbral con un
@@ -5308,6 +5321,7 @@ if (DEBUG_MODE) {
         crossT: Number(crossT.toFixed(3)),
         exitT: Number(exitT.toFixed(3)),
         y: Math.round(window.scrollY),
+
       };
     },
   };
