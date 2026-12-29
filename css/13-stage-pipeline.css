@@ -844,7 +844,7 @@
 
 /* Composición del Método (escritorio): el texto ocupa ~3/4 del ancho a la
    IZQUIERDA; la estatua y la balanza 3D quedan en la cuarta parte derecha. */
-@media (min-width: 900px) and (min-height: 600px) {
+@media (min-width: 769px) {
   .method-demo .demo-stage { align-items: flex-start; padding-left: clamp(40px, 4vw, 80px); padding-right: 0; }
   .method-demo .demo-stage .pipe-header { text-align: left; max-width: min(960px, 70vw); }
   .method-demo .demo-stage .pipe-lead { margin-left: 0; }
