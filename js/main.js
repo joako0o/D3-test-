@@ -4808,6 +4808,11 @@ if (DOOR_MODE === 'doorway' && crossEff > 0.001) {
     THREE.MathUtils.lerp(enterY, CONFIG.door.roomCamY ?? 0.62, crossEase),
     THREE.MathUtils.lerp(enterZ, CONFIG.door.roomCamZ ?? -0.5, crossEase)
   );
+  /* Zoom sostenido sobre la balanza (puente + Método). Mientras esté activo, la
+     retirada de salida NO se aplica: si no, la cámara se alejaba al entrar el
+     texto y luego volvía a acercarse (medido: z −4,25 → −3,67 → −3,55). */
+  const balanceHold = reduceMotion ? 0
+    : Math.max(THREE.MathUtils.smoothstep(bridgeTSm, 0.28, 0.6) * (1 - THREE.MathUtils.smoothstep(methodT, 0.9, 1)), getMethodHold());
   if (roomExitT > 0.001) {
     /* Salida hacia El Método: retroceso en línea recta por el mismo eje
        del dolly de entrada (x = 0), con la mira todavía en la sala, y el
@@ -4817,11 +4822,12 @@ if (DOOR_MODE === 'doorway' && crossEff > 0.001) {
        iba de lado A LA VEZ que retrocedía y el encuadre la dejaba
        deslizarse ~145 px hacia la derecha mientras se desvanecía: la
        sensación era que la apartaban, no que se quedaba atrás. */
-    const exitSide = THREE.MathUtils.smoothstep(roomExitT, 0.96, 1.0);
+    const exitSide = THREE.MathUtils.smoothstep(roomExitT, 0.96, 1.0) * (1 - balanceHold);
+    const exitT = roomExitT * (1 - balanceHold);
     camera.position.set(
       THREE.MathUtils.lerp(camera.position.x, choreo.pos.x, exitSide),
-      THREE.MathUtils.lerp(camera.position.y, choreo.pos.y, roomExitT),
-      THREE.MathUtils.lerp(camera.position.z, choreo.pos.z, roomExitT)
+      THREE.MathUtils.lerp(camera.position.y, choreo.pos.y, exitT),
+      THREE.MathUtils.lerp(camera.position.z, choreo.pos.z, exitT)
     );
   }
   /* La z del enjambre, con la cámara ya colocada en este frame: la nube
