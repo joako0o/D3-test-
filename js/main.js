@@ -183,6 +183,10 @@ function setLoadPhase(text) {
   try { window.dispatchEvent(new CustomEvent('experience:phase', { detail: text })); } catch { /* sin CustomEvent no pasa nada */ }
 }
 let heroEntrancePlayed = false;
+/* Piezas que entran con el fade del hero. Lista unica: el ocultado inicial
+   (al cargar el script) y la linea temporal de entrada deben apuntar a lo
+   mismo — si difieren, algo queda invisible o parpadea. */
+const HERO_INTRO_SELS = ['.top', '.hero-title h1', '.hero-title p', '.scroll-hint'];
 /* Entrada del hero, versi\u00f3n sobria: la ceremonia YA la hace la cortina
    ("Abriendo el archivo"), as\u00ed que el texto no necesita la suya. La
    primera versi\u00f3n tra\u00eda al titular desde abajo con desenfoque
@@ -194,18 +198,25 @@ let heroEntrancePlayed = false;
    desplaza, nada se enfoca. Apunta a los HIJOS (.hero-title h1/p) y no
    al contenedor, para no pelear con el heroGroup de GSAP que desvanece
    el contenedor al hacer scroll. Con reduced-motion no se hace nada:
-   el contenido ya est\u00e1 visible en su estado natural. */
+   el contenido ya est\u00e1 visible en su estado natural.
+
+   El ocultado previo NO vive en playHeroEntrance: esa funcion corre 250 ms
+   DESPUES de empezar a disolverse la cortina (liftCurtain), y si las piezas
+   se ocultan ahi se ven un instante a opacidad plena y luego saltan a 0
+   antes del fade — parpadeo que delata el truco. El opacity:0 se aplica al
+   cargar el script, con la cortina aun tapandolo todo, y la entrada solo
+   sube a 1. */
 function playHeroEntrance() {
   if (heroEntrancePlayed || reduceMotion || typeof gsap === 'undefined') return;
   heroEntrancePlayed = true;
   const tl = gsap.timeline({ defaults: { ease: 'power2.out' } });
-  tl.from('.top', { opacity: 0, duration: 0.6 }, 0.1)
-    .from('.hero-title h1', { opacity: 0, duration: 0.7 }, 0.25)
-    .from('.hero-title p', { opacity: 0, duration: 0.7 }, 0.45)
-    .from('.scroll-hint', { opacity: 0, duration: 0.6 }, 0.75)
+  tl.to('.top', { opacity: 1, duration: 0.6 }, 0.1)
+    .to('.hero-title h1', { opacity: 1, duration: 0.7 }, 0.25)
+    .to('.hero-title p', { opacity: 1, duration: 0.7 }, 0.45)
+    .to('.scroll-hint', { opacity: 1, duration: 0.6 }, 0.75)
     /* Al terminar se limpia el inline: sin restos que creen contexto de
        apilamiento tras la entrada. */
-    .set(['.top', '.hero-title h1', '.hero-title p', '.scroll-hint'], { clearProps: 'opacity' });
+    .set(HERO_INTRO_SELS, { clearProps: 'opacity' });
 }
 function liftCurtain() {
   curtainUp = true;
@@ -221,6 +232,14 @@ const objectReflection = document.getElementById('objectReflection');
 const scrollHint = document.getElementById('scrollHint');
 const heroEl = document.getElementById('hero');
 const heroTitle = document.querySelector('.hero-title');
+
+/* Las piezas del hero nacen OCULTAS aqui, al cargar el script, mientras la
+   cortina todavia tapa toda la pantalla. Si el ocultado esperara a
+   playHeroEntrance (250 ms despues de empezar a disolverse la cortina), el
+   titular se veria un instante a opacidad plena y luego saltaria a 0 antes
+   del fade: un parpadeo visible. Con reduced-motion no se toca nada: el
+   contenido queda visible en su estado natural. */
+if (!reduceMotion && typeof gsap !== 'undefined') gsap.set(HERO_INTRO_SELS, { opacity: 0 });
 
 /* En algunos teléfonos la captura física puede ser mucho más ancha que el
    viewport CSS por el DPR/zoom. El CSS ve el ancho lógico, pero el titular se
