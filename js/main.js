@@ -2997,6 +2997,11 @@ const _balanceCenter = new THREE.Vector3();
 const _balanceZoomPos = new THREE.Vector3();
 const _balanceZoomOffset = new THREE.Vector3(0, 0.1, 1.9);
 const _balanceLook = new THREE.Vector3();
+/* En ventanas más estrechas (proporción < 1,5) la estatua ocupa más alto y el
+   zoom la cortaba: la cámara se aleja un poco para que quepa completa. */
+function balanceZoomDistance() {
+  return camera.aspect < 1.5 ? 2.5 : 1.9;
+}
 function getBalanceCenter(out) {
   const rec = figureSystem?.figures?.get('balanza');
   if (rec?.root) {
@@ -4861,7 +4866,7 @@ if (DOOR_MODE === 'doorway' && crossEff > 0.001) {
   const balanceZoom = Math.max(bridgeZoom, holdZoom);
   if (balanceZoom > 0.001) {
     getBalanceCenter(_balanceCenter);
-    _balanceZoomPos.copy(_balanceCenter).add(_balanceZoomOffset);
+    _balanceZoomPos.copy(_balanceCenter).add(_balanceZoomOffset.setZ(balanceZoomDistance()));
     camera.position.lerp(_balanceZoomPos, balanceZoom * 0.9);
     /* El punto de mira va un poco por encima de la balanza: así queda en el
        centro del encuadre y no cortada por el borde superior. */
@@ -4887,7 +4892,7 @@ if (DOOR_MODE === 'doorway' && crossEff > 0.001) {
   const holdZoom = getMethodHold();
   if (holdZoom > 0.001) {
     getBalanceCenter(_balanceCenter);
-    _balanceZoomPos.copy(_balanceCenter).add(_balanceZoomOffset);
+    _balanceZoomPos.copy(_balanceCenter).add(_balanceZoomOffset.setZ(balanceZoomDistance()));
     camera.position.lerp(_balanceZoomPos, holdZoom * 0.9);
     _balanceLook.copy(_balanceCenter);
     _balanceLook.y += 0.3;

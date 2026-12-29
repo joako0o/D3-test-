@@ -867,11 +867,11 @@
 /* Composición del Método (escritorio): texto a la IZQUIERDA; la estatua y la
    balanza 3D quedan a la derecha. La balanza 2D de la demo pasa a la fila de
    señales para no competir con la balanza real de la escena. */
-@media (min-width: 1100px) and (min-height: 640px) {
+@media (min-width: 900px) and (min-height: 600px) {
   .method-demo .demo-stage { align-items: flex-start; padding-left: clamp(40px, 5.5vw, 110px); padding-right: 0; }
   .method-demo .demo-stage .pipe-header { text-align: left; max-width: 620px; }
   .method-demo .demo-stage .pipe-lead { margin-left: 0; }
-  .method-demo .demo-frame { width: min(600px, 46vw); }
+  .method-demo .demo-frame { width: min(600px, 44vw); }
   .method-demo .demo-grid { grid-template-columns: 1fr; }
   .method-demo .demo-quote { padding: clamp(18px, 2.4vw, 30px); }
   .method-demo .demo-text { font-size: clamp(16px, 1.45vw, 20px); }
