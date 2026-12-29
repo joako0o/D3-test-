@@ -721,6 +721,17 @@ function buildDoorSpots() {
   make(S.key);
   make(S.rim);
   make(S.under);
+  /* Foco frontal cálido y TENUE sobre el vano: ayuda al latón a reflejar algo
+     brillante sin quemar la piedra. La base del dorado la da el ajuste de
+     metalness en makeBcchMesh (las hojas ya no son espejo puro). */
+  const leafGlow = new THREE.SpotLight(0xffe2b0, 9, 0, 0.62, 0.9, 1.4);
+  leafGlow.position.set(0, 1.3, 4.4);
+  const leafGlowTarget = new THREE.Object3D();
+  leafGlowTarget.position.set(0, 0.6, -0.4);
+  leafGlow.target = leafGlowTarget;
+  doorLights.add(leafGlow);
+  doorLights.add(leafGlowTarget);
+  doorSpots.push(leafGlow);
   scene.add(doorLights);
   doorLights.visible = false;
   return doorLights;
@@ -1706,7 +1717,11 @@ function attachBcchMaterialHooks(mat, kind) {
   if (mat.opacity === undefined || mat.opacity === 1) mat.opacity = 0;
   mat.depthWrite = true;
   mat.userData.bcchKind = kind;
-  mat.userData.bcchIsGlb = !!mat.map; // conserva su PBR de fábrica
+  /* Marca GLB por material preservado, NO por tener mapa: los globos (emissive
+     #FFE7BC) y el latón con baseColorFactor SIN textura también son de fábrica
+     y hay que respetarlos. Antes era `!!mat.map` → los globos sin textura
+     perdían el flag y los loops por frame les reseteaban color y emissive a 0. */
+  mat.userData.bcchIsGlb = !!mat.userData.bcchIsGlb || mat.userData.bcchFromGlb === true;
   const prevOnBeforeCompile = mat.onBeforeCompile;
   mat.onBeforeCompile = (shader) => {
     if (typeof prevOnBeforeCompile === 'function') prevOnBeforeCompile(shader);
@@ -1723,8 +1738,18 @@ function attachBcchMaterialHooks(mat, kind) {
 function makeBcchMesh(geometry, name, kind = 'frame', glbMaterial = null) {
   if (!geometry) return null;
   /* La v6 trae su material PBR: se respeta (con hooks de fade/máscara). La v3
-     no preservaba materiales → fallback procedural gris como antes. */
-  const mat = glbMaterial || makeBcchDoorMaterial(kind);
+     no preservaba materiales → fallback procedural gris como antes.
+     Las HOJAS se CLONAN: comparten Material.002 con las medallas, y su textura
+     de latón es mucho más oscura → necesitan su propio color base para dorar
+     sin quemar las medallas. */
+  /* Se CLONAN los materiales que varían por pieza: las hojas (textura de
+     latón más oscura → color propio) y los globos (emissive propio, para no
+     prender también el resto del frame que comparte su material base). */
+  const isGlobeMesh = glbMaterial && /globo/i.test(glbMaterial.name || '');
+  const mat = (glbMaterial && (kind === 'leaf' || isGlobeMesh))
+    ? glbMaterial.clone()
+    : (glbMaterial || makeBcchDoorMaterial(kind));
+  mat.userData.bcchFromGlb = !!glbMaterial; // cualquier material preservado de la v6
   attachBcchMaterialHooks(mat, kind);
   if (glbMaterial) {
     /* baseColorFactor #24251e (tinte oscuro de Blender) MULTIPLICA la textura
@@ -1736,11 +1761,53 @@ function makeBcchMesh(geometry, name, kind = 'frame', glbMaterial = null) {
     if (mat.color) mat.color.set('#ffffff');
     mat.vertexColors = false;
     mat.envMapIntensity = Math.max(mat.envMapIntensity ?? 1, 1.15);
+    /* Ajustes por material para que la puerta lea como en la referencia del
+       artista (latón dorado brillante + globos encendidos), no apagada:
+       - LATÓN (hojas, molduras, faroles, placas, perlas): viene metalness 1
+         con roughness 1 de fábrica → espejo MATE que refleja el entorno
+         oscuro y se ve negro. Se baja la rugosidad a su valor de diseño
+         (~0.31) para que el metal brille y dore el env-map, y se sube el
+         envMapIntensity para que el RoomEnvironment tenue dé qué reflejar.
+       - GLOBOS: traen emissive #FFE7BC (KHR_materials_emissive_strength 1.6);
+         se encienden con una intensidad que compita con la exposición 0.94. */
+    const gname = (mat.name || '').toLowerCase();
+    if (gname === 'globo') {
+      if (mat.emissive) mat.emissive.set('#ffe7bc');
+      mat.emissiveIntensity = 3.2;
+      mat.envMapIntensity = 1.4;
+    } else if (mat.metalness >= 0.9) {
+      /* latón pulido: hojas Material.002, Laton_farol, placas, perlas.
+         FÍSICA DEL PROBLEMA: metalness 1 es un espejo — su color de textura
+         (#B8994C, medido #534321) SOLO tiñe el reflejo del entorno, y de cara
+         a la cámara el entorno es el vacío oscuro → la hoja se ve negra pese
+         a roughness 0.31 y envMapIntensity alto. La referencia del artista la
+         muestra DORADA porque allí hay luz/entorno que reflejar. Aquí bajamos
+         el metalness para que el color difuso del latón entre por luz difusa
+         (la piedra lee igual), conservando el brillo metálico del reflejo. */
+      const rough = { 'material.002': 0.31, 'laton_farol': 0.4, 'perlas': 0.3 }[gname];
+      mat.roughness = rough ?? 0.3;
+      /* metalness 1 es espejo → de cara a la cámara refleja el vacío oscuro
+         y queda negro. Se baja para que el color difuso del latón entre por
+         luz difusa, conservando brillo especular. El tinte dorado fino va por
+         MESH abajo (solo hojas, que traen la textura más oscura) para no
+         quemar las medallas, que comparten este mismo Material.002. */
+      mat.metalness = 0.35;
+      mat.envMapIntensity = 2.0;
+      if (mat.emissive) { mat.emissive.set('#2a1a05'); mat.emissiveIntensity = 0.0; }
+    }
     mat.needsUpdate = true;
   }
   const mesh = new THREE.Mesh(geometry, mat);
   mesh.name = name;
   mesh.renderOrder = 5;
+  /* Las HOJAS (kind 'leaf') traen la textura de latón más oscura (#534321):
+     se eleva su color base a dorado vivo para que, multiplicado por la
+     textura oscura, lean como el latón #B8994C de la referencia del artista.
+     Las medallas (kind 'medal') comparten el material pero se dejan intactas. */
+  if (glbMaterial && kind === 'leaf' && mat.color) {
+    mat.color.set('#e8b45a');
+    if (mat.emissive) { mat.emissive.set('#3a2408'); mat.emissiveIntensity = 0.5; }
+  }
   /* Rol para el traverse de tintado: 'leaf' / 'medal' / 'frame'. La v6 marca
      glbMat → el tintado respeta su PBR de fábrica. */
   mesh.userData.role = kind === 'frame' ? 'frame' : kind;
