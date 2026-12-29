@@ -39,8 +39,11 @@
      Fluido tipo Utopia (https://utopia.fyi): clamp(MIN rem, rem + vw, MAX rem).
      El rem respeta zoom/accesibilidad; el vw escala entre ~360 y ~1440px.
      No hace falta librería: es CSS nativo. */
-  --font-display: 'Playfair Display', Georgia, serif;
-  --font-body: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  /* Pareja editorial (SIL OFL 1.1, self-hosted en fonts/): Newsreader
+     para titulares y citas —serif de archivo con eje óptico—; Source
+     Sans 3 para interfaz y cuerpo. Antes: Playfair Display + Inter. */
+  --font-display: 'Newsreader', Georgia, serif;
+  --font-body: 'Source Sans 3', -apple-system, BlinkMacSystemFont, sans-serif;
   --fs-micro: clamp(0.75rem, 0.73rem + 0.12vw, 0.8125rem);
   --fs-small: clamp(0.8125rem, 0.76rem + 0.22vw, 1rem);
   --fs-body: clamp(1rem, 0.94rem + 0.28vw, 1.1875rem);
@@ -68,6 +71,11 @@ body {
   font-family: var(--font-body);
   color: var(--color-text-primary); overflow-x: clip;
   font-weight: 400; letter-spacing: 0.01em;
+
+  /* El eje óptico de Newsreader sigue al tamaño: titulares con el
+     master de display, texto con el de lectura. Sin coste cuando la
+     fuente en uso no tiene opsz (Source Sans). */
+  font-optical-sizing: auto;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -152,7 +160,6 @@ body::after {
 #canvas.hidden-stage { opacity: 0; pointer-events: none; }
 
 .stage-voices,
-.stage-acts,
 .stage-pipeline,
 .stage-timeline,
 .stage-closing {
@@ -162,12 +169,7 @@ body::after {
 #timelineContainer,
 .voice-explorer,
 .voice-card,
-.voice-detail button,
-.acts-browser,
-.act-list-item,
-.act-term-chip,
-.act-evidence-row,
-.act-open-evidence {
+.voice-detail button {
   pointer-events: auto;
 }
 

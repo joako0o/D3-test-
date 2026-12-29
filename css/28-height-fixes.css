@@ -13,14 +13,6 @@
    ════════════════════════════════════════════════════════════════ */
 @media (min-width: 769px) and (max-height: 760px) {
 
-  /* — Navegador de actas — */
-  .acts-pin-wrapper { padding: 20px 4%; }
-  .acts-shell { gap: 11px; }
-  .acts-title { font-size: clamp(24px, 2.5vw, 33px); margin-top: 5px; }
-  .acts-lead { margin-top: 7px; font-size: 13px; line-height: 1.45; }
-  .acts-browser { padding: 13px; border-radius: 14px; gap: 12px; }
-  .acts-list { max-height: clamp(190px, 30vh, 270px); }
-
   /* — Las voces — */
   .voices-pin-wrapper { padding: 20px 4%; }
   .voices-shell { gap: 14px; }
@@ -30,26 +22,39 @@
   .voice-explorer-head { margin-bottom: 10px; }
 }
 
-/* Tier intermedio (alturas 761–940px): compactación suave para que la
-   huella de vocabulario y el navegador de actas quepan enteros. */
-@media (min-width: 769px) and (min-height: 761px) and (max-height: 940px) {
-  .acts-shell { gap: clamp(11px, 1.8vh, 18px); }
-  .acts-list { max-height: clamp(230px, 36vh, 330px); }
+/* — Bandas base de «Las voces»: compactación por altura útil —
+   Con la tipografía editorial (Newsreader + Source Sans 3) la banda
+   completa (intro + explorador) mide ~890px y no cabe en ventanas de
+   761–840px de alto útil: quedaba entre el fix de ≤760 y el ajuste de
+   20-breakpoints (841–940). overflow:auto la recortaba por el borde
+   inferior. Se aplica el mismo descuento que en el fix de ≤760. */
+@media (min-width: 769px) and (max-height: 840px) {
+  .voices-pin-wrapper { padding: 20px 4%; }
+  .voices-shell { gap: 14px; }
+  .voices-title { font-size: clamp(24px, 2.6vw, 34px); margin-top: 6px; }
+  .voices-lead { margin-top: 8px; font-size: 13px; line-height: 1.45; }
+  .voice-explorer { padding: 14px 16px; border-radius: 14px; }
+  .voice-explorer-head { margin-bottom: 10px; }
 }
 
-/* El navegador de actas tiene dos columnas de alto variable (índice y
-   lector). Se limita la altura del panel y se deja que el lector haga
-   scroll interno, en vez de empujar la sección más allá del viewport. */
-@media (min-width: 769px) {
-  .acts-shell { max-height: 100%; min-height: 0; }
-  .acts-browser { flex: 1 1 auto; min-height: 0; grid-template-rows: minmax(0, 1fr); }
-  .acts-index, .act-reader { min-height: 0; overflow: hidden; }
-  .acts-list { max-height: none; flex: 1 1 auto; min-height: 0; overflow-y: auto; }
-  .act-reading {
-    min-height: 0;
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    scrollbar-width: thin;
-    scrollbar-color: rgba(255,215,106,0.35) transparent;
-  }
+/* — Escenario «de la frase a la señal»: el hueco de 761–768px —
+   La media query de portátil bajo de 13-stage-pipeline.css (≤760) queda
+   pisada por las reglas base de 20-breakpoints.css (carga después), y su
+   ajuste solo cubre 769–840px: en ventanas de 761–768px de alto útil el
+   caption en itálica Newsreader pasa a dos líneas y la línea se cortaba
+   contra el borde inferior de la pantalla. */
+@media (min-width: 769px) and (max-height: 768px) {
+  .demo-stage .pipe-header { margin-bottom: 10px; }
+  .demo-stage .pipe-header h2 { font-size: clamp(19px, 2.2vw, 26px); }
+  .demo-stage .pipe-lead { display: none; }
+  .demo-quote { padding: 14px 22px; }
+  .demo-quote-label { display: none; }
+  .demo-text { font-size: clamp(15px, 1.6vw, 18px); line-height: 1.5; }
+  .demo-quote-note { margin-top: 10px; }
+  .demo-signals { padding: 14px 20px; gap: 12px; }
+  .demo-signal h3 { font-size: 16px; }
+  .demo-signal p { font-size: 11px; }
+  .demo-foot { min-height: 46px; padding: 8px 18px; }
+  .demo-caption { font-size: 12px; }
 }
+

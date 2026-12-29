@@ -1,0 +1,44 @@
+# Integración continua del scrollytelling — LISTA PARA ACTIVAR.
+#
+# CÓMO ACTIVARLA (un minuto, desde la web de GitHub):
+#   1. Copia este archivo a .github/workflows/ci.yml (el botón "Add file" de
+#      la web funciona aunque el token de CI del sandbox no tenga permiso
+#      `workflows`; por eso se entrega aquí y no en su sitio final).
+#   2. Commit a main. A partir de ahí corre en cada push a main y en cada PR.
+#
+# Qué hace: npm ci → lint → format:check → tests → check (build + smoke).
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Dependencias
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Formato
+        run: npm run format:check
+
+      - name: Tests unitarios
+        run: npm test
+
+      # Verifica que los derivados (css/bundle.css, js/app.js, quotes.min.js)
+      # están al día con sus fuentes y que el sitio arranca en jsdom sin
+      # errores. Es la red completa: build + humo.
+      - name: Build + smoke test
+        run: npm run check

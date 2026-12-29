@@ -12,8 +12,8 @@ lector "toque" la evidencia en vez de solo leerla.
 
 | Archivo esperado | Figura | Dato que representa | Prioridad |
 |---|---|---|---|
-| `figures/soporte.glb` | Pedestal | Base de la pieza central | ✅ listo |
-| `figures/balanza.glb` | Balanza | Equilibrio hawkish / dovish por año | Alta |
+| `figures/soporte_v2.glb` | Pedestal | Base de la pieza central | ✅ listo |
+| `figures/balanza_v2.glb` | Balanza | Equilibrio hawkish / dovish por año | Alta |
 | `figures/inflacion.glb` | Vela / termómetro | Presión inflacionaria | Alta |
 | `figures/brote.glb` | Brote / árbol | Crecimiento, holgura | Media |
 | `figures/acta.glb` | Manuscrito / volumen | El acta trazable | Media |
@@ -42,30 +42,29 @@ de a poco.
 
 **Figuras ya incluidas:**
 
-- ✅ **`figures/soporte.glb`** — Pedestal escalonado (3 discos) sobre el que se
-  apoya la estatua. Origen: `Soporte.glb` subido a la raíz del repo (1.04 MB,
-  Meshy, solo POSITION, 57.6 k triángulos). Pipeline de compresión:
-  `weld` → `simplify --ratio 0.12 --error 0.002` (57,622 → **6,914**
-  triángulos) → normales generadas con **crease de 38°** (el GLB no traía
-  NORMAL: sin esto three.js lo renderiza en flat shading y el disco se ve
-  facetado) → **Draco** (posición 14, normal 10). Resultado: **28 KB**
-  (−97.3 %), `validate` sin errores ni warnings. El GLB original ya no vive en
-  el repo (misma convención que la puerta/moneda: solo se versiona el
-  comprimido); si hace falta se recupera con
-  `git show 2119432:Soporte.glb > Soporte.glb`.
-  En `js/scene/figures.js` es `scale: 0.70` + `stretchY: 1.6` (el `scale` normaliza la
-  dimensión mayor → aquí es el DIÁMETRO; con el estirado el alto sale 0.254) y
-  acabado piedra azulada. El disco original es muy plano: sin `stretchY` se lee
-  como una chapa oscura y no como pedestal.
-- ✅ **`figures/balanza.glb`** — La Justicia ciega (Lady Justice con la balanza),
-  el símbolo del equilibrio. Origen: `Meshy_AI_Blind_Justice_Statue_0831090221_generate.glb`.
-  Se normalizó a la convención del proyecto: **Draco**, **38.5 k triángulos**,
-  **177 KB** (<300 KB), **acabado PIEDRA mate** (limestone, metallic 0, rough 0.82,
-  color `#c7b9a4`), normales recalculadas y **base apoyada en `y=0`**.
-  `available: true` en `js/scene/figures.js` con `finish` propio en el def.
-  Va **apoyada sobre el pedestal** vía `standsOn: 'soporte'`: el sistema mide el
-  alto real del pedestal al cargarlo y recoloca la estatua (`restack()`), así el
-  alto no queda escrito a mano en dos sitios.
+- ✅ **`figures/soporte_v2.glb`** — Pedestal escalonado sobre el que se apoya
+  la estatua. **v2 (2026-12)**: mismo pedestal rematerializado en DOS
+  primitivas — cuerpo `PiedraOscura` + filos `Oro` — **17 KB**, Draco,
+  5.8 k triángulos. El acabado va por material en `js/scene/figures.js`
+  (`finish.byMaterial`: piedra azulada al cuerpo, oro de familia a los filos;
+  un `finish` único aplanaría el oro a piedra). Sustituye a `soporte.glb`
+  (v1, 28 KB, 6.9 k tris; recuperable con `git show` desde la historia).
+  La v1 venía de `Soporte.glb` (Meshy, 1.04 MB) vía weld → simplify
+  (57.6 k → 6.9 k tris) → normales con crease 38° → Draco.
+  En `js/scene/figures.js`: `scale: 0.70` + `stretchY: 1.6` (el `scale`
+  normaliza la dimensión mayor → aquí es el DIÁMETRO; sin `stretchY` el disco
+  se lee como chapa oscura y no como pedestal).
+- ✅ **`figures/balanza_v2.glb`** — La Justicia ciega (Lady Justice con la
+  balanza), el símbolo del equilibrio. **v2 (2026-12)**: misma geometría
+  (38.5 k triángulos) rematerializada en DOS primitivas — figura `Piedra` +
+  balanza/espada `Oro` — **153 KB**, Draco. Acabado por material en
+  `js/scene/figures.js` (`finish.byMaterial`: limestone mate `#c7b9a4` a la
+  piedra, oro de familia al metal). Sustituye a `balanza.glb` (v1, 177 KB,
+  piedra integral; recuperable con `git show`). Origen original:
+  `Meshy_AI_Blind_Justice_Statue_0831090221_generate.glb`.
+  Va **apoyada sobre el pedestal** vía `standsOn: 'soporte'`: el sistema mide
+  el alto real del pedestal al cargarlo y recoloca la estatua (`restack()`),
+  así el alto no queda escrito a mano en dos sitios.
 
 ---
 

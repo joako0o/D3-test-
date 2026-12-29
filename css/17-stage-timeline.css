@@ -4,14 +4,17 @@
 
 /* ─── STAGE 8 — Timeline ─── */
 .stage-timeline {
+  /* data-pin: la franja superior de viñeta (20-breakpoints.css) marca
+     visualmente que la escena está fijada; aquí solo se declara. */
   position: relative; z-index: 4;
+  min-height: 270vh;
   padding: 0;
+  scroll-margin-top: 3vh;
 }
 .timeline-pin-wrapper {
   min-height: 100vh;
-  display: flex; flex-direction: column;
-  justify-content: center;
-  padding: var(--space-section) 5%;
+  display: flex; flex-direction: column; justify-content: center;
+  padding: 3vh 5%;
 }
 .timeline-title {
   font-family: var(--font-display);
@@ -20,14 +23,14 @@
   background: linear-gradient(120deg, var(--color-gold), var(--color-text-primary));
   -webkit-background-clip: text; background-clip: text;
   -webkit-text-fill-color: transparent;
-  margin-bottom: 48px;
+  margin-bottom: 26px;
   text-align: center;
   opacity: 0;
   transform: translateY(20px);
 }
 .timeline-note {
   max-width: 760px;
-  margin: -30px auto 32px;
+  margin: -14px auto 20px;
   color: var(--color-text-faint);
   font-size: var(--fs-small);
   line-height: 1.5;
@@ -47,9 +50,128 @@
   margin: 0 auto;
   opacity: 0;
 }
+
+
+.timeline-point { cursor: pointer; }
+.timeline-point:focus-visible,
+.timeline-point.is-selected { stroke: #fff !important; stroke-width: 3px !important; filter: drop-shadow(0 0 5px rgba(255,255,255,0.62)); }
+
+/* La chispa que recorre la curva con el scroll (ver timeline.js). El pulso
+   del halo es la única animación autónoma y solo corre con no-preference;
+   todo lo demás es respuesta directa al progress del pin. */
+.timeline-spark { pointer-events: none; }
+.timeline-spark-core { fill: #ffe9ad; }
+.timeline-spark-halo { fill: rgba(255, 215, 106, 0.28); }
+.timeline-spark-year {
+  fill: var(--color-gold);
+  font: 700 clamp(13px, 1.2vw, 16px) var(--font-body);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.5px;
+  paint-order: stroke;
+  stroke: #0a0e1a;
+  stroke-width: 4px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .timeline-spark-halo {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: timelineSparkPulse 2.4s ease-in-out infinite;
+  }
+  @keyframes timelineSparkPulse {
+    0%, 100% { opacity: 0.18; transform: scale(1); }
+    50% { opacity: 0.38; transform: scale(1.4); }
+  }
+}
+.timeline-detail {
+  width: min(100%, 900px);
+  margin: 13px auto 0;
+  padding: 11px 15px 9px;
+  border: 1px solid rgba(255,255,255,0.10);
+  border-radius: 10px;
+  background: rgba(7,11,21,0.72);
+}
+.timeline-detail-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 14px;
+}
+.timeline-detail-heading h4 {
+  margin: 0;
+  color: var(--color-text-primary);
+  font-family: var(--font-display);
+  font-size: clamp(16px,1.5vw,20px);
+}
+.timeline-detail-heading p,
+.timeline-composition-text {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--fs-micro);
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+}
+.timeline-composition-legend {
+  display: grid;
+  grid-template-columns: repeat(3, auto);
+  justify-content: center;
+  gap: 12px;
+  margin: 6px 0 0;
+  color: var(--color-text-muted);
+  font-size: var(--fs-micro);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.35;
+}
+.timeline-composition-key { display: inline-flex; align-items: center; gap: 5px; }
+.timeline-composition-key i { display: inline-block; width: 7px; height: 7px; border-radius: 50%; }
+.timeline-key-hawkish { background: #ffd76a; }
+.timeline-key-dovish { background: #8ab4f8; }
+.timeline-key-neutral { background: rgba(207,214,228,0.72); }
+.timeline-share-summary { margin: 3px 0 0; color: var(--color-text-muted); font-size: var(--fs-micro); line-height: 1.35; font-variant-numeric: tabular-nums; }
+.timeline-composition { display: flex; height: 8px; margin: 8px 0 5px; overflow: hidden; border-radius: 99px; background: rgba(255,255,255,0.08); }
+.timeline-composition i { display: block; height: 100%; }
+.timeline-composition-hawkish { background: #ffd76a; }
+.timeline-composition-dovish { background: #8ab4f8; }
+.timeline-composition-neutral { background: rgba(207,214,228,0.45); }
+.timeline-next { max-width: 760px; margin: 12px auto 0; color: var(--color-text-muted); font-size: var(--fs-small); line-height: 1.45; text-align: center; }
 .timeline-container svg {
   overflow: visible;
 }
+
+
+@media (max-width: 600px) {
+  .timeline-detail-heading {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: start;
+    column-gap: 12px;
+  }
+}
+
+@media (max-width: 600px) {
+  .timeline-title { font-size: clamp(22px, 5.8vw, 30px); margin-bottom: 8px; }
+  .timeline-note { max-width: 48rem; margin: 0 auto 10px; font-size: 11px; line-height: 1.3; }
+  .timeline-next { margin-top: 8px; font-size: 11px; line-height: 1.3; }
+  .timeline-detail { padding: 8px 10px; }
+  .timeline-detail-heading h4 { font-size: 16px; }
+  .timeline-detail-heading p,
+  .timeline-composition-text { font-size: 10px; }
+  .timeline-direction { font-size: 8px; letter-spacing: 0.7px; }
+  .timeline-share-summary { font-size: 10px; text-align: center; }
+  .timeline-composition-legend { gap: 8px; font-size: 10px; }
+  .timeline-composition { height: 7px; }
+}
+
+@media (max-width: 600px) and (max-height: 760px) {
+  .timeline-title { font-size: 21px; margin-bottom: 5px; }
+  .timeline-note { max-height: 3.9em; overflow: hidden; margin-bottom: 6px; font-size: 10px; }
+  .timeline-detail { margin-top: 6px; padding: 6px 8px; }
+  .timeline-detail-heading p,
+  .timeline-composition-text { font-size: 9px; }
+  .timeline-composition { margin: 6px 0 3px; height: 7px; }
+  .timeline-share-summary { font-size: 9px; }
+  .timeline-composition-text { display: none; }
+}
+
 .timeline-event {
   font-size: var(--fs-small);
   fill: var(--color-gold);

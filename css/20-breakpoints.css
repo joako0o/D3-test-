@@ -2,9 +2,30 @@
    Cortes tablet (768-1024), movil (<=768) y movil pequeno (<=430).
    Extraido de index.html — ver css/README.md para el orden de carga. */
 
+/* ─── Marca visual de pin ───
+   Las escenas fijadas por ScrollTrigger llevan `data-pin` (lo pone main.js
+   al arrancar). La franja superior en degradado le dice al lector "esta
+   escena está fijada: sigue haciendo scroll para recorrerla" — el mismo
+   lenguaje que la línea de progreso del hero, ahora visible en cada acto.
+   pointer-events:none: solo decora. En reduced-motion no añade movimiento,
+   así que no necesita guarda propia. */
+[data-pin]::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 3px;
+  background: linear-gradient(90deg,
+    rgba(240, 200, 90, 0) 0%,
+    rgba(240, 200, 90, 0.55) 50%,
+    rgba(240, 200, 90, 0) 100%);
+  opacity: 0.85;
+  pointer-events: none;
+  z-index: 6;
+}
+
 /* ─── Tablet: 768px-1024px ─── */
 @media (min-width: 769px) and (max-width: 1024px) {
-  .stage-closing { padding: 80px 8%; }
+  .stage-closing { min-height: 140vh; padding: 80px 8%; }
   .timeline-pin-wrapper { padding: 80px 3%; }
 }
 
@@ -30,7 +51,6 @@
    su propio `overscroll-behavior: contain` para que no arrastren la
    página al hacer scroll dentro de ellos. */
 .voices-pin-wrapper,
-.acts-pin-wrapper { overscroll-behavior: auto; }
 
 /* ─── Mobile: 768px ─── */
 @media (max-width: 768px) {
@@ -42,7 +62,7 @@
      entre paneles es 96vw y el recorrido total 3 × 96vw, así que a 0, ⅓,
      ⅔ y 1 del progreso hay exactamente un panel centrado con 8vw de aire
      a cada lado. El viewport reserva bandas para la cabecera y el riel. */
-  .stage-timeline .timeline-pin-wrapper { padding: 60px 2%; }
+  .stage-timeline .timeline-pin-wrapper { min-height: 100vh; padding: 2vh 2%; }
   .top { flex-direction: column; align-items: center; gap: 10px; text-align: center; }
   .top-meta { flex-direction: column; gap: 8px; }
   .prototype-badge { font-size: 9px; letter-spacing: 1px; }
@@ -83,57 +103,19 @@
   /* Timeline: stack labels vertically */
   .timeline-event { font-size: var(--fs-micro); }
 
-  /* ── Objetivos táctiles ──
-     Los chips de término medían 67×22 px y el selector de año 80×26 px:
-     por debajo del mínimo razonable en pantalla táctil (≥ 28–32 px de
-     alto con separación). Se agranda el área de toque sin agrandar el
-     texto más de lo necesario. */
-  .act-term-chip { min-height: 32px; padding: 6px 11px; font-size: 11px; }
-  .act-term-chip small { font-size: 10px; }
-  .act-term-list { gap: 7px; }
-  .acts-year-filter { min-height: 34px; padding: 6px 22px 6px 9px; font-size: 12px; max-width: 120px; }
-  .act-evidence-row { min-height: 44px; }
-  .act-open-evidence { min-height: 36px; padding: 7px 11px; font-size: 10px; }
-
   /* ── Piso tipográfico ──
      Etiquetas de contenido real que quedaban en 9 px en teléfono (las
      mide el recorrido móvil, no un supuesto): metadatos del navegador de
      actas, notas y leyendas. Los kickers decorativos (marca, badges de
      prototipo) no cambian. */
-  .act-list-meta, .act-list-signal, .act-participant, .act-fact-label,
-  .act-evidence-tone, .act-evidence-citation, .act-support-label,
-  .act-era-badge, .acts-year-control label, .acts-browser-note,
   .voice-rail-hint,
   #quotePanel .score-label { font-size: 11px; }
-  .act-list-meta { line-height: 1.3; }
-  /* Tarjetas del índice en fila: con 11 px, "1 fragmento · 1 voz" ya no
-     cabe en 150 px y se parte en tres líneas; un poco más anchas y sin
-     partir "fragmentos". */
-  .act-list-item { flex-basis: 172px; grid-template-columns: 7px minmax(0, 1fr); align-items: start; }
-  .act-list-meta { white-space: nowrap; }
-  /* La etiqueta de señal pasa a una tercera línea en vez de pelear el ancho
-     con la fecha (antes "HAWKISH" quedaba encima de "5 fragmentos · 3 voces"). */
-  .act-list-signal { grid-column: 2; margin-top: 4px; }
-  .act-list-item .act-tone-dot { margin-top: 5px; }
-  .act-evidence-person { font-size: 11px; }
   .voice-card-index, .voice-card-years, .voice-card-meta { font-size: 11px; }
-  .acts-index-meta, .act-reader-kicker, .act-date-sub, .act-signal-count,
-  .act-reading-label { font-size: 11px; }
   .timeline-direction { font-size: 10px; }
 }
 
 /* ─── Teléfonos: 600px ─── */
 @media (max-width: 600px) {
-  /* El diagrama señal→términos es un SVG de 520 unidades de ancho: en un
-     teléfono se escala a ~0,58 y sus rótulos quedan en 5–6 px reales,
-     ilegibles. Los mismos términos están justo debajo como chips tocables,
-     así que en pantallas estrechas el diagrama sobra (y devuelve ~80 px de
-     alto al navegador de actas). */
-  .act-term-network-wrap { display: none; }
-  .acts-pin-wrapper {
-    padding-top: max(16px, env(safe-area-inset-top));
-    padding-bottom: max(14px, env(safe-area-inset-bottom));
-  }
 }
 
 /* Teléfonos pequeños y cortos (360×560 con barras del navegador, iPhone SE
@@ -147,15 +129,6 @@
 /* ─── Small mobile: 430px ─── */
 @media (max-width: 430px) {
   .top { padding: 12px 12px 8px; }
-  /* Con filas de evidencia de 40 px, la lista en columna necesita un poco
-     más de alto para mostrar dos completas. */
-  .act-evidence-row { min-height: 40px; }
-  .act-evidence-list { max-height: 88px; }
-  /* El badge de era va absoluto arriba a la derecha de la cabecera; con el
-     kicker "02 · Sigue la señal · Acta seleccionada" en la misma línea se
-     montaban. El kicker se corta con puntos suspensivos antes de tocarlo. */
-  .act-reader-kicker { max-width: calc(100% - 150px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .act-era-badge { font-size: 10px; }
   .brand { font-size: var(--fs-micro); letter-spacing: 3px; }
   .hero-title h1 { font-size: clamp(1.125rem, 5vw, 1.75rem); }
 }
@@ -175,17 +148,16 @@
    grande es el trabajo de GPU más caro del recorrido (medido: el `blur(18px)`
    de Voces llega a cubrir 36 % de la pantalla y el de Actas 79 %).
 
-   Los paneles grandes — Voces
-   (.voice-explorer) y Actas (.acts-browser) — pierden el blur(18px) y pasan al
-   degradado "sólido" (tokens --color-glass-solid-*): el velo blanco del vidrio
-   ya mezclado sobre #0a0e1a, por eso el color no cambia. El telón a pantalla
-   completa del perfil de voz (blur(12px)) también pesa igual y se apaga.
+   El panel grande de Voces (.voice-explorer) pierde el blur(18px) y pasa
+   al degradado "sólido" (tokens --color-glass-solid-*): el velo blanco del
+   vidrio ya mezclado sobre #0a0e1a, por eso el color no cambia. El telón a
+   pantalla completa del perfil de voz (blur(12px)) también pesa igual y se
+   apaga.
 
    Las tarjetas pequeñas (señales 10 px, citas 14 px, cierre 10 px) conservan
    su vidrio: área chica y allí sí luce. */
 @media (hover: none) and (pointer: coarse), (prefers-reduced-transparency: reduce) {
-  .voice-explorer,
-  .acts-browser {
+  .voice-explorer {
     background: linear-gradient(145deg, var(--color-glass-solid-hi), var(--color-glass-solid-lo));
     backdrop-filter: none;
     -webkit-backdrop-filter: none;

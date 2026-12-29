@@ -16,11 +16,9 @@ export const clamp = (value, min, max) => Math.min(Math.max(value, min), max);
 
 /* Intensidad de la orientación de una cita, en [0, 1].
  *
- * El `score` de js/data/quotes.js es el score continuo del clasificador de la
- * intervención completa (`score_hd_continuo` de
- * data/fase-2/resultados/clasificacion_wc600_9725.csv), no un score recalculado
- * sobre el extracto visible: positivo hacia hawkish, negativo hacia dovish. Lo
- * que mide "cuánto" es la
+ * El `score` de js/data/quotes.js es el score continuo del clasificador
+ * (`score_hd_continuo` de data/fase-2/resultados/clasificacion_wc600_9725.csv):
+ * positivo hacia hawkish, negativo hacia dovish. Lo que mide "cuánto" es la
  * MAGNITUD; el signo ya lo expresa `label`. Antes se hacía clamp(score, 0, 1)
  * sobre el valor con signo, así que TODAS las dovish (score ≈ −0,85) caían a
  * 0 y colapsaban en la misma posición del eje. */
@@ -99,7 +97,7 @@ export const isComunicado = (q) => /^Comunicado\b/i.test(String(q?.text || ''));
    la muestra curada de quotes.js, que es lo que dibujaban antes. */
 const corpus = () => (typeof window !== 'undefined' && window.CORPUS ? window.CORPUS : null);
 
-/** Serie anual del corpus completo: [{anio, n, h, d, n_, tono, score, reuniones}]. */
+/** Serie anual H/D/N analizable: [{anio, n, h, d, n_, tono, score, reuniones}]. */
 export const corpusYears = () => corpus()?.anios || [];
 
 /** Perfil de un actor del corpus por nombre, o null si no está. */
@@ -111,16 +109,17 @@ export const corpusActor = (name) => {
   return list.find((item) => norm(item.actor) === target) || null;
 };
 
-/** Resumen del corpus {filas, reuniones, actores, ...} o null. */
+/** Resumen del corpus {filas, filasValidas, reuniones, actores, ...} o null. */
 export const corpusSummary = () => corpus()?.resumen || null;
 
-/** Filas analizables en H/D/N: excluye `no_puedo_decidir` y otras filas sin etiqueta. */
-export const corpusAnalysisCount = (summary = corpusSummary()) => {
-  if (!summary) return null;
-  const values = [summary.hawkish, summary.dovish, summary.neutral];
-  if (values.some((value) => value === null || value === undefined || value === '')) return null;
-  const counts = values.map(Number);
-  return counts.every(Number.isFinite) ? counts.reduce((total, value) => total + value, 0) : null;
+/**
+ * Denominador de las series H/D/N. Las 9.725 filas brutas incluyen una fila
+ * no decidible; las agregaciones anuales y por actor usan las filas válidas.
+ * El fallback a `filas` mantiene compatibilidad con payloads anteriores.
+ */
+export const corpusAnalyzableTotal = (summary = corpusSummary()) => {
+  const value = Number(summary?.filasValidas ?? summary?.filas);
+  return Number.isFinite(value) && value > 0 ? value : null;
 };
 
 /** Advertencias metodológicas declaradas por la fuente (strings). */

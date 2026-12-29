@@ -134,6 +134,33 @@ function wiringCheck() {
   return problems;
 }
 
+/* ── Versión de la caché (igual que build-css.mjs) ──────────────────────
+   index.html referencia js/app.js con `?v=` en DOS sitios: el <script
+   type=module> y el <link rel=modulepreload> que adelanta su descarga. Si
+   los dos números no coinciden, el navegador trata el preload como un recurso
+   distinto del script y baja app.js DOS veces en la primera visita fría.
+   Antes el número se subía a mano, así que se quedaba viejo (135 cuando el
+   CSS ya iba por 141): mismo síntoma que en build-css —parece bien en local
+   y mal en producción. Aquí se incrementan A LA VEZ cada vez que el contenido
+   del bundle cambia, para que preload y script apunten siempre al mismo. */
+const HTML = path.join(ROOT, 'index.html');
+const APP_V_RE = /(src="js\/app\.js\?v=)(\d+)(")|(href="js\/app\.js\?v=)(\d+)(")/g;
+
+function bumpAppVersion(appChanged) {
+  if (!appChanged) return null;
+  const html = fs.readFileSync(HTML, 'utf8');
+  const versions = [...html.matchAll(APP_V_RE)].map((m) => Number(m[2] ?? m[5]));
+  if (!versions.length) {
+    console.warn('  aviso: no encontré `js/app.js?v=` en index.html; no toco la versión.');
+    return null;
+  }
+  const nextVersion = Math.max(...versions) + 1;
+  const next = html.replace(APP_V_RE, (m, s1, v1, q1, s2, v2, q2) =>
+    s1 ? `${s1}${nextVersion}${q1}` : `${s2}${nextVersion}${q2}`);
+  fs.writeFileSync(HTML, next);
+  return nextVersion;
+}
+
 const CHECK = process.argv.includes('--check');
 const [app, quotes, corpus] = await Promise.all([bundleApp(), minifyQuotes(), minifyCorpus()]);
 
@@ -160,11 +187,14 @@ if (CHECK) {
   process.exit(1);
 }
 
+const appChanged = !fs.existsSync(OUT) || fs.readFileSync(OUT, 'utf8') !== app;
 fs.writeFileSync(OUT, app);
 fs.writeFileSync(QUOTES_OUT, quotes);
 fs.writeFileSync(CORPUS_OUT, corpus);
+const version = bumpAppVersion(appChanged);
 console.log(
   `  js/app.js + quotes.min.js + corpus.min.js · ${((app.length + quotes.length + corpus.length) / 1024).toFixed(1)} KiB` +
     ` (app.js ${(app.length / 1024).toFixed(1)} KiB → gzip ${(gzipSync(app).length / 1024).toFixed(1)} KiB` +
-    ` · quotes.min.js ${(quotes.length / 1024).toFixed(1)} KiB · corpus.min.js ${(corpus.length / 1024).toFixed(1)} KiB)`
+    ` · quotes.min.js ${(quotes.length / 1024).toFixed(1)} KiB · corpus.min.js ${(corpus.length / 1024).toFixed(1)} KiB)` +
+    (version ? ` · caché ?v=${version}` : ' · sin cambios')
 );

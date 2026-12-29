@@ -4,8 +4,14 @@
 
 /* ─── STAGE 10 — Closing ─── */
 .stage-closing {
+  /* data-pin: misma convención que .stage-timeline. */
   position: relative; z-index: 4;
-  min-height: 80vh;
+  /* 100vh, no más: el contenido actual (texto + dos tarjetas + método +
+     CTA ≈ 620 px) cabe con aire en una pantalla, y los 148vh heredados de
+     cuando la sección tenía más piezas dejaban ~340 px de tramo muerto
+     bajo el CTA al llegar al fondo — el cierre se veía "corrido arriba".
+     Es min-height: si el viewport es bajo, la sección crece sola. */
+  min-height: 100vh;
   display: flex; flex-direction: column;
   align-items: center; justify-content: center;
   padding: var(--space-section) 10%;
@@ -91,7 +97,15 @@
 #load {
   position: fixed; inset: 0; z-index: 100;
   display: flex; flex-direction: column; align-items: center; justify-content: center;
-  gap: 18px; background: var(--color-bg);
+  gap: 18px;
+  /* La tinta no es un plano uniforme: un resplandor dorado tenue respira
+     tras la puerta (como si el hall estuviera iluminado desde dentro) y la
+     viñeta cierra los bordes. Todo estático: nada que el hilo principal
+     ocupado pueda congelar. */
+  background:
+    radial-gradient(56% 44% at 50% 46%, rgba(255, 213, 130, 0.09), rgba(255, 213, 130, 0) 72%),
+    radial-gradient(130% 100% at 50% 50%, rgba(5, 8, 18, 0) 58%, rgba(5, 8, 18, 0.5) 100%),
+    var(--color-bg);
   transition: opacity 0.6s ease;
 }
 #load.hidden { opacity: 0; pointer-events: none; }
@@ -131,15 +145,24 @@
 
        (48/38)^1,5 = 1,42  →  aro 1,9 s · partículas 2,7 s
 
-   Medido sobre la caja real de 116 px (radio del aro 38,0 px, de la órbita
-   46,4 px): el aro pasa de 99,5 a 125,7 px/s y las partículas bajan de 121,5
-   a 108,0 px/s. El aro da 0,53 vueltas por segundo y ellas 0,37: más vueltas
+   Medido sobre la caja real de 132 px (radio del aro 43,2 px, de la órbita
+   52,8 px): el aro pasa de 99,5 a 142,9 px/s y las partículas bajan de 121,5
+   a 122,9 px/s. El aro da 0,53 vueltas por segundo y ellas 0,37: más vueltas
    por dentro y menos por fuera, que es lo que se espera de algo que orbita.
 
    Ojo: el canto dentado (.mint-reed) NO sigue esta ley a propósito — es el
    dentado de la moneda, no un cuerpo orbitando. */
+/* La moneda se acuña DENTRO de la puerta delineada del Banco: la misma
+   fachada que espera detrás de la cortina. La escena mide 240×280 y la
+   moneda va centrada en el vano interior (120, 168): el translateY la
+   baja del centro de la caja al centro del vano. */
+.load-scene {
+  position: relative;
+  display: grid; place-items: center;
+  animation: load-rise 0.9s cubic-bezier(0.16, 1, 0.3, 1) 0.16s backwards;
+}
 .mint {
-  position: relative; width: 116px; height: 116px;
+  position: relative; width: 132px; height: 132px;
   --mint-ring-period: 1.9s;
   --mint-orbit-period: 2.7s;
 }
@@ -250,6 +273,80 @@
 
 #load span { font-size: var(--fs-small); letter-spacing: 3px; text-transform: uppercase; opacity: 0.8; }
 
+/* ── Marco "archivo económico" de la cortina ──────────────────────────
+   Eyebrow + título serif + fase + barra indeterminada. Todo entra con
+   fade-up escalonado (solo opacity/transform → compositor, la misma ley
+   del mint) y la barra desliza un segmento dorado por transform: no hay
+   porcentaje real de carga y un número inventado confundiría. */
+.load-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.9rem;
+  font-size: var(--fs-micro);
+  letter-spacing: 0.32em;
+  text-transform: uppercase;
+  color: var(--color-gold);
+  opacity: 0.85;
+  animation: load-rise 0.9s cubic-bezier(0.16, 1, 0.3, 1) 0.05s backwards;
+}
+/* Reglas laterales del rótulo: el gesto tipográfico del membrete, con los
+   extremos fundidos para que no corten en seco. */
+.load-eyebrow::before,
+.load-eyebrow::after {
+  content: "";
+  width: 42px; height: 1px;
+  background: linear-gradient(90deg, rgba(195, 161, 95, 0), rgba(195, 161, 95, 0.6));
+}
+.load-eyebrow::after {
+  background: linear-gradient(90deg, rgba(195, 161, 95, 0.6), rgba(195, 161, 95, 0));
+}
+.load-title {
+  font-family: var(--font-display);
+  font-size: clamp(1.15rem, 0.95rem + 0.9vw, 1.55rem);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--color-text-primary);
+  animation: load-rise 0.9s cubic-bezier(0.16, 1, 0.3, 1) 0.28s backwards;
+}
+.load-phase {
+  min-height: 1.2em;           /* no salta el layout al cambiar de fase */
+  margin-top: -8px;            /* la fase pertenece al título, no al conjunto */
+  animation: load-rise 0.9s cubic-bezier(0.16, 1, 0.3, 1) 0.38s backwards;
+}
+.load-bar {
+  width: 180px;
+  height: 2px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.09);
+  overflow: hidden;
+  animation: load-rise 0.9s cubic-bezier(0.16, 1, 0.3, 1) 0.46s backwards;
+}
+.load-bar span {
+  display: block;
+  width: 64px;
+  height: 100%;
+  border-radius: 2px;
+  background: linear-gradient(90deg, transparent, var(--color-gold) 35%, var(--color-gold) 65%, transparent);
+  animation: load-bar-slide 1.4s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
+}
+@keyframes load-rise {
+  from { opacity: 0; transform: translateY(10px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+/* El segmento cruza la pista completa: de −64px (fuera a la izquierda) a
+   180px (fuera a la derecha). Transform puro, sin layout. */
+@keyframes load-bar-slide {
+  from { transform: translateX(-64px); }
+  to   { transform: translateX(180px); }
+}
+/* load-rise usa `backwards` y termina en opacity 1: sin animación (reduced
+   motion) los elementos simplemente están; la barra queda como segmento
+   fijo tenue, coherente con el mint quieto. */
+@media (prefers-reduced-motion: reduce) {
+  .load-eyebrow, .load-scene, .load-title, .load-phase, .load-bar { animation: none; }
+  .load-bar span { animation: none; opacity: 0.4; transform: translateX(58px); }
+}
+
 
 /* ── Dos fragmentos de cierre ─────────────────────────────────────────
    Heredadas del antiguo capítulo «Epílogo». Se comportan como piezas de
@@ -345,6 +442,9 @@
 .quote-kind { color: var(--color-text-faint); }
 
 @media (max-width: 768px) {
+  /* 100svh: en columna única el contenido supera el alto de pantalla y la
+     sección crece sola; el piso solo evita que quede apretada arriba. */
+  .stage-closing { min-height: 100svh; }
   .closing-quotes { grid-template-columns: 1fr; gap: 16px; }
   .quote-card { padding: 20px 20px; }
   .quote-card::after { display: none; }
