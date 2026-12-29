@@ -2277,7 +2277,7 @@ function buildOpenableBcchDoor(sourceModel, rawCenter) {
    emissive) y texturas WebP + Draco, todo soportado por GLTFLoader nativo.
    La puerta está fija como telón del hero (HERO_DOOR_LOCKUP) y se pinta una
    vez tras load → los triángulos extra no pagan FPS. */
-loader.load('Puerta_bcch_v6-draco.glb', (gltf) => {
+loader.load('Puerta_bcch_v7-draco.glb', (gltf) => {
   const rawBox = new THREE.Box3().setFromObject(gltf.scene);
   const rawCenter = rawBox.getCenter(new THREE.Vector3());
   const model = buildOpenableBcchDoor(gltf.scene, rawCenter);
@@ -2297,7 +2297,7 @@ loader.load('Puerta_bcch_v6-draco.glb', (gltf) => {
   doorMatCache.fade = -1;
   if (HERO_DOOR_LOCKUP) doorGroup.visible = true;
 }, undefined, (err) => {
-  console.warn('No se pudo cargar Puerta_bcch_v6-draco.glb; se usa la puerta procedural:', err);
+  console.warn('No se pudo cargar Puerta_bcch_v7-draco.glb; se usa la puerta procedural:', err);
 });
 
 const clock = new THREE.Clock();
@@ -4192,13 +4192,16 @@ if (doorGroup.children.length > 0) {
     ));
     /* En La Reunión la puerta crece, pero nunca puede ocupar casi todo un
        viewport bajo: el texto necesita conservar su jerarquía y la cornisa
-       no debe salir por arriba. El 52% deja espacio para título y párrafo.
-       Interpolamos el tope durante la transición para evitar un salto. */
+       no debe salir por arriba. Interpolamos el tope durante la transición
+       para evitar un salto. OJO: este tope manda sobre la distancia de
+       cámara (approachCamZ) — acercar la cámara NO agranda la puerta si el
+       tope ya está activo, porque aquí se reescala la puerta para que quepa
+       en esos píxeles. El tamaño final en pantalla se ajusta AQUÍ. */
     const effectiveVpWidth = vpFit.width / Math.max(window.devicePixelRatio || 1, 1);
     /* Algunos móviles/tablets entregan un viewport CSS ancho pero muy bajo
        al rotar. En ese caso el ancho por sí solo no detecta el modo compacto. */
     const compactScene = effectiveVpWidth <= 900 || vpFit.height <= 760;
-    const meetingMaxH = vpFit.height * (compactScene ? 0.30 : 0.52);
+    const meetingMaxH = vpFit.height * (compactScene ? 0.42 : 0.52);
     const maxScreenH = THREE.MathUtils.lerp(meetingMaxH, heroMaxH, lockupMix);
     if (screenH > maxScreenH) {
       doorGroup.scale.multiplyScalar(maxScreenH / screenH);

@@ -383,11 +383,16 @@ if (HERO_DOOR_LOCKUP) {
   CONFIG.camera.fov = 32;
   CONFIG.camera.y = 1.55;
   CONFIG.camera.z = 7.7;
-  /* Encuadre de La Reunión y PRIMER frame del cruce: misma distancia
-     que el lockup (sin acercar). La 1→2 aterriza aquí; el 2→3 parte
-     de aquí. Achicar la puerta de stage 2, no agrandarla. */
+  /* Encuadre de La Reunión y PRIMER frame del cruce. Antes: misma distancia
+     que el lockup (7.7, "sin acercar") — pero en el lockup la puerta es
+     telón de la moneda y en el Acto II la moneda ya se dispersó: la puerta
+     sola a 7.7 quedaba chica, un objeto perdido en el navy. Ahora la cámara
+     SE ACERCA durante la 1→2 (dolly 7.7 → 5.6 mientras baja de 1.93 a 0.62):
+     la puerta gana ~40% de tamaño en pantalla y el cruce 2→3 parte ya en el
+     umbral. La continuidad aterrizaje==primer-frame-del-cruce se mantiene
+     porque AMBOS leen estos mismos valores (ver main.js 4687/4714/4757). */
   CONFIG.door.approachCamY = 0.62;
-  CONFIG.door.approachCamZ = CONFIG.camera.z;
+  CONFIG.door.approachCamZ = 5.6;
   CONFIG.exposure = 0.94;
   CONFIG.door.spots.key = { color: 0xffe3b5, intensity: 15, angle: 0.72, penumbra: 0.62, decay: 1.35, distance: 0, x: -3.8, y: 3.5, z: 4.4, tx: 0, ty: 0.2, tz: 0 };
   CONFIG.door.spots.rim = { color: 0x9fb2cb, intensity: 6.5, angle: 0.8, penumbra: 0.75, decay: 1.35, distance: 0, x: 3.5, y: 1.6, z: 2.0, tx: 0, ty: 0.1, tz: -0.35 };
