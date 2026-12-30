@@ -3008,11 +3008,33 @@ function balanceZoomDistance() {
      distancia da el mismo margen superior e inferior en cualquier ventana. */
   return 4.8;
 }
+/* Subida de la estatua al salir del Método (en unidades 3D; la calcula exitLift). */
+let statueLiftWorld = 0;
+/* Suelta el acercamiento de cámara solo cuando la estatua ya salió del encuadre
+   (scroll después del final de la sección). Antes, la cámara volvía a su sitio
+   mientras la estatua subía y eso la achicaba. */
+function getMethodExitRelease() {
+  if (reduceMotion) return 1;
+  const el = document.getElementById('methodDemo');
+  if (!el) return 1;
+  const r = el.getBoundingClientRect();
+  const end = (r.top + window.scrollY) + (r.height - window.innerHeight);
+  return THREE.MathUtils.smoothstep(window.scrollY - end, window.innerHeight * 0.7, window.innerHeight * 1.1);
+}
+function getCameraMethodHold() {
+  return reduceMotion ? 0
+    : THREE.MathUtils.smoothstep(bridgeTSm, 0.84, 0.95) * (1 - getMethodExitRelease());
+}
 function getBalanceCenter(out) {
   const rec = figureSystem?.figures?.get('balanza');
   if (rec?.root) {
     _balanceBox.setFromObject(rec.root);
-    if (!_balanceBox.isEmpty()) return _balanceBox.getCenter(out);
+    if (!_balanceBox.isEmpty()) {
+      _balanceBox.getCenter(out);
+      /* El centro de la cámara NO sigue la subida de la estatua. */
+      out.y -= statueLiftWorld;
+      return out;
+    }
   }
   return out.set(CONFIG.room?.figure?.x ?? 0, 1.9, CONFIG.room?.figure?.z ?? -4.8);
 }
@@ -5076,8 +5098,8 @@ if (DOOR_MODE === 'doorway' && crossEff > 0.001) {
     /* El acercamiento del puente se mantiene durante el Método y se suelta con
        methodT (no con bridgeT): antes bajaba a ~0,3 entre 0,84 y 0,88 y volvía
        a subir con el zoom del Método, lo que se veía como un doble movimiento. */
-    : THREE.MathUtils.smoothstep(bridgeTSm, 0.28, 0.6) * (1 - THREE.MathUtils.smoothstep(methodT, 0.9, 1));
-  const holdZoom = getMethodHold();
+    : THREE.MathUtils.smoothstep(bridgeTSm, 0.28, 0.6) * (1 - getMethodExitRelease());
+  const holdZoom = getCameraMethodHold();
   const balanceZoom = Math.max(bridgeZoom, holdZoom);
   if (balanceZoom > 0.001) {
     getBalanceCenter(_balanceCenter);
@@ -5104,7 +5126,7 @@ if (DOOR_MODE === 'doorway' && crossEff > 0.001) {
      clavada. La rama del dolly (crossEff>0) sigue mandando durante el
      cruce; aquí se aplica el plano-secuencia del resto de la pieza. */
   camera.position.copy(choreo.pos);
-  const holdZoom = getMethodHold();
+  const holdZoom = getCameraMethodHold();
   if (holdZoom > 0.001) {
     getBalanceCenter(_balanceCenter);
     _balanceZoomPos.copy(_balanceCenter).add(_balanceZoomOffset.setZ(balanceZoomDistance()));
@@ -5142,9 +5164,9 @@ const doorKick = DOOR_MODE === 'doorway'
   ? Math.sin(Math.PI * THREE.MathUtils.clamp(crossEff, 0, 1)) * (CONFIG.door?.fovKick ?? 4)
   : 0;
 const bridgeFovZoom = heraldHeadReady
-  ? getBridgeReveal(bridgeTSm).zoomIn * (1 - THREE.MathUtils.smoothstep(methodT, 0.9, 1))
+  ? getBridgeReveal(bridgeTSm).zoomIn * (1 - getMethodExitRelease())
   : 0;
-const transitionZoom = Math.max(bridgeFovZoom, getMethodHold());
+const transitionZoom = Math.max(bridgeFovZoom, getCameraMethodHold());
 const targetFov = CONFIG.camera.fov + doorKick - CONFIG.camera.fov * 0.28 * transitionZoom;
 if (Math.abs(camera.fov - targetFov) > 0.01) {
   camera.fov = targetFov;
@@ -5277,6 +5299,7 @@ const exitLift = (() => {
   const worldPerPx = (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) * dist) / window.innerHeight;
   return liftPx * worldPerPx;
 })();
+statueLiftWorld = exitLift;
 /* Luces de museo y órbitas durante la salida: se apagan con la niebla
    (0,25→0,85), no de golpe con el reveal. Las órbitas no reciben niebla,
    así que sin esto seguirían girando alrededor de una estatua ya oculta. */
