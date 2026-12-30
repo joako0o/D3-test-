@@ -5298,7 +5298,10 @@ const exitLift = (() => {
   if (!el || !rec?.root || reduceMotion) { exitLiftPrev = 0; exitRefPx = null; return 0; }
   const r = el.getBoundingClientRect();
   const span = r.height - window.innerHeight;
-  const exitStart = (r.top + window.scrollY) + span * 0.88;
+  /* La subida empieza cuando el texto (.demo-stage, sticky) se suelta: ese es
+     el final exacto de la sección. Antes empezaba al 88 %, y la estatua subía
+     casi media pantalla mientras las letras seguían fijas. */
+  const exitStart = (r.top + window.scrollY) + span;
   const liftPx = Math.max(0, window.scrollY - exitStart);
   rec.root.getWorldPosition(_balanceCenter);
   /* Base de la figura sin la subida de este cuadro, y su altura en pantalla (px). */
