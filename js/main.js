@@ -3028,6 +3028,8 @@ const BALANCE_PAN_L = new THREE.Vector3(-0.24, 0.666, 0.07);
 const BALANCE_PAN_R = new THREE.Vector3(-0.06, 0.666, 0.07);
 const BALANCE_TILT_RAD = 0.14;
 const BALANCE_SPLIT_X = 0.12;
+/* Por encima de esta altura (remate y varilla que sostiene la mano) la pieza queda fija. */
+const BALANCE_TOP_Y = 0.925;
 let methodDemoState = 0;
 let balanceTilt = null;
 
@@ -3115,15 +3117,17 @@ function makeFlame(kind) {
 }
 
 /* Parte la geometría no indexada por el centroide de cada triángulo en x. */
-function splitGeometryByX(geometry, threshold) {
+function splitGeometryByX(geometry, threshold, topY = Infinity) {
   const src = geometry.index ? geometry.toNonIndexed() : geometry;
   const names = ['position', 'normal', 'color'].filter((n) => src.attributes[n]);
-  const out = { scale: {}, sword: {} };
-  names.forEach((n) => { out.scale[n] = []; out.sword[n] = []; });
+  const out = { scale: {}, sword: {}, top: {} };
+  names.forEach((n) => { out.scale[n] = []; out.sword[n] = []; out.top[n] = []; });
   const px = src.attributes.position;
   for (let i = 0; i < px.count; i += 3) {
     const cx = (px.getX(i) + px.getX(i + 1) + px.getX(i + 2)) / 3;
-    const side = cx < threshold ? out.scale : out.sword;
+    const cy = (px.getY(i) + px.getY(i + 1) + px.getY(i + 2)) / 3;
+    /* El remate de arriba lo sostiene la mano: no gira con la barra. */
+    const side = cx >= threshold ? out.sword : (cy > topY ? out.top : out.scale);
     for (let k = 0; k < 3; k++) {
       names.forEach((n) => {
         const a = src.attributes[n];
@@ -3139,23 +3143,25 @@ function splitGeometryByX(geometry, threshold) {
     });
     return g;
   };
-  return { scale: build(out.scale), sword: build(out.sword) };
+  return { scale: build(out.scale), sword: build(out.sword), top: build(out.top) };
 }
 
 function setupBalanceTilt(root) {
   const mesh = root.getObjectByName('mesh_0_1');
   if (!mesh?.geometry?.attributes?.position) return null;
   const parent = mesh.parent;
-  const { scale, sword } = splitGeometryByX(mesh.geometry, BALANCE_SPLIT_X);
+  const { scale, sword, top } = splitGeometryByX(mesh.geometry, BALANCE_SPLIT_X, BALANCE_TOP_Y);
   const scaleMesh = new THREE.Mesh(scale, mesh.material);
   const swordMesh = new THREE.Mesh(sword, mesh.material);
-  [scaleMesh, swordMesh].forEach((m) => {
+  const topMesh = new THREE.Mesh(top, mesh.material);
+  [scaleMesh, swordMesh, topMesh].forEach((m) => {
     m.position.copy(mesh.position);
     m.quaternion.copy(mesh.quaternion);
     m.scale.copy(mesh.scale);
   });
   parent.remove(mesh);
   parent.add(swordMesh);
+  parent.add(topMesh);
   parent.add(scaleMesh);
   const pivot = new THREE.Group();
   pivot.position.copy(BALANCE_PIVOT);
@@ -3169,7 +3175,7 @@ function setupBalanceTilt(root) {
     pivot.add(mesh);
     return { mesh, phase: Math.random() * 10 };
   };
-  return { pivot, flames: [mkFlame(BALANCE_PAN_L, 'H'), mkFlame(BALANCE_PAN_R, 'D', -0.05)], angle: 0, vel: 0, last: performance.now() / 1000 };
+  return { pivot, flames: [mkFlame(BALANCE_PAN_L, 'H'), mkFlame(BALANCE_PAN_R, 'D', -0.025)], angle: 0, vel: 0, last: performance.now() / 1000 };
 }
 
 function updateBalanceTilt() {
