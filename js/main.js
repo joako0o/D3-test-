@@ -3161,7 +3161,8 @@ function setupBalanceTilt(root) {
   pivot.attach(scaleMesh);
   const mkFlame = (pan, kind) => {
     const mesh = makeFlame(kind);
-    mesh.position.copy(pan).sub(BALANCE_PIVOT).add(new THREE.Vector3(0, 0.19, 0.03));
+    /* La base de la llama cae en el centro del platillo, no encima de él. */
+    mesh.position.copy(pan).sub(BALANCE_PIVOT).add(new THREE.Vector3(0, 0.16, 0.03));
     pivot.add(mesh);
     return { mesh, phase: Math.random() * 10 };
   };
@@ -3193,7 +3194,8 @@ function updateBalanceTilt() {
     const flick = 0.92 + 0.06 * Math.sin(t * 11.7) + 0.03 * Math.sin(t * 23.1);
     const u = f.mesh.material.uniforms;
     u.uTime.value = t;
-    u.uOpacity.value += (lit[i] * 0.95 * flick - u.uOpacity.value) * 0.15;
+    /* Intensidad moderada: la llama se ve translúcida sobre la piedra y el oro. */
+    u.uOpacity.value += (lit[i] * 0.6 * flick - u.uOpacity.value) * 0.15;
     f.mesh.visible = u.uOpacity.value > 0.003;
   });
 }
