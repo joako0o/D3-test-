@@ -3008,19 +3008,6 @@ function balanceZoomDistance() {
      distancia da el mismo margen superior e inferior en cualquier ventana. */
   return 4.8;
 }
-/* Llegada de la estatua ligada al texto del Método: la figura termina de
-   aparecer cuando empieza a entrar el encabezado (no antes, al cruzar la puerta).
-   Medido en vh hasta el inicio de #methodDemo: 1,0 → 0,75, igual que el texto del encabezado.
-   0 = la estatua aún no llega; 1 = ya está en su sitio. */
-const METHOD_ARRIVE_FROM = 1.0;
-const METHOD_ARRIVE_TO = 0.75;
-function getMethodArrival() {
-  if (reduceMotion) return 1;
-  const el = document.getElementById('methodDemo');
-  if (!el) return 1;
-  const label = el.getBoundingClientRect().top / window.innerHeight;
-  return THREE.MathUtils.smoothstep((METHOD_ARRIVE_FROM - label) / (METHOD_ARRIVE_FROM - METHOD_ARRIVE_TO), 0, 1);
-}
 /* Subida de la estatua al salir del Método (en unidades 3D; la calcula exitLift). */
 let statueLiftWorld = 0;
 /* Suelta el acercamiento de cámara solo cuando la estatua ya salió del encuadre
@@ -5294,13 +5281,9 @@ function updateFigures({ roomExitT, time }) {
    multiplicaba dentro de figureReveal y volvía a encoger/levantar la
    estatua en el último tramo: dos movimientos que el lector alcanzaba a
    ver si la niebla no la cubría. */
-const figureRevealDoor = DOOR_MODE === 'doorway'
+const figureReveal = DOOR_MODE === 'doorway'
   ? THREE.MathUtils.smoothstep((crossT - 0.04) / 0.30, 0, 1)
   : (currentStage !== 1 ? 1 : 0);
-/* La estatua termina de llegar cuando entra el texto del Método (ver getMethodArrival). */
-const figureReveal = DOOR_MODE === 'doorway'
-  ? Math.min(figureRevealDoor, getMethodArrival())
-  : figureRevealDoor;
 /* La estatua se disuelve al terminar la sección del Método (methodT 0,88→1): sigue
    visible mientras la chispa sale de ella y se apaga antes de que el titular
    y la tarjeta tomen el encuadre. */
