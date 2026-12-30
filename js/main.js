@@ -6145,7 +6145,9 @@ objTimeline
   const pipeFrame = document.getElementById('demoFrame');
   if (pipeHead && pipeFrame) {
     const entrance = gsap.timeline({
-      scrollTrigger: { trigger: pipeHead, start: 'top 100%', end: 'top 60%', scrub: 0.55 },
+      /* Las letras y el marco aparecen antes: el texto ya se ve cuando entra al
+         encuadre y está completo al llegar al 85 % del viewport (antes 100→60 %). */
+      scrollTrigger: { trigger: pipeHead, start: 'top 125%', end: 'top 85%', scrub: 0.55 },
     });
     entrance
       .fromTo(pipeHead, { autoAlpha: 0, y: 14 }, { autoAlpha: 1, y: 0, ease: 'none' }, 0)
