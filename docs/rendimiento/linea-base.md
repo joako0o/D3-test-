@@ -256,9 +256,15 @@ sombra (no hay un solo `castShadow`). Medido:
 | después | **3** | **2.843 ms** | **65,3–84,2 ms ✓** | **3.538–3.616 ms ✗** |
 
 El presupuesto de scripting se pone **verde por primera vez** (límite 120 ms).
-Quedan 3 programas, de las figuras de La Sala y un sistema de partículas que se
-estrenan ahí de verdad: eso solo se quita compilándolos antes, que es lo que el
-ADR 0010 rechaza.
+Quedan 3 programas, de las figuras de La Sala, y se midió que **calentarlos no
+los quita**: se forzó a los objetos ocultos a ser visibles durante las dos
+pasadas de calentamiento —que ocurren a los 3,1 s y a los 12,2 s, ambas antes de
+la cortina a los 15,65 s— y los programas del recorrido siguieron siendo 3. La
+razón la dio la sonda: su código de vértice y de fragmento es **idéntico** al de
+programas ya compilados en la cortina, así que three.js no recompila por el
+shader sino por otra clave de caché. No hay ni un `material.dispose()` en el
+código, así que tampoco es una liberación de programa. Queda como está: es la
+caché de programas de three, no el orden de carga.
 
 **Menos basura en la construcción de la puerta (medido).** El constructor
 guardaba por vértice un `THREE.Color` (que se sobrescribía entero en la pasada

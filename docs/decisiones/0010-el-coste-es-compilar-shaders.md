@@ -158,6 +158,14 @@ banco oficial **scripting 268,9 → 65,3–84,2 ms/s** (verde por primera vez) y
 varianza conocida). Huella de la puerta idéntica y capturas de la portada, el
 Acto 2 y La Sala revisadas.
 
+Los 3 programas que quedan (figuras de La Sala) **no se quitan calentándolos**:
+se forzó a los objetos ocultos a estar visibles durante las dos pasadas de
+calentamiento —a los 3,1 s y a los 12,2 s, antes de la cortina a los 15,65 s— y
+siguieron siendo 3. Su código de vértice y fragmento es idéntico al de programas
+ya compilados antes de la cortina, y no hay ningún `material.dispose()` en el
+código: three.js los reconstruye por una clave de caché distinta, no por el
+shader ni por el orden de carga. Ese queda abierto y anotado.
+
 ## El recolector de basura (medido y reducido)
 
 El perfil de CPU atribuía 1,1 s al recolector; la traza de V8 hasta la cortina
