@@ -43,7 +43,8 @@
     "perf:resources": "node scripts/perf/resource-timing.mjs",
     "perf:fluidity": "node scripts/perf/scroll-fluidity.mjs",
     "perf:timeline-build": "node scripts/perf/timeline-build.mjs",
-    "glb:optimize": "node scripts/optimize-glb.mjs"
+    "glb:optimize": "node scripts/optimize-glb.mjs",
+    "perf:preloads": "node scripts/perf/preload-audit.mjs"
   },
   "keywords": [
     "scrollytelling",

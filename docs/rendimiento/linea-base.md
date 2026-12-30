@@ -106,7 +106,7 @@ Queda abierto, con su medición ya hecha:
 |---|---|---|
 | d3 a pedido de verdad | Lighthouse: 210 KB de `vendor/d3.min.js` sin usar | **hecho**, ver abajo (ADR 0008) |
 | GLB publicados con `gltf-transform` | `puerta-v7b-fix.glb` era el recurso más grande del sitio con 1.745 KB | **hecho por otra vía** (ADR 0009): texturas al tamaño en que se ven, −28 % de GLB |
-| 4 `<link rel=preload as=fetch>` de `index.html` | el navegador los pide a los 18–32 ms y la app los usa; falta comprobar que no se bajan dos veces | pendiente |
+| 4 `<link rel=preload as=fetch>` de `index.html` | el navegador los pide a los 18–32 ms y la app los usa | **auditado**: se reutilizan, no hay doble descarga (ver abajo) |
 
 ### 2026-12-30 (3) — d3 fuera de la ruta de carga
 
@@ -177,6 +177,28 @@ Lo que se puede afirmar y lo que no, medido:
 Queda como pendiente de medición real (no se puede aquí): la fluidez en un
 equipo con GPU. Los números de campo del informe de producción (septiembre,
 puntaje 56) son los que valen para eso.
+
+### 2026-12-30 (5) — los cuatro `preload as=fetch` se reutilizan
+
+Sospecha de partida: el servidor manda `Cache-Control: no-store` en todo, y un
+preload con `as=fetch` solo ahorra si la petición posterior lo reutiliza. Si no
+lo hiciera, cada GLB se bajaría dos veces y lo correcto sería quitar los
+preloads.
+
+Medido con `npm run perf:preloads` (`scripts/perf/preload-audit.mjs`, que lee
+`Network.requestWillBeSent` / `responseReceived` / `loadingFinished` por CDP):
+
+| URL | Peticiones | KB | Iniciador |
+|---|---:|---:|---|
+| `/puerta-v7b-fix.glb` | 1 | 1.276 | `parser:index.html` |
+| `/monedav7-draco.glb` | 1 | 355 | `parser:index.html` |
+| `/js/vendor/draco/draco_decoder.wasm` | 1 | 188 | `parser:index.html` |
+| `/js/vendor/draco/draco_wasm_wrapper.js` | 1 | 57 | `parser:index.html` |
+
+Una petición por archivo, iniciada por el parser (o sea, por el preload) y
+reutilizada por el `fetch()` de la app: **los cuatro preloads se mantienen**.
+El único duplicado de la traza son cuatro `blob:` de 0 KB de la decodificación de
+texturas, sin coste de red.
 
 ## 2026-12-30 — estado del árbol de trabajo sobre `5ff8372`
 
