@@ -5175,6 +5175,7 @@ if (Math.abs(camera.fov - targetFov) > 0.01) {
 }
 
 
+let fogHoldSm = 0;
 function updateVeilAndFog({ crossEff, roomExitT }) {
 /* Velo concentrado en el cruce real del plano (crossT ≈ 0.8), no en el
    centro arbitrario del trigger. Termina en 1 para devolver la escena a
@@ -5204,7 +5205,11 @@ const exitClear = 1 - THREE.MathUtils.smoothstep(roomExitT, 0.95, 1.0);
    roomExitT) caía justo en el aterrizaje: la figura quedaba quieta, se
    oscurecía casi del todo hacia 0,96 del puente y reaparecía al despejarse
    la niebla en 1,0. */
-const exitHold = 1 - getCameraMethodHold();
+/* La retención sigue a un muelle (bridgeTSm): con un scroll rápido puede saltar
+   unos cuadros y la niebla de salida parpadeaba sobre la estatua. Se suaviza por
+   cuadro para que nunca dé un salto. */
+fogHoldSm += (getCameraMethodHold() - fogHoldSm) * 0.18;
+const exitHold = 1 - fogHoldSm;
 const exitFogShape = DOOR_MODE === 'doorway'
   ? THREE.MathUtils.smoothstep(roomExitT, 0.0, 0.5) * exitClear * exitHold
   : 0;
