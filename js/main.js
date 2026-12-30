@@ -5254,7 +5254,12 @@ const figureReveal = DOOR_MODE === 'doorway'
 /* La estatua se disuelve al terminar la sección del Método (methodT 0,88→1): sigue
    visible mientras la chispa sale de ella y se apaga antes de que el titular
    y la tarjeta tomen el encuadre. */
-const exitHide = THREE.MathUtils.smoothstep(methodT, 0.88, 1);
+/* La estatua ya no se desvanece al salir del Método: sube con el scroll, igual
+   que el texto (methodT 0,88→1). Se deja de dibujar solo cuando ya salió del
+   encuadre. `exitHide` queda en 0 para que nada más la oculte. */
+const methodExitT = THREE.MathUtils.smoothstep(methodT, 0.88, 1);
+const exitLift = methodExitT * 2.4;
+const exitHide = 0;
 /* Luces de museo y órbitas durante la salida: se apagan con la niebla
    (0,25→0,85), no de golpe con el reveal. Las órbitas no reciben niebla,
    así que sin esto seguirían girando alrededor de una estatua ya oculta. */
@@ -5269,10 +5274,10 @@ if (figureSystem) {
     figureFill.intensity = 0;
     orbitGroup.visible = false;
     figureSystem.group.scale.setScalar(0.86 + 0.14 * figureReveal);
-    figureSystem.group.position.y = (1 - figureReveal) * 0.5;
+    figureSystem.group.position.y = (1 - figureReveal) * 0.5 + exitLift;
   } else {
   figureSystem.group.scale.setScalar(0.86 + 0.14 * figureReveal);
-  figureSystem.group.position.y = (1 - figureReveal) * 0.5;
+  figureSystem.group.position.y = (1 - figureReveal) * 0.5 + exitLift;
   /* Sigue la iluminación de las figuras (placeholder no enciende nada):
      la estatua se enciende como pieza de museo al cruzar y el relleno
      frío por la izquierda le da volumen a la piedra. */

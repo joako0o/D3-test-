@@ -863,6 +863,3 @@
 }
 
 /* Remate del Acto IV: "Neutral" aparece cuando la balanza queda nivelada (estado 3). */
-.balance-neutral{position: absolute;right: clamp(24px,3vw,48px);bottom: 3%;margin: 0;font-family: var(--font-body);font-size: 12px;font-weight: 600;letter-spacing: 0.28em;text-transform: uppercase;color: rgba(243,239,228,0.72);pointer-events: none;opacity: 0;transition: opacity 0.8s ease;z-index: 3}
-#methodDemo[data-state="3"] .balance-neutral{opacity: 1}
-@media (max-width: 900px){.balance-neutral{display: none}}
