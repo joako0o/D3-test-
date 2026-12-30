@@ -232,11 +232,33 @@ de `transparent` es un acierto de caché (las dos variantes se compilan en la
 cortina). Forzar esos materiales a un solo pase dejaba el scroll igual y subía la
 cortina de 41 a 46 programas: revertido.
 
-Lo que queda de verdad son **10 programas que se enlazan durante el recorrido**
-(y≈5.6k–7.6k), de piezas que se pintan por primera vez ahí; en este entorno
-cuestan **6.114 ms** de hilo principal, ~611 ms cada uno frente a los ~206 ms de
-media en la cortina, porque compiten con el dibujado. Compilarlos antes es lo que
-el ADR 0010 rechaza: queda medido y anotado, no hecho.
+Quedaban **10 programas enlazados durante el recorrido** (y≈5.6k–7.6k), y en
+este entorno costaban **6.114 ms** de hilo principal, ~611 ms cada uno frente a
+los ~206 ms de media en la cortina, porque compiten con el dibujado. Una sonda
+por material (`onBeforeCompile`) los puso nombre y apellido: eran piezas de la
+puerta —`Puerta_bcch_frame_1`, `frame_3`, `left/right_leaf_1`— que **se seguían
+dibujando con opacidad 0**. Cada una llega a 0 antes que el grupo (tiene su
+propio `hold`) y seguía entrando en la lista de dibujo; en las que se estrenan
+tarde, eso compila su programa a mitad del scroll. Además three.js parte los
+materiales transparentes a doble cara en dos pasadas —`side` a `BackSide`,
+`needsUpdate`, dibuja, `FrontSide`, `needsUpdate`, dibuja
+(`three.module.js:29319`)—, así que cada pieza invisible costaba dos dibujos y
+dos bumps de versión **por frame**.
+
+Ocultar el material cuando su opacidad llega a 0 (`m.visible = op > 0.001`) corta
+antes, en la proyección: sin dibujo, sin doble pasada y sin compilación. No
+cambia ni un píxel —a opacidad 0 no aporta nada— y en esta escena nadie proyecta
+sombra (no hay un solo `castShadow`). Medido:
+
+| | programas en el recorrido | tiempo compilando | scripting/s | peor tarea larga |
+|---|---:|---:|---:|---:|
+| antes | 10 | 6.114 ms | 268,9 ms ✗ | 20.661 ms ✗ |
+| después | **3** | **2.843 ms** | **65,3–84,2 ms ✓** | **3.538–3.616 ms ✗** |
+
+El presupuesto de scripting se pone **verde por primera vez** (límite 120 ms).
+Quedan 3 programas, de las figuras de La Sala y un sistema de partículas que se
+estrenan ahí de verdad: eso solo se quita compilándolos antes, que es lo que el
+ADR 0010 rechaza.
 
 **Menos basura en la construcción de la puerta (medido).** El constructor
 guardaba por vértice un `THREE.Color` (que se sobrescribía entero en la pasada

@@ -4721,6 +4721,17 @@ function applyBcchDoorMaterials(doorVisOpacity, ctx) {
        de una superficie que en realidad no es transparente. */
     m.transparent = op < 0.999;
     m.opacity = op;
+    /* Las piezas llegan a opacidad 0 antes que el grupo (cada una tiene su
+       propio `hold`) y se seguían DIBUJANDO invisibles. Eso cuesta dos
+       pasadas por frame —three parte los materiales transparentes a doble
+       cara en FrontSide + BackSide, tocando `side` y `needsUpdate` en cada
+       una (three.module.js:29319 y 29963)— y, en las piezas que se estrenan
+       tarde, un programa compilado a mitad del scroll. Ocultar el material
+       corta antes, en la proyección (three.module.js:29771): sin dibujo, sin
+       doble pasada y sin compilación. Es lo mismo que se ve, porque a
+       opacidad 0 no aporta ni un píxel, y en esta escena nadie proyecta
+       sombra (no hay un solo `castShadow`). */
+    m.visible = op > 0.001;
     /* Materiales GLB de la v6 con REVELADO: los que guardaron un color LIT
        (hojas y piedra de la fachada) empiezan en penumbra y "se encienden" a
        su color real según bcchColorT (scroll). Faroles/globos NO tienen
@@ -4776,6 +4787,7 @@ function applyDoorLineMaterials(doorVisOpacity, ctx) {
     const pOp = doorVisOpacity * proceduralVisualT;
     proceduralDoorMats[i].transparent = pOp < 0.999;
     proceduralDoorMats[i].opacity = pOp;
+    proceduralDoorMats[i].visible = pOp > 0.001;
   }
   for (let i = 0; i < doorLeafLineMats.length; i++) {
     doorLeafLineMats[i].opacity = 0.42 * doorVisOpacity * proceduralVisualT;

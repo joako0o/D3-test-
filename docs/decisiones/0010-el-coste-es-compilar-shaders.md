@@ -135,6 +135,29 @@ compite con el dibujado. La única forma de quitarlos es compilarlos antes, que 
 exactamente lo que este ADR rechaza (y ahora sabemos que el precio sube al
 compilarlos en marcha). Queda medido y anotado, no hecho.
 
+**Causa 3 — piezas invisibles que se seguían dibujando (arreglado).** Una
+sonda por material (`onBeforeCompile`, que da el material y sus mallas) puso
+nombre a los 10 programas que quedaban en el recorrido: piezas de la puerta
+(`Puerta_bcch_frame_1`, `frame_3`, `left_leaf_1`, `right_leaf_1`) que se
+dibujaban con **opacidad 0**. Cada pieza llega a 0 antes que el grupo, porque
+tiene su propio `hold`, y seguía entrando en la lista de dibujo; las que se
+estrenan tarde compilaban ahí su programa.
+
+El coste no era solo la compilación: three.js parte los materiales
+transparentes a doble cara en **dos pasadas** por frame —`side = BackSide`,
+`needsUpdate = true`, dibuja, `side = FrontSide`, `needsUpdate = true`,
+dibuja— (`three.module.js:29319` y `29963`). Con opacidad 0 eso son dos dibujos
+y dos bumps de versión por pieza y por frame para no pintar nada.
+
+`m.visible = op > 0.001` corta antes, en la proyección
+(`three.module.js:29771`). No se ve distinto —a opacidad 0 el material no aporta
+ni un píxel— y la escena no proyecta sombras (no hay un solo `castShadow`).
+Medido: **10 → 3 programas** en el recorrido, **6.114 → 2.843 ms**, y en el
+banco oficial **scripting 268,9 → 65,3–84,2 ms/s** (verde por primera vez) y
+**peor tarea larga 20.661 → 3.538 ms**. Cortina plana (18,9/20,7 s, dentro de la
+varianza conocida). Huella de la puerta idéntica y capturas de la portada, el
+Acto 2 y La Sala revisadas.
+
 ## El recolector de basura (medido y reducido)
 
 El perfil de CPU atribuía 1,1 s al recolector; la traza de V8 hasta la cortina
