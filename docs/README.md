@@ -42,6 +42,7 @@ la que la documentación de muchos proyectos no sirve para nada.
 | [0007](decisiones/0007-huellas-deterministas.md) | Refactors verificados con huellas deterministas, no con píxeles |
 | [0008](decisiones/0008-d3-al-acercarse.md) | d3 se pide al acercarse a los resultados, no al arrancar |
 | [0009](decisiones/0009-texturas-de-los-glb.md) | Las texturas de los GLB se ajustan al tamaño en que se ven |
+| [0010](decisiones/0010-el-coste-es-compilar-shaders.md) | Los tres presupuestos rojos son compilación de shaders |
 
 ## Estado de cada tipo (honesto)
 

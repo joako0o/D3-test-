@@ -39,4 +39,8 @@ export default {
      jsdom y esbuild se usan como API o como binario desde scripts/. knip los
      ve, pero `globals` entra por eslint.config.mjs y a veces no lo detecta. */
   ignoreDependencies: [],
+  /* `convert` es el binario de ImageMagick que usa scripts/optimize-glb.mjs
+     para reescalar las texturas de un GLB. No es una dependencia de npm: se
+     invoca con execFileSync y knip lo marca como binario no declarado. */
+  ignoreBinaries: ['convert'],
 };

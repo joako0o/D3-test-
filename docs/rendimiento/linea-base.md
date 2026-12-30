@@ -96,7 +96,8 @@ Todas las diferencias antes/después caen dentro del ruido de la misma corrida.
 **Lo que esto dice y lo que no.** El refactor no toca la ruta de carga: no
 había nada que ganar en FCP/LCP y no se ganó. Las tres cosas que siguen fuera de
 presupuesto son de arranque y de rasterizado, no de tamaño de funciones, y en
-este entorno están dominadas por SwiftShader (el propio informe avisa: "suelo
+este entorno están dominadas por SwiftShader —medido en la sección (6): el 55 %
+del arranque es compilación de shaders— (el propio informe avisa: "suelo
 medible, no el número de un equipo real"). En producción el informe de
 septiembre de 2026 da 56 de puntaje, FCP 1,8 s y LCP 1,9 s.
 
@@ -172,6 +173,7 @@ Lo que se puede afirmar y lo que no, medido:
 | Scroll continuo por todo el documento | `npm run perf:fluidity` | **No concluyente en este entorno**: 73 frames en 30 s (p50 1.433 ms, máx 16.416 ms) y el scroll avanzó 792 px de 20.634. El rasterizado por software tarda segundos por frame; el suelo lo pone la GPU emulada, no el código. La herramienta queda para comparar contra sí misma y para localizar dónde se atasca. |
 | Atribución de los frames largos (LoAF) | idem | Las long animation frames se atribuyen al `FrameRequestCallback` de `gsap.min.js` (el ticker que llama a `renderer.render`): es el render 3D, no la lógica de scroll. |
 | Coste del build diferido del gráfico | `npm run perf:timeline-build` | **43 ms de bloqueo** y una tarea larga de 109 ms, **una sola vez**, 1,5 pantallas antes de llegar a los resultados. Es el trabajo que el ADR 0008 movió de detrás de la cortina al acercamiento. |
+| Reparto del hilo principal | `npm run perf:split` | **55 % del arranque y 63–86 % del scroll transcurren DENTRO de llamadas WebGL, y casi todo es compilación de shaders**; `drawElements` cuesta 0 ms. Detalle abajo (sección 6). |
 | JS propio en reposo | `npm run perf` | 0,4–0,6 ms/s (sin cambios) |
 
 Queda como pendiente de medición real (no se puede aquí): la fluidez en un
@@ -199,6 +201,37 @@ Una petición por archivo, iniciada por el parser (o sea, por el preload) y
 reutilizada por el `fetch()` de la app: **los cuatro preloads se mantienen**.
 El único duplicado de la traza son cuatro `blob:` de 0 KB de la decodificación de
 texturas, sin coste de red.
+
+### 2026-12-30 (6) — de qué están hechos los tres presupuestos rojos
+
+La frase "lo domina el rasterizado por software" que se venía repitiendo era una
+hipótesis. `npm run perf:split` (`scripts/perf/main-thread-split.mjs`) la
+convierte en una resta: cronometra cada llamada a WebGL por categoría, marca los
+hitos del arranque y guarda la huella GLSL (`#define`) de cada programa que se
+enlaza.
+
+| Tramo | Tiempo de pared | Dentro de WebGL | De eso, compilación |
+|---|---:|---:|---:|
+| Arranque hasta la cortina | 16.017–17.197 ms | 8.805–9.680 ms (**55–56 %**) | 8.002–8.977 ms |
+| Scroll de 12 s | 12.005–19.115 ms | 7.561–16.393 ms (**63–86 %**) | 7.561–16.082 ms |
+
+Treinta y ocho `drawElements`/`drawArrays` por arranque cuestan **0 ms**: dibujar
+no bloquea el hilo principal (lo hace el proceso de GPU), compilar sí. El resto
+del arranque, fuera de WebGL, son las LoAF de Draco (`Worker.onmessage` 3,0 s) y
+los `setTimeout` del precalentado.
+
+En el scroll se enlazan **9 programas**, casi todos en `y = 840` (entrada a la
+puerta) y `y = 2.100` (La Sala), a ~1 s cada uno en este entorno, dentro de un
+único frame de 7,2 s. No son objetos que llegan tarde —los cuatro GLB y las dos
+figuras están a los 2,3 s, antes de la cortina— sino **estados de material que
+se mutan al revelarse** (`DOUBLE_SIDED`, `USE_COLOR`, mapas de
+rugosidad/metalness, número de luces).
+
+Lo que esto cambia en la lectura: los tres presupuestos rojos no se arreglan
+escribiendo menos JavaScript propio (en reposo el JS de la casa sigue en
+0,4–0,6 ms/s). `KHR_parallel_shader_compile` no existe en este SwiftShader, así
+que `compileAsync` no se puede usar ni medir aquí. Decisión y porqués en el
+[ADR 0010](../decisiones/0010-el-coste-es-compilar-shaders.md).
 
 ## 2026-12-30 — estado del árbol de trabajo sobre `5ff8372`
 
