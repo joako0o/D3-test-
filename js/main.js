@@ -3031,13 +3031,14 @@ const BALANCE_SPLIT_X = 0.12;
 let methodDemoState = 0;
 let balanceTilt = null;
 
-/* Llama animada en GPU: ruido de valor que sube y se consume, con el color
-   por temperatura (núcleo claro, cuerpo de color, borde que se apaga). La forma
-   NO se desplaza de lado: solo cambia por dentro, así no parece que la figura
-   se mueva. H (hawkish) en ámbar, D (dovish) en azul. */
+/* Llama animada en GPU (técnica de la referencia llama.html): silueta de gota
+   con ruido que sube, calor por temperatura (núcleo claro → cuerpo → borde) y
+   halo. Todo se desvanece hacia los bordes del plano: no queda ninguna línea
+   recta. Se suma con mezcla aditiva, así que el fondo negro no aporta nada.
+   H (hawkish) en ámbar; D (dovish) en azul. La forma no se desplaza lateralmente. */
 const FLAME_COLORS = {
-  H: { a: [1.0, 0.97, 0.84], b: [1.0, 0.7, 0.24], c: [0.95, 0.36, 0.06] },
-  D: { a: [0.9, 0.97, 1.0], b: [0.5, 0.76, 1.0], c: [0.16, 0.36, 0.92] },
+  H: { a: [1.0, 0.95, 0.78], b: [1.0, 0.66, 0.12], c: [1.0, 0.25, 0.02], base: [0.05, 0.15, 0.8], glow: [1.0, 0.45, 0.1] },
+  D: { a: [0.85, 0.95, 1.0], b: [0.4, 0.7, 1.0], c: [0.08, 0.3, 0.95], base: [0.0, 0.0, 0.0], glow: [0.2, 0.5, 1.0] },
 };
 const FLAME_VERT = `
   varying vec2 vUv;
@@ -3051,34 +3052,37 @@ const FLAME_FRAG = `
   uniform vec3 uA;
   uniform vec3 uB;
   uniform vec3 uC;
+  uniform vec3 uBase;
+  uniform vec3 uGlow;
   varying vec2 vUv;
-  float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-  float noise(vec2 p) {
+  float h(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+  float n(vec2 p) {
     vec2 i = floor(p), f = fract(p);
-    vec2 u = f * f * (3.0 - 2.0 * f);
-    return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), u.x),
-               mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x), u.y);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(h(i), h(i + vec2(1.0, 0.0)), f.x), mix(h(i + vec2(0.0, 1.0)), h(i + vec2(1.0, 1.0)), f.x), f.y);
   }
   float fbm(vec2 p) {
-    float v = 0.0, a = 0.5;
-    for (int i = 0; i < 4; i++) { v += a * noise(p); p *= 2.03; a *= 0.5; }
-    return v;
+    float s = 0.0, a = 0.5;
+    for (int i = 0; i < 5; i++) { s += a * n(p); p *= 2.03; a *= 0.5; }
+    return s;
   }
   void main() {
-    vec2 p = vec2((vUv.x - 0.5) * 2.0, vUv.y);
-    float n = fbm(vec2(p.x * 2.0, p.y * 2.6 - uTime * 1.9));
-    float n2 = fbm(vec2(p.x * 4.0, p.y * 4.0 - uTime * 3.1) + 7.0);
-    float w = mix(0.5, 0.03, pow(clamp(p.y, 0.0, 1.0), 0.65));
-    float edge = abs(p.x) / max(w, 0.001);
-    float wob = (n - 0.5) * 1.4 * (0.2 + p.y) + (n2 - 0.5) * 0.45 * p.y;
-    float body = 1.0 - smoothstep(0.5, 1.0, edge + wob);
-    body *= smoothstep(0.0, 0.1, p.y) * (1.0 - smoothstep(0.82, 1.0, p.y + (n2 - 0.5) * 0.2));
-    float heat = clamp(body * (1.0 - 0.55 * p.y) + (n - 0.5) * 0.35 + 0.1, 0.0, 1.0);
-    vec3 col = mix(uC, uB, smoothstep(0.15, 0.55, heat));
-    col = mix(col, uA, smoothstep(0.6, 1.0, heat));
-    float base = exp(-pow(p.x * 2.6, 2.0)) * (1.0 - p.y) * 0.3;
-    float alpha = (body * smoothstep(0.2, 0.6, heat) + base) * uOpacity;
-    gl_FragColor = vec4(col, alpha);
+    float t = mod(uTime, 600.0);
+    vec2 v = vUv;
+    float y = v.y - 0.08;
+    float ruido = fbm(vec2(v.x * 5.0, v.y * 4.0 - t * 2.6));
+    float x = (v.x - 0.5) + (fbm(vec2(v.y * 3.0 - t * 1.7, t * 0.6)) - 0.5) * 0.28 * max(y, 0.0);
+    float ancho = 0.23 * sqrt(clamp(y / 0.18, 0.0, 1.0)) * (1.0 - smoothstep(0.15, 0.85, y));
+    float d = 1.0 - abs(x) / max(ancho, 0.001);
+    float f = clamp(d + (ruido - 0.5) * 1.9 * (y + 0.15), 0.0, 1.0) * smoothstep(-0.01, 0.07, y);
+    float calor = f * (1.15 - y);
+    vec3 col = uC * smoothstep(0.02, 0.35, calor);
+    col = mix(col, uB, smoothstep(0.3, 0.6, calor));
+    col = mix(col, uA, smoothstep(0.6, 0.95, calor));
+    col += uBase * f * (1.0 - smoothstep(0.0, 0.14, y)) * 0.7;
+    float borde = smoothstep(0.0, 0.3, v.x) * smoothstep(0.0, 0.3, 1.0 - v.x) * smoothstep(0.0, 0.2, v.y);
+    col += uGlow * 0.22 * exp(-9.0 * length(vec2(v.x - 0.5, (v.y - 0.28) * 0.8))) * borde;
+    gl_FragColor = vec4(col * uOpacity, 1.0);
   }`;
 function makeFlame(kind) {
   const c = FLAME_COLORS[kind];
@@ -3091,12 +3095,21 @@ function makeFlame(kind) {
       uA: { value: new THREE.Vector3(...c.a) },
       uB: { value: new THREE.Vector3(...c.b) },
       uC: { value: new THREE.Vector3(...c.c) },
+      uBase: { value: new THREE.Vector3(...c.base) },
+      uGlow: { value: new THREE.Vector3(...c.glow) },
     },
     transparent: true,
     depthWrite: false,
-    blending: THREE.AdditiveBlending,
+    /* Suma solo el color: el alfa del canvas no cambia, así el negro de fuera de
+       la llama no tapa el fondo (la mezcla aditiva normal lo oscurecía). */
+    blending: THREE.CustomBlending,
+    blendEquation: THREE.AddEquation,
+    blendSrc: THREE.OneFactor,
+    blendDst: THREE.OneFactor,
+    blendSrcAlpha: THREE.ZeroFactor,
+    blendDstAlpha: THREE.OneFactor,
   });
-  return new THREE.Mesh(new THREE.PlaneGeometry(0.16, 0.3), mat);
+  return new THREE.Mesh(new THREE.PlaneGeometry(0.2, 0.32), mat);
 }
 
 /* Parte la geometría no indexada por el centroide de cada triángulo en x. */
@@ -3148,7 +3161,7 @@ function setupBalanceTilt(root) {
   pivot.attach(scaleMesh);
   const mkFlame = (pan, kind) => {
     const mesh = makeFlame(kind);
-    mesh.position.copy(pan).sub(BALANCE_PIVOT).add(new THREE.Vector3(0, 0.13, 0.02));
+    mesh.position.copy(pan).sub(BALANCE_PIVOT).add(new THREE.Vector3(0, 0.19, 0.03));
     pivot.add(mesh);
     return { mesh, phase: Math.random() * 10 };
   };
@@ -3167,8 +3180,10 @@ function updateBalanceTilt() {
   balanceTilt.last = now;
   const s = methodDemoState;
   const target = reduceMotion ? 0 : (s === 1 ? BALANCE_TILT_RAD : (s === 2 ? -BALANCE_TILT_RAD : 0));
-  /* Muelle críticamente amortiguado: arranca suave, frena sin rebotar. */
-  const k = 22, c = 2 * Math.sqrt(k);
+  /* Muelle subamortiguado suave (ζ 0,7): la balanza pasa apenas de su posición
+     (~5 % del recorrido, ~0,006 rad) y se asienta. Da peso sin que se vea
+     un temblor; el crítico se leía como un freno seco. */
+  const k = 24, c = 2 * 0.7 * Math.sqrt(k);
   balanceTilt.vel += (k * (target - balanceTilt.angle) - c * balanceTilt.vel) * dt;
   balanceTilt.angle += balanceTilt.vel * dt;
   balanceTilt.pivot.rotation.z = balanceTilt.angle;
