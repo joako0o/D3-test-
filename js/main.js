@@ -3008,14 +3008,230 @@ function balanceZoomDistance() {
      distancia da el mismo margen superior e inferior en cualquier ventana. */
   return 4.8;
 }
+/* Subida de la estatua al salir del Método (en unidades 3D; la calcula exitLift). */
+let statueLiftWorld = 0;
+/* Suelta el acercamiento de cámara solo cuando la estatua ya salió del encuadre
+   superior (1,3→1,7 vh tras el final de la sección). Antes se soltaba a 0,7→1,1 vh
+   y la cámara se desplazaba de lado mientras la estatua aún se veía arriba. */
+function getMethodExitRelease() {
+  if (reduceMotion) return 1;
+  const el = document.getElementById('methodDemo');
+  if (!el) return 1;
+  const r = el.getBoundingClientRect();
+  const end = (r.top + window.scrollY) + (r.height - window.innerHeight);
+  return THREE.MathUtils.smoothstep(window.scrollY - end, window.innerHeight * 1.3, window.innerHeight * 1.7);
+}
+function getCameraMethodHold() {
+  return reduceMotion ? 0
+    : THREE.MathUtils.smoothstep(bridgeTSm, 0.84, 0.95) * (1 - getMethodExitRelease());
+}
 function getBalanceCenter(out) {
   const rec = figureSystem?.figures?.get('balanza');
   if (rec?.root) {
     _balanceBox.setFromObject(rec.root);
-    if (!_balanceBox.isEmpty()) return _balanceBox.getCenter(out);
+    if (!_balanceBox.isEmpty()) {
+      _balanceBox.getCenter(out);
+      /* El centro de la cámara NO sigue la subida de la estatua. */
+      out.y -= statueLiftWorld;
+      return out;
+    }
   }
   return out.set(CONFIG.room?.figure?.x ?? 0, 1.9, CONFIG.room?.figure?.z ?? -4.8);
 }
+/* La balanza se inclina y se enciende una llama en el platillo de cada señal.
+   La malla dorada de la balanza (mesh_0_1) comparte triángulos con la espada:
+   se separan por posición en x, y solo la balanza gira alrededor del apoyo.
+   La estatua (mesh_0) no se mueve. Estados: 1 hawkish (izquierda baja, llama
+   izquierda), 2 dovish (derecha baja, llama derecha), 3 neutral (nivelada, ambas). */
+/* Centro de la barra, sobre el poste (medido en la malla: barra y=0,87–0,91,
+   poste x≈-0,14, z≈0,125). La balanza gira alrededor de su eje, no del remate. */
+const BALANCE_PIVOT = new THREE.Vector3(-0.14, 0.89, 0.125);
+const BALANCE_PAN_L = new THREE.Vector3(-0.24, 0.666, 0.07);
+const BALANCE_PAN_R = new THREE.Vector3(-0.06, 0.666, 0.07);
+const BALANCE_TILT_RAD = 0.14;
+const BALANCE_SPLIT_X = 0.12;
+/* Por encima de esta altura (remate y varilla que sostiene la mano) la pieza queda fija. */
+const BALANCE_TOP_Y = 0.925;
+let methodDemoState = 0;
+let balanceTilt = null;
+
+/* Llama animada en GPU (técnica de la referencia llama.html): silueta de gota
+   con ruido que sube, calor por temperatura (núcleo claro → cuerpo → borde) y
+   halo. Todo se desvanece hacia los bordes del plano: no queda ninguna línea
+   recta. Se suma con mezcla aditiva, así que el fondo negro no aporta nada.
+   H (hawkish) en ámbar; D (dovish) en azul. La forma no se desplaza lateralmente. */
+const FLAME_COLORS = {
+  H: { a: [1.0, 0.98, 0.86], b: [1.0, 0.84, 0.42], c: [1.0, 0.56, 0.16], base: [0.0, 0.0, 0.0], glow: [1.0, 0.72, 0.32] },
+  D: { a: [0.85, 0.95, 1.0], b: [0.4, 0.7, 1.0], c: [0.08, 0.3, 0.95], base: [0.0, 0.0, 0.0], glow: [0.2, 0.5, 1.0] },
+};
+const FLAME_VERT = `
+  varying vec2 vUv;
+  void main() {
+    vUv = uv;
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  }`;
+const FLAME_FRAG = `
+  uniform float uTime;
+  uniform float uOpacity;
+  uniform vec3 uA;
+  uniform vec3 uB;
+  uniform vec3 uC;
+  uniform vec3 uBase;
+  uniform vec3 uGlow;
+  varying vec2 vUv;
+  float h(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+  float n(vec2 p) {
+    vec2 i = floor(p), f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(h(i), h(i + vec2(1.0, 0.0)), f.x), mix(h(i + vec2(0.0, 1.0)), h(i + vec2(1.0, 1.0)), f.x), f.y);
+  }
+  float fbm(vec2 p) {
+    float s = 0.0, a = 0.5;
+    for (int i = 0; i < 5; i++) { s += a * n(p); p *= 2.03; a *= 0.5; }
+    return s;
+  }
+  void main() {
+    float t = mod(uTime, 600.0);
+    vec2 v = vUv;
+    float y = v.y - 0.08;
+    float ruido = fbm(vec2(v.x * 5.0, v.y * 4.0 - t * 2.6));
+    float x = (v.x - 0.5) + (fbm(vec2(v.y * 3.0 - t * 1.7, t * 0.6)) - 0.5) * 0.28 * max(y, 0.0);
+    float ancho = 0.23 * sqrt(clamp(y / 0.18, 0.0, 1.0)) * (1.0 - smoothstep(0.15, 0.85, y));
+    float d = 1.0 - abs(x) / max(ancho, 0.001);
+    float f = clamp(d + (ruido - 0.5) * 1.9 * (y + 0.15), 0.0, 1.0) * smoothstep(-0.01, 0.07, y);
+    float calor = f * (1.15 - y);
+    vec3 col = uC * smoothstep(0.02, 0.35, calor);
+    col = mix(col, uB, smoothstep(0.3, 0.6, calor));
+    col = mix(col, uA, smoothstep(0.6, 0.95, calor));
+    col += uBase * f * (1.0 - smoothstep(0.0, 0.14, y)) * 0.7;
+    float borde = smoothstep(0.0, 0.3, v.x) * smoothstep(0.0, 0.3, 1.0 - v.x) * smoothstep(0.0, 0.2, v.y);
+    float plumas = smoothstep(0.0, 0.22, v.x) * smoothstep(0.0, 0.22, 1.0 - v.x) * (1.0 - smoothstep(0.9, 1.0, v.y + (ruido - 0.5) * 0.12));
+    f *= plumas;
+    col += uGlow * 0.22 * exp(-9.0 * length(vec2(v.x - 0.5, (v.y - 0.28) * 0.8))) * borde;
+    gl_FragColor = vec4(col * uOpacity, 1.0);
+  }`;
+function makeFlame(kind) {
+  const c = FLAME_COLORS[kind];
+  const mat = new THREE.ShaderMaterial({
+    vertexShader: FLAME_VERT,
+    fragmentShader: FLAME_FRAG,
+    uniforms: {
+      uTime: { value: 0 },
+      uOpacity: { value: 0 },
+      uA: { value: new THREE.Vector3(...c.a) },
+      uB: { value: new THREE.Vector3(...c.b) },
+      uC: { value: new THREE.Vector3(...c.c) },
+      uBase: { value: new THREE.Vector3(...c.base) },
+      uGlow: { value: new THREE.Vector3(...c.glow) },
+    },
+    transparent: true,
+    depthWrite: false,
+    /* Suma solo el color: el alfa del canvas no cambia, así el negro de fuera de
+       la llama no tapa el fondo (la mezcla aditiva normal lo oscurecía). */
+    blending: THREE.CustomBlending,
+    blendEquation: THREE.AddEquation,
+    blendSrc: THREE.OneFactor,
+    blendDst: THREE.OneFactor,
+    blendSrcAlpha: THREE.ZeroFactor,
+    blendDstAlpha: THREE.OneFactor,
+  });
+  return new THREE.Mesh(new THREE.PlaneGeometry(0.15, 0.24), mat);
+}
+
+/* Parte la geometría no indexada por el centroide de cada triángulo en x. */
+function splitGeometryByX(geometry, threshold, topY = Infinity) {
+  const src = geometry.index ? geometry.toNonIndexed() : geometry;
+  const names = ['position', 'normal', 'color'].filter((n) => src.attributes[n]);
+  const out = { scale: {}, sword: {}, top: {} };
+  names.forEach((n) => { out.scale[n] = []; out.sword[n] = []; out.top[n] = []; });
+  const px = src.attributes.position;
+  for (let i = 0; i < px.count; i += 3) {
+    const cx = (px.getX(i) + px.getX(i + 1) + px.getX(i + 2)) / 3;
+    const cy = (px.getY(i) + px.getY(i + 1) + px.getY(i + 2)) / 3;
+    /* El remate de arriba lo sostiene la mano: no gira con la barra. */
+    const side = cx >= threshold ? out.sword : (cy > topY ? out.top : out.scale);
+    for (let k = 0; k < 3; k++) {
+      names.forEach((n) => {
+        const a = src.attributes[n];
+        for (let c = 0; c < a.itemSize; c++) side[n].push(a.array[(i + k) * a.itemSize + c]);
+      });
+    }
+  }
+  const build = (side) => {
+    const g = new THREE.BufferGeometry();
+    names.forEach((n) => {
+      const a = src.attributes[n];
+      g.setAttribute(n, new THREE.Float32BufferAttribute(side[n], a.itemSize));
+    });
+    return g;
+  };
+  return { scale: build(out.scale), sword: build(out.sword), top: build(out.top) };
+}
+
+function setupBalanceTilt(root) {
+  const mesh = root.getObjectByName('mesh_0_1');
+  if (!mesh?.geometry?.attributes?.position) return null;
+  const parent = mesh.parent;
+  const { scale, sword, top } = splitGeometryByX(mesh.geometry, BALANCE_SPLIT_X, BALANCE_TOP_Y);
+  const scaleMesh = new THREE.Mesh(scale, mesh.material);
+  const swordMesh = new THREE.Mesh(sword, mesh.material);
+  const topMesh = new THREE.Mesh(top, mesh.material);
+  [scaleMesh, swordMesh, topMesh].forEach((m) => {
+    m.position.copy(mesh.position);
+    m.quaternion.copy(mesh.quaternion);
+    m.scale.copy(mesh.scale);
+  });
+  parent.remove(mesh);
+  parent.add(swordMesh);
+  parent.add(topMesh);
+  parent.add(scaleMesh);
+  const pivot = new THREE.Group();
+  pivot.position.copy(BALANCE_PIVOT);
+  parent.add(pivot);
+  pivot.attach(scaleMesh);
+  const mkFlame = (pan, kind, dx = 0) => {
+    const mesh = makeFlame(kind);
+    /* La base de la llama cae en el centro del platillo, no encima de él. `dx`
+       la corre hacia el centro de la balanza (el platillo derecho queda junto al brazo). */
+    mesh.position.copy(pan).sub(BALANCE_PIVOT).add(new THREE.Vector3(dx, 0.12, 0.05));
+    pivot.add(mesh);
+    return { mesh, phase: Math.random() * 10 };
+  };
+  return { pivot, flames: [mkFlame(BALANCE_PAN_L, 'H'), mkFlame(BALANCE_PAN_R, 'D', -0.025)], angle: 0, vel: 0, last: performance.now() / 1000 };
+}
+
+function updateBalanceTilt() {
+  const rec = figureSystem?.figures?.get('balanza');
+  if (!rec?.root) return;
+  if (!balanceTilt) {
+    balanceTilt = setupBalanceTilt(rec.root);
+    if (!balanceTilt) return;
+  }
+  const now = performance.now() / 1000;
+  const dt = Math.min(0.05, Math.max(0, now - balanceTilt.last));
+  balanceTilt.last = now;
+  const s = methodDemoState;
+  const target = reduceMotion ? 0 : (s === 1 ? BALANCE_TILT_RAD : (s === 2 ? -BALANCE_TILT_RAD : 0));
+  /* Muelle subamortiguado suave (ζ 0,7): la balanza pasa apenas de su posición
+     (~5 % del recorrido, ~0,006 rad) y se asienta. Da peso sin que se vea
+     un temblor; el crítico se leía como un freno seco. */
+  const k = 24, c = 2 * 0.7 * Math.sqrt(k);
+  balanceTilt.vel += (k * (target - balanceTilt.angle) - c * balanceTilt.vel) * dt;
+  balanceTilt.angle += balanceTilt.vel * dt;
+  balanceTilt.pivot.rotation.z = balanceTilt.angle;
+  const lit = [s === 1 || s === 3 ? 1 : 0, s === 2 || s === 3 ? 1 : 0];
+  balanceTilt.flames.forEach((f, i) => {
+    const t = now + f.phase;
+    const flick = 0.92 + 0.06 * Math.sin(t * 11.7) + 0.03 * Math.sin(t * 23.1);
+    const u = f.mesh.material.uniforms;
+    u.uTime.value = t;
+    /* Intensidad moderada: la llama se ve translúcida sobre la piedra y el oro. */
+    const level = i === 1 ? 0.9 : 0.8;
+    u.uOpacity.value += (lit[i] * level * flick - u.uOpacity.value) * 0.15;
+    f.mesh.visible = u.uOpacity.value > 0.003;
+  });
+}
+
 function getMethodHold() {
   return reduceMotion ? 0
     : THREE.MathUtils.smoothstep(bridgeTSm, 0.84, 0.95) * (1 - THREE.MathUtils.smoothstep(methodT, 0.9, 1));
@@ -4882,8 +5098,8 @@ if (DOOR_MODE === 'doorway' && crossEff > 0.001) {
     /* El acercamiento del puente se mantiene durante el Método y se suelta con
        methodT (no con bridgeT): antes bajaba a ~0,3 entre 0,84 y 0,88 y volvía
        a subir con el zoom del Método, lo que se veía como un doble movimiento. */
-    : THREE.MathUtils.smoothstep(bridgeTSm, 0.28, 0.6) * (1 - THREE.MathUtils.smoothstep(methodT, 0.9, 1));
-  const holdZoom = getMethodHold();
+    : THREE.MathUtils.smoothstep(bridgeTSm, 0.28, 0.6) * (1 - getMethodExitRelease());
+  const holdZoom = getCameraMethodHold();
   const balanceZoom = Math.max(bridgeZoom, holdZoom);
   if (balanceZoom > 0.001) {
     getBalanceCenter(_balanceCenter);
@@ -4910,7 +5126,7 @@ if (DOOR_MODE === 'doorway' && crossEff > 0.001) {
      clavada. La rama del dolly (crossEff>0) sigue mandando durante el
      cruce; aquí se aplica el plano-secuencia del resto de la pieza. */
   camera.position.copy(choreo.pos);
-  const holdZoom = getMethodHold();
+  const holdZoom = getCameraMethodHold();
   if (holdZoom > 0.001) {
     getBalanceCenter(_balanceCenter);
     _balanceZoomPos.copy(_balanceCenter).add(_balanceZoomOffset.setZ(balanceZoomDistance()));
@@ -4948,9 +5164,9 @@ const doorKick = DOOR_MODE === 'doorway'
   ? Math.sin(Math.PI * THREE.MathUtils.clamp(crossEff, 0, 1)) * (CONFIG.door?.fovKick ?? 4)
   : 0;
 const bridgeFovZoom = heraldHeadReady
-  ? getBridgeReveal(bridgeTSm).zoomIn * (1 - THREE.MathUtils.smoothstep(methodT, 0.9, 1))
+  ? getBridgeReveal(bridgeTSm).zoomIn * (1 - getMethodExitRelease())
   : 0;
-const transitionZoom = Math.max(bridgeFovZoom, getMethodHold());
+const transitionZoom = Math.max(bridgeFovZoom, getCameraMethodHold());
 const targetFov = CONFIG.camera.fov + doorKick - CONFIG.camera.fov * 0.28 * transitionZoom;
 if (Math.abs(camera.fov - targetFov) > 0.01) {
   camera.fov = targetFov;
@@ -4959,6 +5175,7 @@ if (Math.abs(camera.fov - targetFov) > 0.01) {
 }
 
 
+let fogHoldSm = 0;
 function updateVeilAndFog({ crossEff, roomExitT }) {
 /* Velo concentrado en el cruce real del plano (crossT ≈ 0.8), no en el
    centro arbitrario del trigger. Termina en 1 para devolver la escena a
@@ -4988,7 +5205,11 @@ const exitClear = 1 - THREE.MathUtils.smoothstep(roomExitT, 0.95, 1.0);
    roomExitT) caía justo en el aterrizaje: la figura quedaba quieta, se
    oscurecía casi del todo hacia 0,96 del puente y reaparecía al despejarse
    la niebla en 1,0. */
-const exitHold = 1 - getMethodHold();
+/* La retención sigue a un muelle (bridgeTSm): con un scroll rápido puede saltar
+   unos cuadros y la niebla de salida parpadeaba sobre la estatua. Se suaviza por
+   cuadro para que nunca dé un salto. */
+fogHoldSm += (getCameraMethodHold() - fogHoldSm) * 0.18;
+const exitHold = 1 - fogHoldSm;
 const exitFogShape = DOOR_MODE === 'doorway'
   ? THREE.MathUtils.smoothstep(roomExitT, 0.0, 0.5) * exitClear * exitHold
   : 0;
@@ -5036,6 +5257,12 @@ pMat.opacity = ambientMin * (1 - 0.5 * veilShape) * stageAlpha * figureClear;
 }
 
 
+/* Estado de la subida de la estatua: debe vivir FUERA de updateFigures; si
+   estuviera dentro, se reiniciaba cada cuadro (la referencia se perdía y la
+   estatua subía casi el doble que el texto). */
+let exitLiftPrev = 0;
+let exitRefPx = null;
+
 function updateFigures({ roomExitT, time }) {
 /* Figuras de la sala: se muestran recién al cruzar el umbral, nunca en
    el hero (en la captura anterior los placeholders saturaban la portada).
@@ -5060,11 +5287,56 @@ const figureReveal = DOOR_MODE === 'doorway'
 /* La estatua se disuelve al terminar la sección del Método (methodT 0,88→1): sigue
    visible mientras la chispa sale de ella y se apaga antes de que el titular
    y la tarjeta tomen el encuadre. */
-const exitHide = THREE.MathUtils.smoothstep(methodT, 0.88, 1);
+/* La estatua ya no se desvanece al salir del Método: sube con el scroll, igual
+   que el texto (methodT 0,88→1). Se deja de dibujar solo cuando ya salió del
+   encuadre. `exitHide` queda en 0 para que nada más la oculte. */
+const methodExitT = THREE.MathUtils.smoothstep(methodT, 0.88, 1);
+const exitHide = 0;
+/* Sincronía con el texto: el texto del Método se desplaza 1:1 con el scroll
+   (methodT = progreso del scroll dentro de la sección). La estatua sube la misma
+   cantidad de píxeles, convertida a unidades 3D a la distancia de la cámara. */
+const _syncPt = new THREE.Vector3();
+const exitLift = (() => {
+  const el = document.getElementById('methodDemo');
+  const rec = figureSystem?.figures?.get('balanza');
+  if (!el || !rec?.root || reduceMotion) { exitLiftPrev = 0; exitRefPx = null; return 0; }
+  const r = el.getBoundingClientRect();
+  const span = r.height - window.innerHeight;
+  /* La subida empieza cuando el texto (.demo-stage, sticky) se suelta: ese es
+     el final exacto de la sección. Antes empezaba al 88 %, y la estatua subía
+     casi media pantalla mientras las letras seguían fijas. */
+  const exitStart = (r.top + window.scrollY) + span;
+  const liftPx = Math.max(0, window.scrollY - exitStart);
+  rec.root.getWorldPosition(_balanceCenter);
+  /* Base de la figura sin la subida de este cuadro, y su altura en pantalla (px). */
+  const baseY = _balanceCenter.y - exitLiftPrev;
+  /* La cámara se movió en este cuadro: su matriz de vista debe estar al día para proyectar bien. */
+  camera.updateMatrixWorld();
+  const screenPx = (L) => {
+    _syncPt.set(_balanceCenter.x, baseY + L, _balanceCenter.z).project(camera);
+    return (1 - _syncPt.y) / 2 * window.innerHeight;
+  };
+  const naturalPx = screenPx(0);
+  if (liftPx <= 0) { exitLiftPrev = 0; exitRefPx = naturalPx; return 0; }
+  /* Referencia: dónde estaba la base justo al empezar la subida (sin la deriva de
+     cámara posterior). La base debe quedar liftPx arriba de esa referencia. */
+  const target = (exitRefPx ?? naturalPx) - liftPx;
+  let x0 = exitLiftPrev, f0 = screenPx(x0) - target;
+  let x1 = x0 + liftPx * 0.001, f1 = screenPx(x1) - target;
+  for (let i = 0; i < 5 && Math.abs(f1) > 0.05 && f1 !== f0; i++) {
+    const x2 = x1 - f1 * (x1 - x0) / (f1 - f0);
+    x0 = x1; f0 = f1; x1 = x2; f1 = screenPx(x1) - target;
+  }
+  exitLiftPrev = x1;
+  return x1;
+})();
+statueLiftWorld = exitLift;
 /* Luces de museo y órbitas durante la salida: se apagan con la niebla
    (0,25→0,85), no de golpe con el reveal. Las órbitas no reciben niebla,
    así que sin esto seguirían girando alrededor de una estatua ya oculta. */
-const exitFade = 1 - THREE.MathUtils.smoothstep(roomExitT, 0.25, 0.85);
+/* Las luces de la estatua no se apagan mientras esta sube al salir del Método
+   (la retención de cámara sigue activa); si no, la figura se oscurece. */
+const exitFade = Math.max(1 - THREE.MathUtils.smoothstep(roomExitT, 0.25, 0.85), getCameraMethodHold());
 if (figureSystem) {
   /* El bbox solo es válido cuando los GLB han cargado; por eso se resuelve
      aquí (una vez por resize) y no en syncViewportAndObjects(). */
@@ -5075,10 +5347,10 @@ if (figureSystem) {
     figureFill.intensity = 0;
     orbitGroup.visible = false;
     figureSystem.group.scale.setScalar(0.86 + 0.14 * figureReveal);
-    figureSystem.group.position.y = (1 - figureReveal) * 0.5;
+    figureSystem.group.position.y = (1 - figureReveal) * 0.5 + exitLift;
   } else {
   figureSystem.group.scale.setScalar(0.86 + 0.14 * figureReveal);
-  figureSystem.group.position.y = (1 - figureReveal) * 0.5;
+  figureSystem.group.position.y = (1 - figureReveal) * 0.5 + exitLift;
   /* Sigue la iluminación de las figuras (placeholder no enciende nada):
      la estatua se enciende como pieza de museo al cruzar y el relleno
      frío por la izquierda le da volumen a la piedra. */
@@ -5132,6 +5404,7 @@ if (figureSystem) {
 function renderScene(now) {
 if (renderer && curtainUp) {
   renderer.render(scene, camera);
+  updateBalanceTilt();
   /* Decisión cada ~90 frames, sobre el tiempo de frame REAL (se muestrea
      al inicio de animate, no alrededor del render: ver el comentario de
      ahí). Solo con la cortina ya abajo y no en headless: el harness de
@@ -5879,7 +6152,9 @@ objTimeline
   const pipeFrame = document.getElementById('demoFrame');
   if (pipeHead && pipeFrame) {
     const entrance = gsap.timeline({
-      scrollTrigger: { trigger: pipeHead, start: 'top 100%', end: 'top 60%', scrub: 0.55 },
+      /* Las letras y el marco aparecen antes: el texto ya se ve cuando entra al
+         encuadre y está completo al llegar al 85 % del viewport (antes 100→60 %). */
+      scrollTrigger: { trigger: pipeHead, start: 'top 125%', end: 'top 85%', scrub: 0.55 },
     });
     entrance
       .fromTo(pipeHead, { autoAlpha: 0, y: 14 }, { autoAlpha: 1, y: 0, ease: 'none' }, 0)
@@ -5941,6 +6216,8 @@ objTimeline
     current = state;
     frame.classList.remove('s0', 's1', 's2', 's3');
     frame.classList.add(`s${state}`);
+    methodDemoState = state;
+    if (wrap) wrap.dataset.state = String(state);
     caption.textContent = captions[state];
     steps.forEach((btn, i) => {
       if (i === state) btn.setAttribute('aria-current', 'step');
