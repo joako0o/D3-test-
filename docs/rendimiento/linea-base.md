@@ -105,7 +105,7 @@ Queda abierto, con su medición ya hecha:
 | Pendiente | Dato que lo justifica | Estado |
 |---|---|---|
 | d3 a pedido de verdad | Lighthouse: 210 KB de `vendor/d3.min.js` sin usar | **hecho**, ver abajo (ADR 0008) |
-| GLB publicados (2.888,7 KiB de 2.960) con `gltf-transform` | `puerta-v7b-fix.glb` solo pesa 1.745 KB: es el recurso más grande del sitio | pendiente |
+| GLB publicados con `gltf-transform` | `puerta-v7b-fix.glb` era el recurso más grande del sitio con 1.745 KB | **hecho por otra vía** (ADR 0009): texturas al tamaño en que se ven, −28 % de GLB |
 | 4 `<link rel=preload as=fetch>` de `index.html` | el navegador los pide a los 18–32 ms y la app los usa; falta comprobar que no se bajan dos veces | pendiente |
 
 ### 2026-12-30 (3) — d3 fuera de la ruta de carga
@@ -131,6 +131,52 @@ pide, cuándo y cuántos bytes quedan sin usar— es lo que se movió, y está a
 Verificación de que el gráfico sigue igual: `fp:dom` (instantánea final tras
 recorrer las secciones) y `fp:timeline` idénticas; `npm run shots` dentro del
 ruido en las 8 secciones; `npm test` 67/67; `npm run verify` en verde.
+
+### 2026-12-30 (4) — GLB: texturas al tamaño en que se ven
+
+Desglose medido del contenedor (`node scripts/optimize-glb.mjs` y el lector de
+chunks): de los 2.888,7 KiB de GLB, 1.648 KB eran texturas WebP y solo ~785 KB
+geometría (ya con Draco). Tres texturas de la puerta venían a 2048² para un
+pórtico que en pantalla no pasa de ~1.125 px, y las tres de la moneda a 2048²
+para un objeto de ~200 px.
+
+Reescaladas con `npm run glb:optimize` (WebP, calidad 82; método y criterio de
+PSNR en el ADR 0009):
+
+| Archivo | Antes | Después | − |
+|---|---:|---:|---:|
+| `puerta-v7b-fix.glb` | 1.745 KB | 1.276 KB | 27 % |
+| `monedav7-draco.glb` | 696 KB | 354 KB | 49 % |
+| `npm run size` · GLB publicados | 2.888,7 KiB | 2.078,5 KiB | 28 % |
+
+Efecto en la carga (`npm run lh -- --device=desktop`, mismo sandbox):
+
+| Métrica | Antes | Después |
+|---|---:|---:|
+| Peso total transferido | 4.628 KiB | **3.545 KiB** |
+| LCP | 23,7 s | **19,8 s** |
+| CLS | 0,003 | 0 |
+| FCP | 5,7 s | 5,7 s (lo marca la fuente/CSS, no los GLB) |
+| `experience:ready` (`perf:resources`) | 18.295 ms | 16.080 ms |
+
+Geometría intacta: `npm run fp:door-glb` idéntica antes y después (mismos hashes
+de posiciones e índices en las 8 mallas, 217.584 triángulos). Presupuestos
+bajados con el recurso: moneda 700 → 390 KiB, GLB publicados 2960 → 2200 KiB.
+
+### Fluidez
+
+Lo que se puede afirmar y lo que no, medido:
+
+| Medición | Herramienta | Resultado |
+|---|---|---|
+| Scroll continuo por todo el documento | `npm run perf:fluidity` | **No concluyente en este entorno**: 73 frames en 30 s (p50 1.433 ms, máx 16.416 ms) y el scroll avanzó 792 px de 20.634. El rasterizado por software tarda segundos por frame; el suelo lo pone la GPU emulada, no el código. La herramienta queda para comparar contra sí misma y para localizar dónde se atasca. |
+| Atribución de los frames largos (LoAF) | idem | Las long animation frames se atribuyen al `FrameRequestCallback` de `gsap.min.js` (el ticker que llama a `renderer.render`): es el render 3D, no la lógica de scroll. |
+| Coste del build diferido del gráfico | `npm run perf:timeline-build` | **43 ms de bloqueo** y una tarea larga de 109 ms, **una sola vez**, 1,5 pantallas antes de llegar a los resultados. Es el trabajo que el ADR 0008 movió de detrás de la cortina al acercamiento. |
+| JS propio en reposo | `npm run perf` | 0,4–0,6 ms/s (sin cambios) |
+
+Queda como pendiente de medición real (no se puede aquí): la fluidez en un
+equipo con GPU. Los números de campo del informe de producción (septiembre,
+puntaje 56) son los que valen para eso.
 
 ## 2026-12-30 — estado del árbol de trabajo sobre `5ff8372`
 

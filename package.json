@@ -40,7 +40,10 @@
     "fp:door-state": "node scripts/fingerprints/door-state.mjs",
     "fp:door-glb": "node scripts/fingerprints/bcch-door.mjs",
     "fp:compare": "node scripts/fingerprints/compare.mjs",
-    "perf:resources": "node scripts/perf/resource-timing.mjs"
+    "perf:resources": "node scripts/perf/resource-timing.mjs",
+    "perf:fluidity": "node scripts/perf/scroll-fluidity.mjs",
+    "perf:timeline-build": "node scripts/perf/timeline-build.mjs",
+    "glb:optimize": "node scripts/optimize-glb.mjs"
   },
   "keywords": [
     "scrollytelling",

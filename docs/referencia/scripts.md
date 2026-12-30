@@ -2,7 +2,7 @@
 
 <!-- GENERADO por scripts/build-docs.mjs. No editar a mano: `npm run docs`. -->
 
-Hay 37 scripts en `package.json`. La columna "qué hace" sale de la
+Hay 40 scripts en `package.json`. La columna "qué hace" sale de la
 cabecera del archivo que ejecuta cada uno; si aparece "—" es que el comando no
 apunta a un archivo propio (una herramienta externa) y conviene documentarlo aquí.
 
@@ -45,6 +45,9 @@ apunta a un archivo propio (una herramienta externa) y conviene documentarlo aqu
 | `fp:door-glb` | `node scripts/fingerprints/bcch-door.mjs` | — |
 | `fp:compare` | `node scripts/fingerprints/compare.mjs` | — |
 | `perf:resources` | `node scripts/perf/resource-timing.mjs` | — |
+| `perf:fluidity` | `node scripts/perf/scroll-fluidity.mjs` | — |
+| `perf:timeline-build` | `node scripts/perf/timeline-build.mjs` | cuánto bloquea el hilo la construcción del gráfico. |
+| `glb:optimize` | `node scripts/optimize-glb.mjs` | adelgaza las TEXTURAS de un GLB sin tocar su geometría. |
 
 ## Orden recomendado antes de subir
 

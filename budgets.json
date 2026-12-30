@@ -49,13 +49,13 @@
     {
       "name": "GLB (moneda, hero)",
       "files": ["monedav7-draco.glb"],
-      "budgetKiB": 700,
+      "budgetKiB": 390,
       "mode": "raw"
     },
     {
       "name": "GLB publicados",
       "files": ["*.glb", "figures/*.glb"],
-      "budgetKiB": 2960,
+      "budgetKiB": 2200,
       "mode": "raw"
     },
     {
