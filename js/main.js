@@ -3031,34 +3031,72 @@ const BALANCE_SPLIT_X = 0.12;
 let methodDemoState = 0;
 let balanceTilt = null;
 
-/* Llama procedural: silueta de gota con lengua superior y núcleo más claro.
-   H (hawkish) en ámbar, D (dovish) en azul, en línea con los colores de las señales. */
-const FLAME_PALETTE = {
-  H: ['rgba(255,252,235,1)', 'rgba(255,214,120,0.95)', 'rgba(255,150,40,0.45)', 'rgba(255,110,20,0)'],
-  D: ['rgba(240,248,255,1)', 'rgba(150,196,255,0.95)', 'rgba(70,120,220,0.45)', 'rgba(40,80,190,0)'],
+/* Llama animada en GPU: ruido de valor que sube y se consume, con el color
+   por temperatura (núcleo claro, cuerpo de color, borde que se apaga). La forma
+   NO se desplaza de lado: solo cambia por dentro, así no parece que la figura
+   se mueva. H (hawkish) en ámbar, D (dovish) en azul. */
+const FLAME_COLORS = {
+  H: { a: [1.0, 0.97, 0.84], b: [1.0, 0.7, 0.24], c: [0.95, 0.36, 0.06] },
+  D: { a: [0.9, 0.97, 1.0], b: [0.5, 0.76, 1.0], c: [0.16, 0.36, 0.92] },
 };
-function makeFlameTexture(kind, core = false) {
-  const c = document.createElement('canvas');
-  c.width = 64; c.height = 96;
-  const g = c.getContext('2d');
-  const cx = 32;
-  const body = core ? 0.45 : 1;
-  const grd = g.createRadialGradient(cx, 66, 2, cx, 60, 44 * body);
-  const pal = FLAME_PALETTE[kind];
-  grd.addColorStop(0, pal[0]);
-  grd.addColorStop(0.3, pal[1]);
-  grd.addColorStop(0.65, pal[2]);
-  grd.addColorStop(1, pal[3]);
-  g.fillStyle = grd;
-  g.beginPath();
-  g.moveTo(cx, 6 * body + (1 - body) * 40);
-  g.bezierCurveTo(cx + 22 * body, 34, cx + 18 * body, 80, cx, 88);
-  g.bezierCurveTo(cx - 18 * body, 80, cx - 22 * body, 34, cx, 6 * body + (1 - body) * 40);
-  g.closePath();
-  g.fill();
-  const tex = new THREE.CanvasTexture(c);
-  tex.needsUpdate = true;
-  return tex;
+const FLAME_VERT = `
+  varying vec2 vUv;
+  void main() {
+    vUv = uv;
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  }`;
+const FLAME_FRAG = `
+  uniform float uTime;
+  uniform float uOpacity;
+  uniform vec3 uA;
+  uniform vec3 uB;
+  uniform vec3 uC;
+  varying vec2 vUv;
+  float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+  float noise(vec2 p) {
+    vec2 i = floor(p), f = fract(p);
+    vec2 u = f * f * (3.0 - 2.0 * f);
+    return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), u.x),
+               mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x), u.y);
+  }
+  float fbm(vec2 p) {
+    float v = 0.0, a = 0.5;
+    for (int i = 0; i < 4; i++) { v += a * noise(p); p *= 2.03; a *= 0.5; }
+    return v;
+  }
+  void main() {
+    vec2 p = vec2((vUv.x - 0.5) * 2.0, vUv.y);
+    float n = fbm(vec2(p.x * 2.0, p.y * 2.6 - uTime * 1.9));
+    float n2 = fbm(vec2(p.x * 4.0, p.y * 4.0 - uTime * 3.1) + 7.0);
+    float w = mix(0.5, 0.03, pow(clamp(p.y, 0.0, 1.0), 0.65));
+    float edge = abs(p.x) / max(w, 0.001);
+    float wob = (n - 0.5) * 1.4 * (0.2 + p.y) + (n2 - 0.5) * 0.45 * p.y;
+    float body = 1.0 - smoothstep(0.5, 1.0, edge + wob);
+    body *= smoothstep(0.0, 0.1, p.y) * (1.0 - smoothstep(0.82, 1.0, p.y + (n2 - 0.5) * 0.2));
+    float heat = clamp(body * (1.0 - 0.55 * p.y) + (n - 0.5) * 0.35 + 0.1, 0.0, 1.0);
+    vec3 col = mix(uC, uB, smoothstep(0.15, 0.55, heat));
+    col = mix(col, uA, smoothstep(0.6, 1.0, heat));
+    float base = exp(-pow(p.x * 2.6, 2.0)) * (1.0 - p.y) * 0.3;
+    float alpha = (body * smoothstep(0.2, 0.6, heat) + base) * uOpacity;
+    gl_FragColor = vec4(col, alpha);
+  }`;
+function makeFlame(kind) {
+  const c = FLAME_COLORS[kind];
+  const mat = new THREE.ShaderMaterial({
+    vertexShader: FLAME_VERT,
+    fragmentShader: FLAME_FRAG,
+    uniforms: {
+      uTime: { value: 0 },
+      uOpacity: { value: 0 },
+      uA: { value: new THREE.Vector3(...c.a) },
+      uB: { value: new THREE.Vector3(...c.b) },
+      uC: { value: new THREE.Vector3(...c.c) },
+    },
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+  });
+  return new THREE.Mesh(new THREE.PlaneGeometry(0.16, 0.3), mat);
 }
 
 /* Parte la geometría no indexada por el centroide de cada triángulo en x. */
@@ -3109,23 +3147,10 @@ function setupBalanceTilt(root) {
   parent.add(pivot);
   pivot.attach(scaleMesh);
   const mkFlame = (pan, kind) => {
-    const group = new THREE.Group();
-    group.position.copy(pan).sub(BALANCE_PIVOT).add(new THREE.Vector3(0, 0.11, 0));
-    pivot.add(group);
-    const layers = [
-      { tex: makeFlameTexture(kind, false), w: 0.16, h: 0.26, o: 0.55 },
-      { tex: makeFlameTexture(kind, true), w: 0.07, h: 0.12, o: 0.9 },
-    ].map((L) => {
-      const mat = new THREE.SpriteMaterial({
-        map: L.tex, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending,
-      });
-      const sp = new THREE.Sprite(mat);
-      sp.scale.set(L.w, L.h, 1);
-      sp.userData.base = { w: L.w, h: L.h, o: L.o };
-      group.add(sp);
-      return sp;
-    });
-    return { group, layers, phase: Math.random() * 10 };
+    const mesh = makeFlame(kind);
+    mesh.position.copy(pan).sub(BALANCE_PIVOT).add(new THREE.Vector3(0, 0.13, 0.02));
+    pivot.add(mesh);
+    return { mesh, phase: Math.random() * 10 };
   };
   return { pivot, flames: [mkFlame(BALANCE_PAN_L, 'H'), mkFlame(BALANCE_PAN_R, 'D')], angle: 0, vel: 0, last: performance.now() / 1000 };
 }
@@ -3150,16 +3175,11 @@ function updateBalanceTilt() {
   const lit = [s === 1 || s === 3 ? 1 : 0, s === 2 || s === 3 ? 1 : 0];
   balanceTilt.flames.forEach((f, i) => {
     const t = now + f.phase;
-    const sway = Math.sin(t * 3.1) * 0.012 + Math.sin(t * 7.3) * 0.006;
-    const flick = 0.9 + 0.1 * Math.sin(t * 11.7) + 0.05 * Math.sin(t * 23.1);
-    f.layers.forEach((sp, j) => {
-      const b = sp.userData.base;
-      const grow = 1 + 0.06 * Math.sin(t * 9 + j) ;
-      sp.scale.set(b.w * grow, b.h * (1 + 0.1 * Math.sin(t * 8.1 + j)), 1);
-      sp.position.set(sway * (j ? 0.6 : 1), 0.02 * j, 0);
-      const target2 = lit[i] * b.o * flick;
-      sp.material.opacity += (target2 - sp.material.opacity) * 0.15;
-    });
+    const flick = 0.92 + 0.06 * Math.sin(t * 11.7) + 0.03 * Math.sin(t * 23.1);
+    const u = f.mesh.material.uniforms;
+    u.uTime.value = t;
+    u.uOpacity.value += (lit[i] * 0.95 * flick - u.uOpacity.value) * 0.15;
+    f.mesh.visible = u.uOpacity.value > 0.003;
   });
 }
 
