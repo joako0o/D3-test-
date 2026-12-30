@@ -164,7 +164,14 @@ calentamiento —a los 3,1 s y a los 12,2 s, antes de la cortina a los 15,65 s�
 siguieron siendo 3. Su código de vértice y fragmento es idéntico al de programas
 ya compilados antes de la cortina, y no hay ningún `material.dispose()` en el
 código: three.js los reconstruye por una clave de caché distinta, no por el
-shader ni por el orden de carga. Ese queda abierto y anotado.
+shader ni por el orden de carga. El tamaño real de esos 3 programas se midió después, con el arnés de fluidez
+corregido y perfil continuo: **874–2.928 ms cada uno**, no los ~600 ms que
+atribuía la sonda de `linkProgram`. La diferencia es la **introspección de
+uniforms** que three hace en el primer dibujo
+(`getProgramParameter(ACTIVE_UNIFORMS)` + `getActiveUniform` en bucle, dentro de
+`WebGLProgram.getUniforms`), que la sonda de enlazado no veía. Aparecían como
+tareas de 1,3–4,6 s atribuidas por LoAF a un callback de GSAP; no era GSAP,
+GSAP solo conduce el frame. Queda anotado con su tamaño real.
 
 ## El recolector de basura (medido y reducido)
 

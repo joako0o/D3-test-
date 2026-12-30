@@ -176,15 +176,24 @@ Lo que se puede afirmar y lo que no, medido:
 | Reparto del hilo principal | `npm run perf:split` | **55 % del arranque y 63–86 % del scroll transcurren DENTRO de llamadas WebGL, y casi todo es compilación de shaders**; `drawElements` cuesta 0 ms. Detalle abajo (sección 6). |
 | JS propio en reposo | `npm run perf` | 0,4–0,6 ms/s (sin cambios) |
 
-**Bloqueo intermitente dentro del scroll (abierto).** Con el arnés corregido
-aparece, en la mitad de las corridas, **una o dos tareas largas de 1,2–4,6 s**
-(4.568 ms de bloqueo la peor) atribuidas por LoAF a un `FrameRequestCallback` de
-`gsap.min.js`, en la segunda mitad del documento (y≈12k–20k). No es el refresco
-de ScrollTrigger —envolver `refresh`/`update`/`sort` no registró ni un evento de
-más de 40 ms— ni la construcción de la línea de tiempo, que termina a los 100 ms
-del arranque. Tres ventanas de perfilado no lo pillaron: es intermitente y queda
-sin identificar. Queda anotado como el siguiente hilo que tirar, porque un
-bloqueo de ese tamaño se siente como un tirón se mire por donde se mire.
+**El bloqueo intermitente del scroll es la introspección de esos 3 programas.**
+Con el arnés corregido aparecían, en la mitad de las corridas, tareas de 1,3–4,6 s
+(4.401 ms de bloqueo la peor) que LoAF atribuía a un `FrameRequestCallback` de
+`gsap.min.js` (`yl`, su `_tick`). Envolver `refresh`/`update`/`sort` de
+ScrollTrigger no registró nada, y envolver `render` de todos los tweens y
+timelines tampoco (> 60 ms: ninguno). La pila del perfil continuo resolvió el
+caso:
+
+    getProgramParameter ← WebGLProgram.getUniforms ← setProgram
+      ← renderBufferDirect ← render
+
+No era GSAP: GSAP solo conduce el frame. El tiempo se va en la **introspección
+de uniforms** que three.js hace en el primer dibujo de un programa
+(`getProgramParameter(ACTIVE_UNIFORMS)` + `getActiveUniform` en bucle), y es más
+caro que el enlace que se medía antes: 874–2.928 ms por programa aquí, frente a
+los ~600 ms que atribuía la sonda de `linkProgram`. Son los mismos 3 programas de
+las figuras de La Sala de la sección anterior, o sea el trabajo que se decidió no
+perseguir; lo que no estaba medido era su tamaño real.
 
 Queda como pendiente de medición real (no se puede aquí): la fluidez en un
 equipo con GPU. Los números de campo del informe de producción (septiembre,
