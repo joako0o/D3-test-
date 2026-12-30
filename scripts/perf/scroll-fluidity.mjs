@@ -3,7 +3,10 @@
    las long animation frames (LoAF) con su atribución.
    El rasterizado por software de este entorno marca el suelo: los números
    sirven para comparar contra sí mismos y para localizar DÓNDE se atasca.
-   Uso: node scripts/perf/scroll-fluidity.mjs [--json=salida.json] [--seconds=30] */
+   Uso: node scripts/perf/scroll-fluidity.mjs [--json=salida.json] [--seconds=30]
+   `--seconds` es la duración del recorrido completo; en este entorno, con
+   SwiftShader, 30 s dan ~20 frames para todo el documento, así que para mirar
+   una sección concreta conviene subirlo. */
 import fs from 'node:fs';
 import { launchChromium, openSite, sleep } from '../lib/chromium.mjs';
 
@@ -48,13 +51,16 @@ await openSite(page, 'http://127.0.0.1:8000', { settleMs: 9000 });
 await page.evaluate(() => window.scrollTo(0, 0));
 await sleep(1500);
 
-/* Scroll continuo: ~1,2 px por frame, tope de tiempo para no colgar. */
-const plan = await page.evaluate((seconds) => {
-  const max = document.documentElement.scrollHeight - window.innerHeight;
-  return { max, step: max / (seconds * 60), seconds };
-}, SECONDS);
+/* Scroll continuo a ritmo constante EN EL TIEMPO, no por frame.
 
-await page.evaluate(({ step }) => {
+   Antes se avanzaba un paso fijo por `requestAnimationFrame` (max/(seconds*60),
+   o sea 9,3 px por frame con 30 s). Eso asume 60 fps: en este entorno, donde un
+   frame tarda ~1,5 s, los 30 s de recorrido se quedaban en 781 px de 20 634 —
+   el 3,8 % del documento— y el informe hablaba de fluidez midiendo solo el
+   hero. Con la posición derivada del reloj, el mismo `--seconds` recorre el
+   documento entero aunque los frames sean lentos; el reparto de frames, que es
+   lo que se mide, no depende de la velocidad del rasterizador. */
+await page.evaluate((seconds) => {
   window.__f.frames.length = 0;
   window.__f.long.length = 0;
   window.__f.loaf.length = 0;
@@ -62,13 +68,14 @@ await page.evaluate(({ step }) => {
   const max = document.documentElement.scrollHeight - window.innerHeight;
   const t0 = performance.now();
   const drive = () => {
-    const y = Math.min(max, window.scrollY + step);
+    const t = (performance.now() - t0) / 1000;
+    const y = Math.min(max, Math.round((max * t) / seconds));
     window.scrollTo(0, y);
-    if (y < max && performance.now() - t0 < 120000) requestAnimationFrame(drive);
+    if (y < max && t < 120) requestAnimationFrame(drive);
     else window.__scrollDone = true;
   };
   requestAnimationFrame(drive);
-}, plan);
+}, SECONDS);
 
 for (let i = 0; i < 240; i += 1) {
   const done = await page.evaluate(() => window.__scrollDone);

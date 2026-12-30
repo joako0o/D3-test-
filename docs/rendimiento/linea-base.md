@@ -170,11 +170,21 @@ Lo que se puede afirmar y lo que no, medido:
 
 | Medición | Herramienta | Resultado |
 |---|---|---|
-| Scroll continuo por todo el documento | `npm run perf:fluidity` | **No concluyente en este entorno**: 73 frames en 30 s (p50 1.433 ms, máx 16.416 ms) y el scroll avanzó 792 px de 20.634. El rasterizado por software tarda segundos por frame; el suelo lo pone la GPU emulada, no el código. La herramienta queda para comparar contra sí misma y para localizar dónde se atasca. |
+| Scroll continuo por todo el documento | `npm run perf:fluidity` | **No concluyente en este entorno**: los frames duran segundos (p50 233 ms, máx 16.049 ms con `--seconds=45`) y el suelo lo pone el rasterizado por software, no el código. La herramienta sirve para comparar contra sí misma y para localizar **dónde** se atasca. Ojo: hasta el 30-12-2026 avanzaba un paso fijo por `requestAnimationFrame`, así que en este entorno recorría 792 px de 20.634 —el 3,8 %, solo el hero— y todas sus cifras eran del hero sin decirlo. Ahora la posición sale del reloj y el mismo `--seconds` cubre el documento entero. |
 | Atribución de los frames largos (LoAF) | idem | Las long animation frames se atribuyen al `FrameRequestCallback` de `gsap.min.js` (el ticker que llama a `renderer.render`): es el render 3D, no la lógica de scroll. |
 | Coste del build diferido del gráfico | `npm run perf:timeline-build` | **43 ms de bloqueo** y una tarea larga de 109 ms, **una sola vez**, 1,5 pantallas antes de llegar a los resultados. Es el trabajo que el ADR 0008 movió de detrás de la cortina al acercamiento. |
 | Reparto del hilo principal | `npm run perf:split` | **55 % del arranque y 63–86 % del scroll transcurren DENTRO de llamadas WebGL, y casi todo es compilación de shaders**; `drawElements` cuesta 0 ms. Detalle abajo (sección 6). |
 | JS propio en reposo | `npm run perf` | 0,4–0,6 ms/s (sin cambios) |
+
+**Bloqueo intermitente dentro del scroll (abierto).** Con el arnés corregido
+aparece, en la mitad de las corridas, **una o dos tareas largas de 1,2–4,6 s**
+(4.568 ms de bloqueo la peor) atribuidas por LoAF a un `FrameRequestCallback` de
+`gsap.min.js`, en la segunda mitad del documento (y≈12k–20k). No es el refresco
+de ScrollTrigger —envolver `refresh`/`update`/`sort` no registró ni un evento de
+más de 40 ms— ni la construcción de la línea de tiempo, que termina a los 100 ms
+del arranque. Tres ventanas de perfilado no lo pillaron: es intermitente y queda
+sin identificar. Queda anotado como el siguiente hilo que tirar, porque un
+bloqueo de ese tamaño se siente como un tirón se mire por donde se mire.
 
 Queda como pendiente de medición real (no se puede aquí): la fluidez en un
 equipo con GPU. Los números de campo del informe de producción (septiembre,

@@ -517,10 +517,13 @@ function warmUpScene() {
      OJO con "optimizar" esto fusionando pases: se probó compartir una sola
      promesa si ya había un pase en vuelo y `npm run perf` lo cazó — los tres
      pases de 659/405/217 ms se volvieron uno de 3 253 ms y aparecieron 5
-     createProgram DENTRO del scroll, porque `renderer.compile` recorre con
-     traverseVisible y un pase único temprano no ve los materiales que aún no
-     son visibles. Cada aviso merece su pase entero; lo único que se evita es
-     que dos corran a la vez, y el que llega durante un pase se encola.
+     createProgram DENTRO del scroll. El mecanismo, para quien lo lea: `compile`
+     recorre los MATERIALES con `scene.traverse` (todos, visibles u ocultos) pero
+     recoge las LUCES con `traverseVisible` (three.module.js:29390 y 29344), así
+     que un pase temprano calienta esos materiales con el juego de luces de ese
+     instante y no con el que se usará después. Cada aviso merece su pase
+     entero; lo único que se evita es que dos corran a la vez, y el que llega
+     durante un pase se encola.
 
      La promesa devuelta se resuelve cuando la cola queda vacía, no al terminar
      el primer pase: quien la espera (la cortina) no debe destaparse con un
