@@ -3081,6 +3081,8 @@ const FLAME_FRAG = `
     col = mix(col, uA, smoothstep(0.6, 0.95, calor));
     col += uBase * f * (1.0 - smoothstep(0.0, 0.14, y)) * 0.7;
     float borde = smoothstep(0.0, 0.3, v.x) * smoothstep(0.0, 0.3, 1.0 - v.x) * smoothstep(0.0, 0.2, v.y);
+    float plumas = smoothstep(0.0, 0.22, v.x) * smoothstep(0.0, 0.22, 1.0 - v.x) * (1.0 - smoothstep(0.9, 1.0, v.y + (ruido - 0.5) * 0.12));
+    f *= plumas;
     col += uGlow * 0.22 * exp(-9.0 * length(vec2(v.x - 0.5, (v.y - 0.28) * 0.8))) * borde;
     gl_FragColor = vec4(col * uOpacity, 1.0);
   }`;
@@ -3109,7 +3111,7 @@ function makeFlame(kind) {
     blendSrcAlpha: THREE.ZeroFactor,
     blendDstAlpha: THREE.OneFactor,
   });
-  return new THREE.Mesh(new THREE.PlaneGeometry(0.2, 0.32), mat);
+  return new THREE.Mesh(new THREE.PlaneGeometry(0.15, 0.24), mat);
 }
 
 /* Parte la geometría no indexada por el centroide de cada triángulo en x. */
@@ -3162,7 +3164,7 @@ function setupBalanceTilt(root) {
   const mkFlame = (pan, kind) => {
     const mesh = makeFlame(kind);
     /* La base de la llama cae en el centro del platillo, no encima de él. */
-    mesh.position.copy(pan).sub(BALANCE_PIVOT).add(new THREE.Vector3(0, 0.16, 0.03));
+    mesh.position.copy(pan).sub(BALANCE_PIVOT).add(new THREE.Vector3(0, 0.12, 0.05));
     pivot.add(mesh);
     return { mesh, phase: Math.random() * 10 };
   };
@@ -3195,7 +3197,8 @@ function updateBalanceTilt() {
     const u = f.mesh.material.uniforms;
     u.uTime.value = t;
     /* Intensidad moderada: la llama se ve translúcida sobre la piedra y el oro. */
-    u.uOpacity.value += (lit[i] * 0.6 * flick - u.uOpacity.value) * 0.15;
+    const level = i === 1 ? 0.9 : 0.8;
+    u.uOpacity.value += (lit[i] * level * flick - u.uOpacity.value) * 0.15;
     f.mesh.visible = u.uOpacity.value > 0.003;
   });
 }
