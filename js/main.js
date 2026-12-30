@@ -5258,8 +5258,25 @@ const figureReveal = DOOR_MODE === 'doorway'
    que el texto (methodT 0,88→1). Se deja de dibujar solo cuando ya salió del
    encuadre. `exitHide` queda en 0 para que nada más la oculte. */
 const methodExitT = THREE.MathUtils.smoothstep(methodT, 0.88, 1);
-const exitLift = methodExitT * 2.4;
 const exitHide = 0;
+/* Sincronía con el texto: el texto del Método se desplaza 1:1 con el scroll
+   (methodT = progreso del scroll dentro de la sección). La estatua sube la misma
+   cantidad de píxeles, convertida a unidades 3D a la distancia de la cámara. */
+const exitLift = (() => {
+  const el = document.getElementById('methodDemo');
+  if (!el || reduceMotion) return 0;
+  const r = el.getBoundingClientRect();
+  const span = r.height - window.innerHeight;
+  const exitStart = (r.top + window.scrollY) + span * 0.88;
+  const liftPx = Math.max(0, window.scrollY - exitStart);
+  if (liftPx <= 0) return 0;
+  const rec = figureSystem?.figures?.get('balanza');
+  if (!rec?.root) return 0;
+  rec.root.getWorldPosition(_balanceCenter);
+  const dist = Math.max(0.5, camera.position.distanceTo(_balanceCenter));
+  const worldPerPx = (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) * dist) / window.innerHeight;
+  return liftPx * worldPerPx;
+})();
 /* Luces de museo y órbitas durante la salida: se apagan con la niebla
    (0,25→0,85), no de golpe con el reveal. Las órbitas no reciben niebla,
    así que sin esto seguirían girando alrededor de una estatua ya oculta. */
