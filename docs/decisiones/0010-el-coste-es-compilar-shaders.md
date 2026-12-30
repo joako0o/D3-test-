@@ -110,19 +110,30 @@ el del **Acto 2**, cuando al ocultarse la moneda del hero se van sus dos luces
 pendiente, justo al cruzar. Ahora se compilan los dos estados que se pintan:
 arranque **47 → 41 programas enlazados**, misma cobertura.
 
-**Causa 2 — el revelado cambia `side` y `transparent` (no arreglado).** Los
-enlaces que quedan ocurren todos con la firma de luces correcta: lo que cambia
-son siete materiales de la puerta, en plena animación de revelado, alternando
-`side` entre `DoubleSide` (2), `FrontSide` (0) y `BackSide` (1), y pasando de
-opaco a transparente (`Material.023`, `Laton_farol`, `Globo`, `Material.002`,
-`Perlas` y dos sin nombre). Cada combinación es un programa, y un material
-transparente a doble cara añade la variante `FLIP_SIDED` de la pasada trasera.
+**Causa 2 — lo que queda NO es el revelado (medido, y era una hipótesis mía
+equivocada).** Aquí decía que los enlaces restantes eran siete materiales de la
+puerta alternando `side` y `transparent` durante el revelado. Se midió y es
+falso: una sonda sobre los 62 materiales de la escena, fotografiados en cada
+frame de un recorrido completo, **no ve ni una sola transición de `side`** (los
+2/0/1 eran el `side` estático de materiales distintos, no de uno que cambia) y ve
+una única transición de `transparent` (`false→true`, a y≈3276) en esos siete
+materiales. Y esa transición **no cuesta ningún programa**: en el arranque la
+puerta parte con opacidad 0 (variante alfa) y llega a 1 en el hero (variante
+`OPAQUE`), así que las dos ya están compiladas y el cambio de mitad de scroll es
+un acierto de caché.
 
-Se puede precompilar, pero hay que reproducir esas combinaciones desde el
-arranque: tres pasadas extra que en este entorno cuestan +10–15 s de cortina
-(≈0,3 s en una GPU real) para quitar ~9 enlaces de ~0,2 s reales. Y la
-alternativa —que la animación deje de alternar `side`— cambia qué caras se ven
-durante el fundido, o sea el aspecto. Se deja medido y anotado, no hecho.
+Se comprobó al revés también, forzando esos materiales a quedarse en el pase
+alfa para que no cambien nunca: el scroll seguía compilando **los mismos 10
+programas** y la cortina subía de 41 a 46. Revertido.
+
+Lo que sí queda son **10 programas enlazados durante el recorrido** (y≈5.6k–7.6k,
+entrada a La Sala y El Método), todos de piezas que se pintan por primera vez
+ahí. Llegan en parejas —material y su variante de profundidad— y su coste en
+este entorno es **6.114 ms de hilo principal**, ~611 ms cada uno: el triple que
+los ~206 ms de media que cuesta cada uno en la cortina, porque a mitad de scroll
+compite con el dibujado. La única forma de quitarlos es compilarlos antes, que es
+exactamente lo que este ADR rechaza (y ahora sabemos que el precio sube al
+compilarlos en marcha). Queda medido y anotado, no hecho.
 
 ## El recolector de basura (medido y reducido)
 

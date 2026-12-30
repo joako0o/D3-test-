@@ -225,10 +225,18 @@ y en La Sala, a ~1 s cada uno en este entorno, dentro de un único frame de
 7,2 s. La sonda de `linkProgram` partió la causa en dos: (1) **faltaba un estado
 de luces** —el del Acto 2, cuando la moneda del hero se lleva sus dos luces— y
 sobraba otro que no se pinta nunca; ya está corregido, y el arranque pasó de 47
-a **41 programas**; (2) lo que queda son **siete materiales de la puerta que el
-revelado alterna entre `side` y `transparent`**, y cada combinación es un
-programa. Precompilarlos cuesta tres pasadas más (+10–15 s de cortina aquí,
-≈0,3 s en GPU) y la alternativa cambia el aspecto: queda anotado, no hecho.
+a **41 programas**; (2) el resto se atribuyó a los siete materiales de la puerta
+que el revelado alterna entre `side` y `transparent`. Lo segundo era **falso** y
+se midió después: `side` no cambia nunca en toda la escena y la única transición
+de `transparent` es un acierto de caché (las dos variantes se compilan en la
+cortina). Forzar esos materiales a un solo pase dejaba el scroll igual y subía la
+cortina de 41 a 46 programas: revertido.
+
+Lo que queda de verdad son **10 programas que se enlazan durante el recorrido**
+(y≈5.6k–7.6k), de piezas que se pintan por primera vez ahí; en este entorno
+cuestan **6.114 ms** de hilo principal, ~611 ms cada uno frente a los ~206 ms de
+media en la cortina, porque compiten con el dibujado. Compilarlos antes es lo que
+el ADR 0010 rechaza: queda medido y anotado, no hecho.
 
 **Menos basura en la construcción de la puerta (medido).** El constructor
 guardaba por vértice un `THREE.Color` (que se sobrescribía entero en la pasada
