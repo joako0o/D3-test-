@@ -5257,6 +5257,12 @@ pMat.opacity = ambientMin * (1 - 0.5 * veilShape) * stageAlpha * figureClear;
 }
 
 
+/* Estado de la subida de la estatua: debe vivir FUERA de updateFigures; si
+   estuviera dentro, se reiniciaba cada cuadro (la referencia se perdía y la
+   estatua subía casi el doble que el texto). */
+let exitLiftPrev = 0;
+let exitRefPx = null;
+
 function updateFigures({ roomExitT, time }) {
 /* Figuras de la sala: se muestran recién al cruzar el umbral, nunca en
    el hero (en la captura anterior los placeholders saturaban la portada).
@@ -5289,8 +5295,6 @@ const exitHide = 0;
 /* Sincronía con el texto: el texto del Método se desplaza 1:1 con el scroll
    (methodT = progreso del scroll dentro de la sección). La estatua sube la misma
    cantidad de píxeles, convertida a unidades 3D a la distancia de la cámara. */
-let exitLiftPrev = 0;
-let exitRefPx = null;
 const _syncPt = new THREE.Vector3();
 const exitLift = (() => {
   const el = document.getElementById('methodDemo');
