@@ -34,10 +34,10 @@ export function initVoiceExplorer({ quotes, openQuote, closeQuotePanel }) {
   const topicOther = document.getElementById('voiceTopicOther');
   const evidenceQuote = document.getElementById('voiceProfileEvidenceQuote');
   const evidenceCitation = document.getElementById('voiceProfileEvidenceCitation');
-  const evidenceSource = document.getElementById('voiceProfileSource');
+  const evidenceSource = /** @type {HTMLAnchorElement|null} */ (document.getElementById('voiceProfileSource'));
 
   const detailCorpus = document.getElementById('voiceDetailCorpus');
-  const detailSource = document.getElementById('voiceDetailSource');
+  const detailSource = /** @type {HTMLAnchorElement|null} */ (document.getElementById('voiceDetailSource'));
   const profileDialog = profilePanel?.querySelector('.voice-profile-dialog');
   if (!rail || !meta || !empty || !content || !detailOpen || !profileOpen || !profilePanel || !profileDialog || !profileClose || !topicList || !topicOther || !evidenceQuote || !evidenceCitation || !evidenceSource || !quotes.length) return;
 
@@ -296,6 +296,7 @@ export function initVoiceExplorer({ quotes, openQuote, closeQuotePanel }) {
   }
 
   const focusableInProfile = () => [...profilePanel.querySelectorAll('a[href], button:not([disabled]):not([hidden]), [tabindex]:not([tabindex="-1"])')]
+    .map((element) => /** @type {HTMLElement} */ (element))
     .filter((element) => !element.hidden && !element.closest('[hidden]') && !element.closest('[inert]')
       && (element.getClientRects().length > 0 || (window.getComputedStyle(element).display !== 'none' && window.getComputedStyle(element).visibility !== 'hidden')));
   profilePanel.setAttribute('inert', '');
@@ -304,9 +305,11 @@ export function initVoiceExplorer({ quotes, openQuote, closeQuotePanel }) {
   });
   profileClose.addEventListener('click', closeVoiceProfile);
   profilePanel.querySelectorAll('[data-voice-profile-close]').forEach((element) => element.addEventListener('click', closeVoiceProfile));
-  profilePanel.querySelector('.voice-profile-dialog')?.addEventListener('keydown', (event) => {
+  /** @type {HTMLElement|null} */
+  const profileDialogEl = profilePanel.querySelector('.voice-profile-dialog');
+  profileDialogEl?.addEventListener('keydown', (event) => {
     if (event.key !== 'Enter' && event.key !== ' ') return;
-    if (!(event.target instanceof Element) || !event.target.matches('.voice-topic-row')) return;
+    if (!(event.target instanceof HTMLElement) || !event.target.matches('.voice-topic-row')) return;
     event.preventDefault();
     event.target.click();
   });
@@ -439,7 +442,8 @@ export function initVoiceExplorer({ quotes, openQuote, closeQuotePanel }) {
     card.querySelector('.voice-card-meta').textContent = `${voice.count} ${voice.count === 1 ? 'fragmento citado' : 'fragmentos citados'}`;
     card.querySelector('.voice-card-years').textContent = `${voice.minYear}–${voice.maxYear}`;
     ['hawkish', 'dovish', 'neutral'].forEach((tone) => {
-      card.querySelector(`.voice-signal-bar .${tone}`).style.width = `${(voice.toneCounts[tone] / voice.count) * 100}%`;
+      /** @type {HTMLElement} */ (card.querySelector(`.voice-signal-bar .${tone}`)).style.width =
+        `${(voice.toneCounts[tone] / voice.count) * 100}%`;
     });
     card.addEventListener('click', () => selectVoice(voice.name));
     item.appendChild(card);

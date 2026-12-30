@@ -11,6 +11,14 @@
     "start": "python3 scripts/serve.py 8000",
     "dev": "python3 scripts/serve.py 8000",
     "check": "node scripts/build-css.mjs --check && node scripts/build-js.mjs --check && node tools/smoke-test.mjs",
+    "verify": "npm run lint && npm run format:check && npm run types && npm run deps && npm run cpd && npm run knip && npm run health && npm run size && npm run docs -- --check",
+    "types": "tsc -p tsconfig.json",
+    "deps": "depcruise js scripts tools --config .dependency-cruiser.cjs",
+    "cpd": "jscpd --config .jscpd.json",
+    "knip": "node tools/knip.mjs",
+    "health": "node scripts/check-code-health.mjs",
+    "docs": "node scripts/build-docs.mjs",
+    "size": "node scripts/check-size.mjs",
     "test:data": "python3 -m unittest discover -s tests -p 'test_*.py'",
     "test": "npm run test:data && node --test tests/*.test.mjs",
     "test:browser": "node --test tests/*.browser.mjs",
@@ -25,7 +33,19 @@
     "lh": "node scripts/perf/lighthouse.mjs",
     "lint": "eslint .",
     "format:check": "prettier --check .",
-    "format": "prettier --write ."
+    "format": "prettier --write .",
+    "fp:dom": "node scripts/fingerprints/dom.mjs",
+    "fp:timeline": "node scripts/fingerprints/timeline.mjs",
+    "fp:door": "node scripts/fingerprints/door-geometry.mjs",
+    "fp:door-state": "node scripts/fingerprints/door-state.mjs",
+    "fp:door-glb": "node scripts/fingerprints/bcch-door.mjs",
+    "fp:compare": "node scripts/fingerprints/compare.mjs",
+    "perf:resources": "node scripts/perf/resource-timing.mjs",
+    "perf:fluidity": "node scripts/perf/scroll-fluidity.mjs",
+    "perf:timeline-build": "node scripts/perf/timeline-build.mjs",
+    "glb:optimize": "node scripts/optimize-glb.mjs",
+    "perf:preloads": "node scripts/perf/preload-audit.mjs",
+    "perf:split": "node scripts/perf/main-thread-split.mjs"
   },
   "keywords": [
     "scrollytelling",
@@ -40,13 +60,17 @@
   "license": "ISC",
   "devDependencies": {
     "@sparticuz/chromium": "^133.0.0",
+    "dependency-cruiser": "^18.9.1",
     "esbuild": "^0.28.2",
     "eslint": "^9.39.5",
     "globals": "^16.5.0",
+    "jscpd": "^5.5.0",
     "jsdom": "^26.1.0",
+    "knip": "^6.59.0",
     "lighthouse": "^13.4.1",
     "prettier": "^3.9.6",
     "puppeteer-core": "^24.0.0",
-    "three": "^0.160.0"
+    "three": "^0.160.0",
+    "typescript": "^7.1.2"
   }
 }

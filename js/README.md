@@ -14,7 +14,8 @@ esta tabla.**
 | `lib/three/` | Three.js y sus addons (glTF, Draco, RoomEnvironment). **No se edita.** |
 | `vendor/` | GSAP, ScrollTrigger, SplitText, CustomEase, Lenis y d3. **No se edita.** |
 | `sections/` | Un módulo por gráfico/sección (voces, actas, timeline). |
-| `legacy/` | Código que por ahora no se importa desde `main.js` (p. ej. `dissolve.js`). Se conserva para retomar, no entra al bundle. |
+| `legacy/` | Código que por ahora no se importa desde `main.js` (p. ej. `dissolve.js`). Se conserva para retomar, no entra al bundle. `npm run deps` falla si algo lo importa; `npm run knip` no lo revisa (es una decisión, no un olvido). |
+| `types/` | `globals.d.ts`: lo que `tsc` necesita saber y no está en un módulo (vendor clásico, `window.QUOTES`/`CORPUS`). |
 
 ## Convenciones
 
@@ -40,6 +41,20 @@ esta tabla.**
 - **No agregues lógica 3D pesada a `core/config.js`**: es configuración, no render.
 - **Código sin usar**: va a `legacy/`, no a la basura sin aviso; puede servir
   para retomar una feature.
+
+## Verificaciones que tocan este código
+
+| Comando | Qué revisa de `js/` |
+|---|---|
+| `npm run types` | contratos (firmas, propiedades del DOM) en `core/`, `sections/`, `scene/` |
+| `npm run deps` | ciclos, capas, `legacy/`, `vendor/` |
+| `npm run health` | tamaño de funciones contra `code-health-baseline.json` |
+| `npm run knip` | exports y archivos que nadie usa |
+| `npm run lint` | errores reales, no estilo |
+
+`js/main.js` queda fuera de `types` por ahora (estado global y `THREE`): se
+puede incluir cuando el archivo baje de tamaño; ver §2 de
+`docs/rendimiento/linea-base.md`.
 
 ## Ruta de carga principal
 

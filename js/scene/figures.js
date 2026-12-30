@@ -15,9 +15,9 @@ import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 /* Misma URL (query incluida) que en main.js: con specifiers distintos el
    navegador instancia DOS módulos config.js con valores distintos. La z de
    la pieza central sale de aquí para no tenerla escrita en dos sitios. */
-import { ROOM_FIGURE_Z } from '../core/config.js?v=21';
+import { ROOM_FIGURE_Z } from '../core/config.js';
 
-export const FIGURE_DEFS = [
+const FIGURE_DEFS = [
   {
     /* SOPORTE (pedestal escalonado) — la peana sobre la que se apoya la
        estatua. Es la pieza que ancla la composición de La Sala: sin base, la
@@ -355,6 +355,7 @@ export function initFigureSystem(scene, { onReady = null, debug = false, dracoLo
   function markCabinet(def, status) {
     const cabinet = findCabinet();
     if (!cabinet) return;
+    /** @type {HTMLElement|null} */
     let row = cabinet.querySelector(`[data-figure="${def.id}"]`);
     if (!row) {
       row = document.createElement('div');

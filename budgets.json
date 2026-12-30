@@ -1,0 +1,68 @@
+{
+  "$comment": [
+    "Presupuestos de peso: scripts/check-size.mjs falla si un recurso los pasa.",
+    "Medido el 2026-12-30 (ver docs/rendimiento/linea-base.md). Los números son",
+    "un techo con 5–10 % de margen sobre lo medido, no un objetivo: bajan cuando",
+    "el recurso baja, nunca suben para 'hacer pasar' un cambio. Si un PR necesita",
+    "más, la discusión es qué se saca, no cuánto se sube el número.",
+    "El modo 'gzip' comprime al vuelo (lo que viaja por la red); 'raw' es el",
+    "tamaño en disco (ya comprimido: woff2, glb, jpg).",
+    "Puerta_particulas/ queda fuera: son fuentes de Blender/OBJ que no se publican."
+  ],
+  "entries": [
+    {
+      "name": "HTML",
+      "files": ["index.html"],
+      "budgetKiB": 18,
+      "mode": "gzip"
+    },
+    {
+      "name": "CSS",
+      "files": ["css/bundle.css"],
+      "budgetKiB": 21,
+      "mode": "gzip"
+    },
+    {
+      "name": "JS app",
+      "files": ["js/app.js"],
+      "budgetKiB": 214,
+      "mode": "gzip"
+    },
+    {
+      "name": "JS datos: citas",
+      "files": ["js/data/quotes.min.js"],
+      "budgetKiB": 15,
+      "mode": "gzip"
+    },
+    {
+      "name": "JS datos: corpus",
+      "files": ["js/data/corpus.min.js"],
+      "budgetKiB": 21,
+      "mode": "gzip"
+    },
+    {
+      "name": "Fuentes",
+      "files": ["fonts/*.woff2"],
+      "budgetKiB": 244,
+      "mode": "raw"
+    },
+    {
+      "name": "GLB (moneda, hero)",
+      "files": ["monedav7-draco.glb"],
+      "budgetKiB": 390,
+      "mode": "raw"
+    },
+    {
+      "name": "GLB publicados",
+      "files": ["*.glb", "figures/*.glb"],
+      "budgetKiB": 2200,
+      "mode": "raw"
+    },
+    {
+      "name": "Imagen social",
+      "files": ["og-image.jpg"],
+      "budgetKiB": 96,
+      "mode": "raw"
+    }
+  ]
+}

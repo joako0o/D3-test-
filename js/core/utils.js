@@ -12,7 +12,8 @@ export const particleRandom = (index, salt = 0) => {
   return value - Math.floor(value);
 };
 
-export const clamp = (value, min, max) => Math.min(Math.max(value, min), max);
+/* Interno: lo usan getQuoteScoreMagnitude y los helpers de abajo. */
+const clamp = (value, min, max) => Math.min(Math.max(value, min), max);
 
 /* Intensidad de la orientación de una cita, en [0, 1].
  *
@@ -122,5 +123,3 @@ export const corpusAnalyzableTotal = (summary = corpusSummary()) => {
   return Number.isFinite(value) && value > 0 ? value : null;
 };
 
-/** Advertencias metodológicas declaradas por la fuente (strings). */
-export const corpusWarnings = () => corpus()?.advertencias || [];

@@ -1,0 +1,56 @@
+# Documentación
+
+Este directorio no es un cajón: cada clase de documento responde una pregunta
+distinta y vive en un sitio distinto. El marco es **Diátaxis** (tutorial,
+how-to, referencia, explicación): mezclarlos en un solo archivo es la razón por
+la que la documentación de muchos proyectos no sirve para nada.
+
+| Si vienes a… | Es un… | Empieza por |
+|---|---|---|
+| montar el proyecto por primera vez | tutorial | [`../README.md`](../README.md) § Cómo ejecutar |
+| hacer una tarea concreta (añadir sección, medir, publicar) | how-to | [`como-trabajar.md`](como-trabajar.md) |
+| saber qué hace un script o un parámetro | referencia | [`referencia/scripts.md`](referencia/scripts.md) |
+| entender **por qué** algo está así | explicación | [`decisiones/`](decisiones/) |
+| saber qué se midió, cuándo y con qué | explicación | [`rendimiento/linea-base.md`](rendimiento/linea-base.md) |
+| entender el relato que cuenta la pieza | explicación | [`NARRATIVA.md`](NARRATIVA.md) |
+| saber qué falta para el "nivel premium" | hoja de ruta | [`PLAN_NIVEL_PREMIUM.md`](PLAN_NIVEL_PREMIUM.md) |
+| ver la investigación que originó las verificaciones | explicación | [`INVESTIGACION_CALIDAD_Y_RENDIMIENTO.md`](INVESTIGACION_CALIDAD_Y_RENDIMIENTO.md) |
+
+## Reglas de la casa
+
+1. **La referencia se genera, no se escribe.** `docs/referencia/scripts.md`
+   sale de `package.json` con `npm run docs`; `npm run docs -- --check` falla si
+   quedó viejo o si un enlace relativo apunta a un archivo que no existe.
+2. **El "por qué" va a un ADR**, no al README. Un ADR es corto, tiene fecha y
+   **no se reescribe**: si la decisión cambia, se escribe otro que la reemplaza
+   y se anota el anterior.
+3. **Un doc equivocado es peor que ninguno.** Si algo quedó obsoleto y nadie lo
+   va a arreglar esta semana, se borra; git lo recuerda.
+4. **Los ejemplos se ejecutan.** Un comando en la documentación que no funciona
+   es deuda: `npm run verify` incluye el chequeo de enlaces y de scripts.
+
+## Los ADR
+
+| # | Decisión |
+|---|---|
+| [0001](decisiones/0001-una-hoja-de-css.md) | Una sola hoja de CSS en producción |
+| [0002](decisiones/0002-d3-a-pedido.md) | D3 se carga a pedido |
+| [0003](decisiones/0003-arranque-diferido.md) | Las secciones se construyen después de la primera pinta |
+| [0004](decisiones/0004-no-reformatear-js-ni-css.md) | Prettier no toca `js/` ni `css/` |
+| [0005](decisiones/0005-presupuestos-medidos.md) | Presupuestos de peso y de tamaño de funciones |
+| [0006](decisiones/0006-jsdoc-y-checkjs.md) | Tipos con JSDoc y `checkJs`, sin migrar a TypeScript |
+| [0007](decisiones/0007-huellas-deterministas.md) | Refactors verificados con huellas deterministas, no con píxeles |
+| [0008](decisiones/0008-d3-al-acercarse.md) | d3 se pide al acercarse a los resultados, no al arrancar |
+| [0009](decisiones/0009-texturas-de-los-glb.md) | Las texturas de los GLB se ajustan al tamaño en que se ven |
+| [0010](decisiones/0010-el-coste-es-compilar-shaders.md) | Los tres presupuestos rojos son compilación de shaders |
+
+## Estado de cada tipo (honesto)
+
+- **Tutorial:** el README cumple. Se probó en limpio (`npm ci` + `npm start`).
+- **How-to:** hay cuatro recetas; las preguntas que más se repiten están, las
+  demás todavía no.
+- **Referencia:** scripts generados; la API de `js/core` está documentada con
+  JSDoc en el código, sin sitio HTML (no hace falta para un repo de una persona).
+- **Explicación:** seis ADR y la línea base de rendimiento. El README raíz
+  conserva las explicaciones largas de rendimiento; moverlas aquí es trabajo
+  pendiente, no una promesa.

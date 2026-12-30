@@ -156,7 +156,8 @@ function bumpAppVersion(appChanged) {
   }
   const nextVersion = Math.max(...versions) + 1;
   const next = html.replace(APP_V_RE, (m, s1, v1, q1, s2, v2, q2) =>
-    s1 ? `${s1}${nextVersion}${q1}` : `${s2}${nextVersion}${q2}`);
+    s1 ? `${s1}${nextVersion}${q1}` : `${s2}${nextVersion}${q2}`
+  );
   fs.writeFileSync(HTML, next);
   return nextVersion;
 }
