@@ -3016,6 +3016,151 @@ function getBalanceCenter(out) {
   }
   return out.set(CONFIG.room?.figure?.x ?? 0, 1.9, CONFIG.room?.figure?.z ?? -4.8);
 }
+/* La balanza se inclina y se enciende una llama en el platillo de cada señal.
+   La malla dorada de la balanza (mesh_0_1) comparte triángulos con la espada:
+   se separan por posición en x, y solo la balanza gira alrededor del apoyo.
+   La estatua (mesh_0) no se mueve. Estados: 1 hawkish (izquierda baja, llama
+   izquierda), 2 dovish (derecha baja, llama derecha), 3 neutral (nivelada, ambas). */
+const BALANCE_PIVOT = new THREE.Vector3(-0.15, 0.97, 0.12);
+const BALANCE_PAN_L = new THREE.Vector3(-0.24, 0.666, 0.07);
+const BALANCE_PAN_R = new THREE.Vector3(-0.06, 0.666, 0.07);
+const BALANCE_TILT_RAD = 0.14;
+const BALANCE_SPLIT_X = 0.12;
+let methodDemoState = 0;
+let balanceTilt = null;
+
+/* Llama procedural: silueta de gota con lengua superior y núcleo más claro.
+   H (hawkish) en ámbar, D (dovish) en azul, en línea con los colores de las señales. */
+const FLAME_PALETTE = {
+  H: ['rgba(255,252,235,1)', 'rgba(255,214,120,0.95)', 'rgba(255,150,40,0.45)', 'rgba(255,110,20,0)'],
+  D: ['rgba(240,248,255,1)', 'rgba(150,196,255,0.95)', 'rgba(70,120,220,0.45)', 'rgba(40,80,190,0)'],
+};
+function makeFlameTexture(kind, core = false) {
+  const c = document.createElement('canvas');
+  c.width = 64; c.height = 96;
+  const g = c.getContext('2d');
+  const cx = 32;
+  const body = core ? 0.45 : 1;
+  const grd = g.createRadialGradient(cx, 66, 2, cx, 60, 44 * body);
+  const pal = FLAME_PALETTE[kind];
+  grd.addColorStop(0, pal[0]);
+  grd.addColorStop(0.3, pal[1]);
+  grd.addColorStop(0.65, pal[2]);
+  grd.addColorStop(1, pal[3]);
+  g.fillStyle = grd;
+  g.beginPath();
+  g.moveTo(cx, 6 * body + (1 - body) * 40);
+  g.bezierCurveTo(cx + 22 * body, 34, cx + 18 * body, 80, cx, 88);
+  g.bezierCurveTo(cx - 18 * body, 80, cx - 22 * body, 34, cx, 6 * body + (1 - body) * 40);
+  g.closePath();
+  g.fill();
+  const tex = new THREE.CanvasTexture(c);
+  tex.needsUpdate = true;
+  return tex;
+}
+
+/* Parte la geometría no indexada por el centroide de cada triángulo en x. */
+function splitGeometryByX(geometry, threshold) {
+  const src = geometry.index ? geometry.toNonIndexed() : geometry;
+  const names = ['position', 'normal', 'color'].filter((n) => src.attributes[n]);
+  const out = { scale: {}, sword: {} };
+  names.forEach((n) => { out.scale[n] = []; out.sword[n] = []; });
+  const px = src.attributes.position;
+  for (let i = 0; i < px.count; i += 3) {
+    const cx = (px.getX(i) + px.getX(i + 1) + px.getX(i + 2)) / 3;
+    const side = cx < threshold ? out.scale : out.sword;
+    for (let k = 0; k < 3; k++) {
+      names.forEach((n) => {
+        const a = src.attributes[n];
+        for (let c = 0; c < a.itemSize; c++) side[n].push(a.array[(i + k) * a.itemSize + c]);
+      });
+    }
+  }
+  const build = (side) => {
+    const g = new THREE.BufferGeometry();
+    names.forEach((n) => {
+      const a = src.attributes[n];
+      g.setAttribute(n, new THREE.Float32BufferAttribute(side[n], a.itemSize));
+    });
+    return g;
+  };
+  return { scale: build(out.scale), sword: build(out.sword) };
+}
+
+function setupBalanceTilt(root) {
+  const mesh = root.getObjectByName('mesh_0_1');
+  if (!mesh?.geometry?.attributes?.position) return null;
+  const parent = mesh.parent;
+  const { scale, sword } = splitGeometryByX(mesh.geometry, BALANCE_SPLIT_X);
+  const scaleMesh = new THREE.Mesh(scale, mesh.material);
+  const swordMesh = new THREE.Mesh(sword, mesh.material);
+  [scaleMesh, swordMesh].forEach((m) => {
+    m.position.copy(mesh.position);
+    m.quaternion.copy(mesh.quaternion);
+    m.scale.copy(mesh.scale);
+  });
+  parent.remove(mesh);
+  parent.add(swordMesh);
+  parent.add(scaleMesh);
+  const pivot = new THREE.Group();
+  pivot.position.copy(BALANCE_PIVOT);
+  parent.add(pivot);
+  pivot.attach(scaleMesh);
+  const mkFlame = (pan, kind) => {
+    const group = new THREE.Group();
+    group.position.copy(pan).sub(BALANCE_PIVOT).add(new THREE.Vector3(0, 0.11, 0));
+    pivot.add(group);
+    const layers = [
+      { tex: makeFlameTexture(kind, false), w: 0.16, h: 0.26, o: 0.55 },
+      { tex: makeFlameTexture(kind, true), w: 0.07, h: 0.12, o: 0.9 },
+    ].map((L) => {
+      const mat = new THREE.SpriteMaterial({
+        map: L.tex, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending,
+      });
+      const sp = new THREE.Sprite(mat);
+      sp.scale.set(L.w, L.h, 1);
+      sp.userData.base = { w: L.w, h: L.h, o: L.o };
+      group.add(sp);
+      return sp;
+    });
+    return { group, layers, phase: Math.random() * 10 };
+  };
+  return { pivot, flames: [mkFlame(BALANCE_PAN_L, 'H'), mkFlame(BALANCE_PAN_R, 'D')], angle: 0, vel: 0, last: performance.now() / 1000 };
+}
+
+function updateBalanceTilt() {
+  const rec = figureSystem?.figures?.get('balanza');
+  if (!rec?.root) return;
+  if (!balanceTilt) {
+    balanceTilt = setupBalanceTilt(rec.root);
+    if (!balanceTilt) return;
+  }
+  const now = performance.now() / 1000;
+  const dt = Math.min(0.05, Math.max(0, now - balanceTilt.last));
+  balanceTilt.last = now;
+  const s = methodDemoState;
+  const target = reduceMotion ? 0 : (s === 1 ? BALANCE_TILT_RAD : (s === 2 ? -BALANCE_TILT_RAD : 0));
+  /* Muelle críticamente amortiguado: arranca suave, frena sin rebotar. */
+  const k = 22, c = 2 * Math.sqrt(k);
+  balanceTilt.vel += (k * (target - balanceTilt.angle) - c * balanceTilt.vel) * dt;
+  balanceTilt.angle += balanceTilt.vel * dt;
+  balanceTilt.pivot.rotation.z = balanceTilt.angle;
+  const lit = [s === 1 || s === 3 ? 1 : 0, s === 2 || s === 3 ? 1 : 0];
+  balanceTilt.flames.forEach((f, i) => {
+    const t = now + f.phase;
+    const sway = Math.sin(t * 3.1) * 0.012 + Math.sin(t * 7.3) * 0.006;
+    const flick = 0.9 + 0.1 * Math.sin(t * 11.7) + 0.05 * Math.sin(t * 23.1);
+    f.layers.forEach((sp, j) => {
+      const b = sp.userData.base;
+      const grow = 1 + 0.06 * Math.sin(t * 9 + j) ;
+      sp.scale.set(b.w * grow, b.h * (1 + 0.1 * Math.sin(t * 8.1 + j)), 1);
+      sp.position.set(sway * (j ? 0.6 : 1), 0.02 * j, 0);
+      const target2 = lit[i] * b.o * flick;
+      sp.material.opacity += (target2 - sp.material.opacity) * 0.15;
+    });
+  });
+}
+
 function getMethodHold() {
   return reduceMotion ? 0
     : THREE.MathUtils.smoothstep(bridgeTSm, 0.84, 0.95) * (1 - THREE.MathUtils.smoothstep(methodT, 0.9, 1));
@@ -5132,6 +5277,7 @@ if (figureSystem) {
 function renderScene(now) {
 if (renderer && curtainUp) {
   renderer.render(scene, camera);
+  updateBalanceTilt();
   /* Decisión cada ~90 frames, sobre el tiempo de frame REAL (se muestrea
      al inicio de animate, no alrededor del render: ver el comentario de
      ahí). Solo con la cortina ya abajo y no en headless: el harness de
@@ -5941,6 +6087,8 @@ objTimeline
     current = state;
     frame.classList.remove('s0', 's1', 's2', 's3');
     frame.classList.add(`s${state}`);
+    methodDemoState = state;
+    if (wrap) wrap.dataset.state = String(state);
     caption.textContent = captions[state];
     steps.forEach((btn, i) => {
       if (i === state) btn.setAttribute('aria-current', 'step');
