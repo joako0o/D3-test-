@@ -108,7 +108,11 @@ test('profile dialog exposes six comparable FASE_2 axes, a separate residual, an
     assert.match(otherDetails.textContent, /no se suman como un solo eje/i);
     assert.ok(document.getElementById('voiceProfileSubtitle').textContent.includes('muestra curada visible'));
     assert.match(document.getElementById('voiceProfileSource').href, /^https:\/\/www\.bcentral\.cl\//);
-    assert.equal(document.getElementById('voiceProfileSource').hidden, false, 'la fuente oficial queda como la acción de la evidencia');
+    assert.equal(
+      document.getElementById('voiceProfileSource').hidden,
+      false,
+      'la fuente oficial queda como la acción de la evidencia'
+    );
   } finally {
     restoreGlobals(previous);
     window.close();

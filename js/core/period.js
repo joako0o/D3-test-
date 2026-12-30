@@ -22,10 +22,8 @@ export const PERIOD_YEAR_COUNT = PERIOD_YEARS.length;
 /* Años desde el inicio hasta el final; se usa para normalizar 0..1. */
 export const PERIOD_SPAN = PERIOD_END - PERIOD_START;
 
-/* Etiqueta corta ("2005–2015") y con años ("11 años"). */
+/* Etiqueta corta ("2005–2015") para el copy. */
 export const PERIOD_LABEL = `${PERIOD_START}\u2013${PERIOD_END}`;
-export const PERIOD_LABEL_PLAIN = `${PERIOD_START}-${PERIOD_END}`;
-export const PERIOD_YEAR_WORD = PERIOD_YEAR_COUNT === 1 ? 'año' : 'años';
 
 export const inPeriod = (year) =>
   Number.isFinite(year) && year >= PERIOD_START && year <= PERIOD_END;

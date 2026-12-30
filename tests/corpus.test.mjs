@@ -602,4 +602,3 @@ test('wrapQuote no anida comillas dobles y el comunicado se cita sin envolver', 
   assert.equal(isComunicado({ text: comunicado }), true);
   assert.equal(isComunicado({ text: 'El Consejo acordó' }), false);
 });
-

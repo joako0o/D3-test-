@@ -56,7 +56,7 @@ export function getViewportSnapshot() {
   return snapshot;
 }
 
-export function invalidateViewportSnapshot() {
+function invalidateViewportSnapshot() {
   snapshot = null;
 }
 

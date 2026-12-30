@@ -6,7 +6,21 @@
 #      `workflows`; por eso se entrega aquí y no en su sitio final).
 #   2. Commit a main. A partir de ahí corre en cada push a main y en cada PR.
 #
-# Qué hace: npm ci → lint → format:check → tests → check (build + smoke).
+# Qué hace, en orden (fail fast: lo barato primero):
+#   npm ci → verify → tests → check
+#
+#   verify = lint + format:check + types + deps + cpd + knip + health + size
+#            + docs --check. Son segundos y no necesitan navegador: si algo de
+#            esto está mal, no tiene sentido gastar minutos en el resto.
+#   tests  = datos (Python unittest) + unidad (node:test).
+#   check  = los derivados (css/bundle.css, js/app.js, quotes.min.js) al día
+#            con sus fuentes y el sitio arrancando en jsdom sin errores.
+#
+# Lo que NO corre aquí (y por qué):
+#   · npm run lh / perf / shots / hero:check: necesitan navegador y, en el
+#     runner, una GPU de software. Se corren a mano antes de publicar; sus
+#     números viven en docs/rendimiento/linea-base.md.
+#   · test:browser: necesita Chrome; se corre aparte con `npm run test:browser`.
 name: CI
 
 on:
@@ -28,17 +42,23 @@ jobs:
       - name: Dependencias
         run: npm ci
 
-      - name: Lint
-        run: npm run lint
-
-      - name: Formato
-        run: npm run format:check
+      # Todo lo automático que no necesita navegador. Un solo paso para que el
+      # log diga exactamente cuál falló (cada script imprime su propio informe).
+      - name: Verificaciones estáticas
+        run: npm run verify
 
       - name: Tests unitarios
         run: npm test
 
-      # Verifica que los derivados (css/bundle.css, js/app.js, quotes.min.js)
-      # están al día con sus fuentes y que el sitio arranca en jsdom sin
-      # errores. Es la red completa: build + humo.
       - name: Build + smoke test
         run: npm run check
+
+      # La referencia de scripts y los enlaces relativos ya se comprueban en
+      # `verify` (docs --check); este paso solo deja el índice a la vista.
+      - name: Resumen
+        if: always()
+        run: |
+          echo "### Documentación" >> "$GITHUB_STEP_SUMMARY"
+          echo "· Índice: docs/README.md" >> "$GITHUB_STEP_SUMMARY"
+          echo "· Línea base: docs/rendimiento/linea-base.md" >> "$GITHUB_STEP_SUMMARY"
+          echo "· Scripts: docs/referencia/scripts.md (generado)" >> "$GITHUB_STEP_SUMMARY"

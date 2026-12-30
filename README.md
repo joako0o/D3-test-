@@ -26,10 +26,24 @@ npm run perf:early   # aísla el coste del TRAMO INICIAL apagando un sospechoso 
 npm run perf:ambient # comprueba que el halo dorado se pinta igual que antes
 npm run perf:willchange # comprueba que el halo no deja una capa de GPU retenida
 npm run lh           # Lighthouse real contra el sitio: puntaje y auditorías que restan
-npm run lint         # ESLint sobre el código propio: variables sin definir, imports sin usar…
-npm run format:check # Prettier sobre scripts/, tools/ y los JSON (format → los reescribe)
 npm test             # tests unitarios (node:test): período, taxonomía, eje de citas
+
+# Verificaciones que no necesitan navegador (segundos):
+npm run verify       # todas las de abajo, en orden; es la que tiene que estar en verde
+npm run lint         # ESLint: variables sin definir, imports sin usar, código inalcanzable…
+npm run format:check # Prettier sobre scripts/, tools/ y los JSON (format → los reescribe)
+npm run types        # TypeScript en modo checkJs sobre core/, sections/ y scene/
+npm run deps         # arquitectura: ciclos, core→sections, nada importa legacy/ ni vendor/
+npm run cpd          # duplicación con techo (jscpd)
+npm run knip         # archivos, exports y dependencias sin usar
+npm run health       # tamaño de funciones contra code-health-baseline.json
+npm run size         # peso de lo publicado contra budgets.json
+npm run docs         # regenera docs/referencia/scripts.md y verifica enlaces relativos
 ```
+
+La referencia de cada script, con qué hace y qué no, está generada en
+[`docs/referencia/scripts.md`](docs/referencia/scripts.md). El índice de la
+documentación (qué leer y en qué orden) está en [`docs/README.md`](docs/README.md).
 
 La integración continua está lista para activar: `docs/ci-github-actions.yml`
 es el workflow completo (corre `npm ci`, lint, formato, tests, build y
@@ -58,6 +72,32 @@ y fuentes son lo que hay en el repo: se publica tal cual.
   `tools/` y los JSON. Los fuentes de `js/` y `css/` están excluidos a
   propósito: tienen comentarios alineados a mano y un reformateo masivo solo
   ensuciaría el historial. `.editorconfig` fija sangría/EOL para cualquier editor.
+- **Tipos** (`npm run types`, `tsconfig.json`): `tsc` en modo `allowJs` +
+  `checkJs` sobre `js/core/`, `js/sections/` y `js/scene/`. No hay archivos
+  `.ts`: los tipos se escriben en JSDoc donde importan y el código sigue
+  ejecutándose igual. Los globales de vendor y de `window` se declaran en
+  `js/types/globals.d.ts`. Ver [ADR 0006](docs/decisiones/0006-jsdoc-y-checkjs.md).
+- **Arquitectura** (`npm run deps`, `.dependency-cruiser.cjs`): las reglas que
+  el README cuenta en prosa, ejecutables — sin ciclos, `core/` no importa
+  `sections/` ni `scene/`, una sección no importa `main.js` ni `three`, nada
+  importa `legacy/`, y `vendor/` no se importa como módulo.
+- **Código muerto y duplicación** (`npm run knip`, `npm run cpd`): knip busca
+  archivos, exports y dependencias que nadie usa; jscpd mide duplicación con un
+  techo. `legacy/` queda fuera de knip a propósito (es un aparcamiento
+  declarado, no un olvido).
+- **Presupuestos** (`npm run size`, `npm run health`): `budgets.json` pone techo
+  al peso de lo publicado (gzip para texto, crudo para glifos/GLB) y
+  `code-health-baseline.json` al tamaño de las funciones (120 líneas; las seis
+  excepciones actuales están listadas con su número). Los dos fallan el build
+  cuando empeoran. Regla: **si un cambio necesita más presupuesto, se discute
+  qué se saca, no cuánto se sube el número.** Ver
+  [ADR 0005](docs/decisiones/0005-presupuestos-medidos.md).
+- **Documentación** (`npm run docs`, `docs/`): `docs/README.md` es el índice;
+  `docs/referencia/scripts.md` se genera desde `package.json` (no se escribe a
+  mano); `docs/decisiones/` guarda los ADR —contexto, decisión, alternativas y
+  consecuencias—; `docs/rendimiento/` guarda el método y la línea base con
+  fecha. `npm run docs -- --check` falla si la referencia quedó vieja o si un
+  enlace relativo apunta a un archivo que no existe.
 - **Lighthouse** (`npm run lh`, o Chrome → F12 → pestaña *Lighthouse*): la
   referencia es accesibilidad 100 · buenas prácticas 100 · SEO 100.
   `npm run lh` corre el Lighthouse de verdad e imprime las cinco métricas que
@@ -70,6 +110,11 @@ y fuentes son lo que hay en el repo: se publica tal cual.
   aquí es un SUELO, no el de producción. Lo que sí se transfiere tal cual es
   el diagnóstico —qué archivo pesa de más, qué bloquea el render, qué fuente
   es el LCP—, porque eso es propiedad del código y no de la GPU.
+- **Investigación previa** (`docs/INVESTIGACION_CALIDAD_Y_RENDIMIENTO.md`):
+  qué se sabe hoy de código limpio, funciones, documentación y rendimiento web,
+  qué herramientas existen, cuáles le sirven a este repo y en qué orden, con el
+  diagnóstico medido (tamaño de funciones, peso real servido, código muerto) y
+  una tabla de presupuestos propuesta. Se lee antes de abrir un frente nuevo.
 - **SEO**: `robots.txt`, Open Graph + Twitter Card y datos estructurados
   JSON-LD (`WebPage` + `Dataset`) en `index.html`. La pieza es un laboratorio
   sin URL pública todavía: no lleva `<link rel=canonical>`, `og:url`, `og:image`
@@ -147,6 +192,7 @@ Cinco capas. La regla es que cada una solo puede depender de las de arriba.
 │   │   ├── act-browser.js      · "Navegador de actas"
 │   │   ├── voice-explorer.js   · "Las voces" — directorio editorial
 │   │   └── timeline.js         · "Orientación por año" (D3, serie del corpus)
+│   ├── types/globals.d.ts    · declaraciones para `npm run types` (vendor clásico, window.QUOTES/CORPUS)
 │   ├── lib/three/            · Three.js r160 + addons (GLTF+Draco, BufferGeometryUtils, RoomEnvironment)
 │   ├── vendor/               · GSAP, ScrollTrigger, SplitText, CustomEase, D3, Lenis, Draco
 │   └── legacy/               · código no importado hoy (p. ej. dissolve.js), se conserva para retomar
@@ -172,7 +218,7 @@ Cinco capas. La regla es que cada una solo puede depender de las de arriba.
 │   └── screenshots/
 │       ├── capture.mjs     `npm run shots`
 │       └── hero-check.mjs  `npm run hero:check`
-├── figures/                balanza.glb (177 KB) · soporte.glb (28 KB) · README.md
+├── figures/                balanza_v2.glb (149 KB) · soporte_v2.glb (17 KB) · README.md
 ├── monedav7-draco.glb      696 KB · la moneda (canto estriado realista; se carga en el hero)
 ├── Puerta_bcch_v3.glb      282 KB · la puerta BCCh que se carga hoy: hojas separadas
 │                           (Puerta_Izquierda/Derecha). OJO: main.js NO usa el GLB tal
@@ -187,9 +233,25 @@ Cinco capas. La regla es que cada una solo puede depender de las de arriba.
 │                           plana, apertura por URL, corte en planta (ver cabecera)
 ├── og-image.jpg             imagen para las tarjetas de redes (se usará al publicar)
 ├── servidor.bat             doble clic para `python -m http.server` en Windows
+├── tsconfig.json            `npm run types`: checkJs sobre core/, sections/ y scene/
+├── budgets.json             techos de peso (`npm run size`)
+├── code-health-baseline.json  excepciones de tamaño de función (`npm run health`)
+├── knip.config.js           qué es entrada y qué se ignora (`npm run knip`)
+├── .dependency-cruiser.cjs  reglas de arquitectura ejecutables (`npm run deps`)
+├── .jscpd.json              duplicación: alcance y techo (`npm run cpd`)
 └── docs/
-    ├── NARRATIVA.md          el arco narrativo: qué cuenta hoy y qué debería contar
-    └── PLAN_NIVEL_PREMIUM.md hoja de ruta "nivel pagado" (fases hechas y pendientes)
+    ├── README.md            ÍNDICE: qué documento responde qué pregunta
+    ├── como-trabajar.md     how-to: añadir sección, medir, publicar, verificar
+    ├── NARRATIVA.md         el arco narrativo: qué cuenta hoy y qué debería contar
+    ├── PLAN_NIVEL_PREMIUM.md hoja de ruta "nivel pagado" (fases hechas y pendientes)
+    ├── ci-github-actions.yml workflow de CI listo para copiar a .github/workflows/
+    ├── decisiones/          ADR 0001–0006: el porqué de cada decisión estructural
+    ├── rendimiento/
+    │   ├── metodo.md        qué se mide, con qué, y qué NO se puede afirmar
+    │   └── linea-base.md    los números, con fecha, comando y commit
+    ├── referencia/scripts.md  GENERADO desde package.json (`npm run docs`)
+    └── INVESTIGACION_CALIDAD_Y_RENDIMIENTO.md
+                              informe previo: herramientas, criterios medibles y plan
 ```
 
 > **Lo que ya no está (limpieza 2026-09-05).** Se retiraron del árbol las
@@ -245,8 +307,10 @@ Se resuelven contra dos bases distintas y no hay forma de saberlo mirando:
 
 - Los `import` de `js/main.js` se resuelven contra **`js/`**, y dentro de cada
   carpeta contra el archivo (`./core/config.js`, `./scene/figures.js`, …).
-- El `importmap` apunta a **`js/lib/three/`**; los GLB, el decodificador Draco y
-  las figuras se resuelven contra **`index.html`** (raíz: `figures/soporte.glb`).
+- El `importmap` apunta las dependencias de `three` en el visor de diagnóstico
+  (`tools/door-diag.html`); en el sitio, los GLB, el decodificador Draco y
+  las figuras se resuelven contra **`index.html`** (raíz: `figures/soporte.glb`),
+  y `three` lo resuelve el bundle desde `node_modules/`.
 - El CSS se resuelve contra **la hoja**, por eso `fonts.css` dice `../fonts/`.
 
 ### Deuda estructural (medida, no impresiones)
@@ -260,6 +324,7 @@ Dónde estaba el proyecto y dónde está ahora:
 | Una función hace demasiado | `animate()` = 485 líneas | `animate()` = **19 líneas** (orquestador); 17 funciones `update*`/`renderScene` con el orden documentado |
 | Secciones que no pertenecen ahí | 5 secciones dentro de `main.js` = **1.392 líneas** | **0** |
 | El archivo base del CSS es el que más pisa | `00-tokens-base.css`: **42 `!important`** de los 68 | igual, sin tocar |
+| Funciones que hacen demasiado | `animate()` = 485 líneas | **6 por encima de 120**, declaradas una por una en `code-health-baseline.json` (la mayor, `updateDoor`, 383) |
 
 > Desde el paso 2, `main.js` volvió a crecer (3.395 → 4.285) con la puerta BCCh
 > (`Puerta_bcch_v3.glb`, con hojas y bisagras propias, + la hoja procedural de

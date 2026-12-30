@@ -109,7 +109,9 @@ export const HERO = {
    relativa), así que el encuadre de la estatua no cambia: 4,3 unidades de
    la cámara a la figura, igual que antes. De ahí que estos cinco números
    salgan de una sola constante: movida la cámara, se mueven juntos. */
-export const ROOM_Z = -2.0;
+/* Interno: lo consume este archivo para derivar ROOM_FIGURE_Z y la cámara
+   de la sala. No hace falta exportarlo. */
+const ROOM_Z = -2.0;
 export const ROOM_FIGURE_Z = ROOM_Z - 4.3;
 
 /* ────────────────────────────────

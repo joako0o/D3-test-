@@ -18,7 +18,7 @@
  */
 /* Misma URL (query incluida) que en main.js: con specifiers distintos el
    navegador instancia DOS módulos viewport.js, cada uno con su snapshot. */
-import { getViewportSize } from '../core/viewport.js?v=2';
+import { getViewportSize } from '../core/viewport.js';
 import { PERIOD_START, PERIOD_END, PERIOD_DATE_START, PERIOD_DATE_END } from '../core/period.js';
 import { corpusYears, corpusSummary, corpusAnalyzableTotal } from '../core/utils.js';
 
@@ -155,13 +155,338 @@ const SERIES_COPY = {
   note: getTimelineNote,
 };
 
+/* ── Piezas del dibujo ─────────────────────────────────────────────────
+ * `initTimeline` monta y `buildTimeline` dibuja; cada paso del dibujo vive
+ * aquí, con nombre. La razón es la de siempre: una función que hace 250
+ * líneas no se puede revisar, y este gráfico se reconstruye en cada resize.
+ * El ORDEN de las llamadas es parte del contrato visual (lo último que se
+ * añade queda encima), así que `buildTimeline` lo lee de arriba abajo.
+ */
+
+/* Layout del SVG: tamaño, márgenes y área útil. En pantallas bajas se
+   recorta el alto y se aprietan los márgenes; el porqué está medido en la
+   auditoría móvil del README. */
+function getTimelineLayout(vp) {
+  const shortViewport = vp.height < 620;
+  const width = Math.min(1060, vp.width - 40);
+  const height = shortViewport ? Math.max(230, Math.min(300, vp.height - 132)) : 320;
+  const margin = shortViewport
+    ? { top: 24, right: 18, bottom: 44, left: 46 }
+    : { top: 40, right: 30, bottom: 60, left: 56 };
+  return {
+    shortViewport,
+    width,
+    height,
+    margin,
+    innerW: width - margin.left - margin.right,
+    innerH: height - margin.top - margin.bottom,
+  };
+}
+
+/* Escala X de tiempo y escala Y ajustada al rango REAL de la serie que se
+   dibuja. El corpus vive en ±0,25 (mayormente neutral) y antes se dibujaba
+   sobre ±1, así que parecía una línea muerta. */
+function createTimelineScales(series, innerW, innerH) {
+  const x = d3.scaleTime().domain([PERIOD_DATE_START, PERIOD_DATE_END]).range([0, innerW]);
+  const extent = d3.max(series, (row) => Math.abs(row.value)) || 0.1;
+  const y = d3.scaleLinear().domain([-extent, extent]).nice(5).range([innerH, 0]);
+  return { x, y };
+}
+
+function drawTimelineAxes(g, x, y, width, innerH, decimals) {
+  g.append('g')
+    .attr('transform', `translate(0,${innerH})`)
+    .call(d3.axisBottom(x)
+      .ticks(d3.timeYear.every(width < 520 ? 4 : 2))
+      .tickFormat(d3.timeFormat('%Y')))
+    .selectAll('text').style('fill', '#e8ecf5').style('font-size', 'clamp(14px, 1.25vw, 16px)');
+  g.selectAll('.domain, .tick line').style('stroke', 'rgba(255,255,255,0.12)');
+
+  g.append('g')
+    .call(d3.axisLeft(y).ticks(4).tickFormat((d) => {
+      if (Math.abs(d) < 1e-9) return '0';
+      const value = decimals === 2 ? d3.format('.2f')(Math.abs(d)) : d3.format('.1f')(Math.abs(d));
+      return `${d > 0 ? '+' : '−'}${value}`;
+    }))
+    .selectAll('text').style('fill', '#e8ecf5').style('font-size', 'clamp(13px, 1.15vw, 15px)');
+  g.selectAll('.domain').style('stroke', 'none');
+  g.selectAll('.tick line').style('stroke', 'rgba(255,255,255,0.06)');
+}
+
+/* Línea discontinua del cero: separa hawkish de dovish. */
+function drawZeroLine(g, y, innerW) {
+  g.append('line')
+    .attr('x1', 0).attr('x2', innerW)
+    .attr('y1', y(0)).attr('y2', y(0))
+    .style('stroke', 'rgba(255,255,255,0.15)')
+    .style('stroke-dasharray', '4,4');
+}
+
+/* Degradado azul → oro → azul del trazo. Devuelve el id para el `stroke`. */
+function drawSeriesGradient(svg) {
+  const gradientId = 'lineGrad';
+  const gradient = svg.append('defs').append('linearGradient')
+    .attr('id', gradientId).attr('x1', '0%').attr('x2', '100%');
+  gradient.append('stop').attr('offset', '0%').attr('stop-color', '#8ab4f8');
+  gradient.append('stop').attr('offset', '50%').attr('stop-color', '#ffd76a');
+  gradient.append('stop').attr('offset', '100%').attr('stop-color', '#8ab4f8');
+  return gradientId;
+}
+
+/* Trazo de la serie, con un punto por año; los años sin muestra dejan hueco
+   (`defined`). Se dibuja completo y se revela con el dashoffset del scroll. */
+function drawSeriesLine(g, fullTimeline, x, y, gradientId) {
+  const line = d3.line()
+    .defined((d) => d.value !== null)
+    .x((d) => x(d.date))
+    .y((d) => y(d.value))
+    .curve(d3.curveLinear);
+  const path = g.append('path')
+    .datum(fullTimeline)
+    .attr('fill', 'none')
+    .attr('stroke', `url(#${gradientId})`)
+    .attr('stroke-width', 2.5)
+    .attr('d', line);
+  const totalLen = path.node().getTotalLength();
+  path.attr('stroke-dasharray', totalLen).attr('stroke-dashoffset', totalLen);
+  return { path, totalLen };
+}
+
+/* La chispa que recorre la curva: halo, núcleo y el año flotante. */
+function drawSpark(g) {
+  const spark = g.append('g')
+    .attr('class', 'timeline-spark')
+    .attr('opacity', 0)
+    .attr('aria-hidden', 'true');
+  spark.append('circle').attr('class', 'timeline-spark-halo').attr('r', 9);
+  spark.append('circle').attr('class', 'timeline-spark-core').attr('r', 3.2);
+  const sparkYear = g.append('text')
+    .attr('class', 'timeline-spark-year')
+    .attr('text-anchor', 'middle')
+    .attr('aria-hidden', 'true');
+  return { spark, sparkYear };
+}
+
+/* Peine de reuniones: una marca por cada una de las 132 reuniones, repartida
+   en el tramo de su año. Es la densidad real del corpus, no decoración. */
+function getMeetingTicks(series, x, innerW) {
+  const meetingData = [];
+  series.forEach((row) => {
+    const cx = x(row.date);
+    const half = innerW / (2 * Math.max(1, series.length - 1));
+    const count = Math.max(0, Number(row.reuniones) || 0);
+    for (let k = 0; k < count; k += 1) {
+      meetingData.push({ cx: cx - half + ((k + 0.5) / count) * 2 * half });
+    }
+  });
+  return meetingData;
+}
+
+function drawMeetingTicks(g, meetingData, innerH) {
+  return g.append('g')
+    .attr('class', 'timeline-meetings')
+    .attr('aria-hidden', 'true')
+    .selectAll('line')
+    .data(meetingData)
+    .enter()
+    .append('line')
+    .attr('x1', (d) => d.cx).attr('x2', (d) => d.cx)
+    .attr('y1', innerH - 8).attr('y2', innerH - 2)
+    .style('stroke', 'rgba(255,255,255,0.13)')
+    .style('stroke-width', 1.5);
+}
+
+const toneColor = (d) => d.value > 0 ? '#ffd76a' : d.value < 0 ? '#8ab4f8' : '#cfd6e4';
+
+/* Puntos anuales: atenidos hasta que la chispa los alcanza, para que el
+   gráfico se CONSTRUYA con el scroll en vez de estar montado debajo. */
+function drawSeriesPoints(g, series, x, y) {
+  return g.append('g').attr('class', 'timeline-points')
+    .selectAll('circle')
+    .data(series)
+    .enter()
+    .append('circle')
+    .attr('class', 'timeline-point')
+    .attr('cx', (d) => x(d.date))
+    .attr('cy', (d) => y(d.value))
+    .attr('r', 4)
+    .style('fill', toneColor)
+    .style('stroke', '#0a0e1a')
+    .style('stroke-width', 2)
+    .style('opacity', 0.16);
+}
+
+/* Accesibilidad y teclado de los puntos. El nombre accesible y el <title>
+   salen de la MISMA cadena: si divergen, Lighthouse marca los once años como
+   label-content-name-mismatch. */
+function annotateSeriesPoints(points, rows, selectedYear) {
+  const yearButtons = points.nodes();
+  yearButtons.forEach((point, index) => {
+    point.setAttribute('role', 'button');
+    point.setAttribute('tabindex', index === 0 ? '0' : '-1');
+    point.setAttribute('aria-pressed', index === 0 ? 'true' : 'false');
+    point.setAttribute('aria-label', annualPointLabel(point.__data__));
+  });
+  bindAnnualPointInteractions(yearButtons, rows, (row) => renderAnnualDetail(document, row), selectedYear);
+  points.append('title').text(annualPointLabel);
+}
+
+/* Valores sobre cada punto. En pantallas estrechas solo se rotula un año de
+   cada dos: 11 etiquetas de 5 caracteres no caben en 300 px y se pisaban. */
+function drawValueLabels(g, series, x, y, decimals, width) {
+  const labelEvery = width < 520 ? 2 : 1;
+  return g.append('g').attr('class', 'timeline-values')
+    .selectAll('text')
+    .data(series.filter((_, index) => index % labelEvery === 0))
+    .enter()
+    .append('text')
+    .attr('x', (d) => x(d.date))
+    .attr('y', (d) => y(d.value) + (d.value >= 0 ? -10 : 16))
+    .attr('text-anchor', 'middle')
+    .style('fill', 'rgba(232,236,245,0.62)')
+    .style('font', '600 10px var(--font-body)')
+    .style('font-variant-numeric', 'tabular-nums')
+    .style('opacity', 0.08)
+    .text((d) => `${d.value >= 0 ? '+' : '−'}${Math.abs(d.value).toFixed(decimals).replace('.', ',')}`);
+}
+
+/* Rótulos de dirección, al extremo DERECHO: a la izquierda chocaban con el
+   primer tick del eje; abajo, con el peine de reuniones (auditoría móvil). */
+function drawDirectionLabels(g, innerW, innerH) {
+  g.append('text')
+    .attr('class', 'timeline-direction timeline-direction--high')
+    .attr('x', innerW).attr('y', 12).attr('text-anchor', 'end')
+    .text('Hawkish · señal restrictiva +');
+  g.append('text')
+    .attr('class', 'timeline-direction timeline-direction--low')
+    .attr('x', innerW).attr('y', innerH + 26).attr('text-anchor', 'end')
+    .text('Dovish · señal expansiva −');
+}
+
+/* Año que marca la chispa: el último punto anual ALCANZADO por ella, no una
+   interpolación por posición (los datos van a julio y el eje sobra por los
+   extremos, así que x/innerW desalineaba el rótulo). */
+function getSparkYear(tipX, series, x, fallbackYear) {
+  let year = fallbackYear;
+  let value = 0;
+  for (let i = 0; i < series.length; i += 1) {
+    if (tipX >= x(series[i].date) - 0.5) {
+      year = series[i].year;
+      value = series[i].value;
+    } else break;
+  }
+  return { year, value };
+}
+
+/* El frame de scroll: mueve el dashoffset, la chispa, el año flotante y
+   enciende lo que la chispa ya pasó. Todo sale de un único `progress`. */
+function createTimelineRender(scene) {
+  return (progress) => {
+    if (!scene.path) return;
+    const clamped = Math.max(0, Math.min(1, progress));
+    const drawn = clamped * scene.totalLen;
+    scene.path.attr('stroke-dashoffset', scene.totalLen - drawn);
+    const tip = scene.path.node().getPointAtLength(drawn);
+    const tipX = tip.x;
+    scene.spark
+      .attr('transform', `translate(${tip.x},${tip.y})`)
+      .attr('opacity', clamped > 0.004 ? 1 : 0);
+    const { year, value } = getSparkYear(tipX, scene.series, scene.x, PERIOD_START);
+    scene.sparkYear
+      .attr('x', Math.max(16, Math.min(scene.innerW - 16, tipX)))
+      .attr('y', value >= 0
+        ? Math.min(scene.innerH - 14, tip.y + 24)
+        : Math.max(14, tip.y - 22))
+      .text(String(year));
+    const lit = (cx) => cx <= tipX + 0.5;
+    scene.points.style('opacity', (d) => (lit(scene.x(d.date)) ? 0.95 : 0.16));
+    scene.valueLabels.style('opacity', (d) => (lit(scene.x(d.date)) ? 1 : 0.08));
+    scene.meetingTicks.style('stroke', (d) =>
+      (lit(d.cx) ? 'rgba(255,215,106,0.75)' : 'rgba(255,255,255,0.13)'));
+  };
+}
+
+/* Dibuja (o redibuja) el gráfico entero dentro de #timelineContainer.
+ * Se llama al entrar en Resultados (`once`), al redimensionar y en el
+ * refresh de ScrollTrigger. El estado que sobrevive entre llamadas va en
+ * `state`; lo demás se reconstruye desde cero, como antes. */
+function buildTimeline(ctx) {
+  const { state } = ctx;
+  const container = document.getElementById('timelineContainer');
+  if (!container) return;
+  const selectedYear = ctx.yearSelect?.value || String(PERIOD_START);
+
+  if (state.built) d3.select(container).selectAll('*').remove();
+  state.built = true;
+  const layout = getTimelineLayout(getViewportSize());
+  const { width, height, margin, innerW, innerH } = layout;
+
+  const series = ctx.corpusSeries;
+  const byYearSeries = new Map(series.map((row) => [row.year, row]));
+  const copy = SERIES_COPY;
+
+  if (ctx.noteEl) ctx.noteEl.innerHTML = copy.note(corpusSummary());
+  if (ctx.timelineDetail) {
+    ctx.timelineDetail.setAttribute('aria-describedby', 'timelineSelectedSummary timelineCompositionText');
+  }
+
+  const svg = d3.select(container)
+    .append('svg')
+    .attr('width', width)
+    .attr('height', height)
+    .attr('viewBox', `0 0 ${width} ${height}`)
+    .attr('role', 'group')
+    .attr('aria-label', copy.aria)
+    .attr('aria-describedby', 'timelineNote')
+    .style('max-width', '100%')
+    .style('height', 'auto');
+
+  const g = svg.append('g').attr('transform', `translate(${margin.left},${margin.top})`);
+  const { x, y } = createTimelineScales(series, innerW, innerH);
+  const decimals = 2;
+
+  drawTimelineAxes(g, x, y, width, innerH, decimals);
+  drawZeroLine(g, y, innerW);
+  const gradientId = drawSeriesGradient(svg);
+
+  const fullTimeline = ctx.years.map((year) => {
+    const row = byYearSeries.get(year);
+    return row || { year, date: new Date(year, 6, 1), value: null, hasSample: false };
+  });
+  const { path, totalLen } = drawSeriesLine(g, fullTimeline, x, y, gradientId);
+  state.path = path;
+  state.totalLen = totalLen;
+
+  const { spark, sparkYear } = drawSpark(g);
+  const meetingTicks = drawMeetingTicks(g, getMeetingTicks(series, x, innerW), innerH);
+  const points = drawSeriesPoints(g, series, x, y);
+  annotateSeriesPoints(points, series, selectedYear);
+  const valueLabels = drawValueLabels(g, series, x, y, decimals, width);
+  drawDirectionLabels(g, innerW, innerH);
+
+  gsap.to(container, { opacity: 1, duration: 0.3 });
+  state.render = createTimelineRender({
+    path, totalLen, series, x, innerW, innerH, spark, sparkYear, points, valueLabels, meetingTicks,
+  });
+
+  ctx.syncPinHeight();
+  if (!state.pinRefreshScheduled) {
+    state.pinRefreshScheduled = true;
+    requestAnimationFrame(() => {
+      state.pinRefreshScheduled = false;
+      ScrollTrigger.refresh();
+    });
+  }
+}
+
 export function initTimeline() {
-  const timelineTitle = document.querySelector('[data-timeline-title]');
+  const timelineTitle = /** @type {HTMLElement|null} */ (document.querySelector('[data-timeline-title]'));
   const resultsTimeline = document.getElementById('stageTimeline');
-  const pinWrapper = document.querySelector('.timeline-pin-wrapper');
+  const pinWrapper = /** @type {HTMLElement|null} */ (document.querySelector('.timeline-pin-wrapper'));
   if (!resultsTimeline || !pinWrapper || !timelineTitle) return;
 
   const syncTimelinePinHeight = () => {
+    /** @type {(HTMLElement|null)[]} */
     const contentBlocks = [
       timelineTitle,
       document.getElementById('timelineNote'),
@@ -170,7 +495,7 @@ export function initTimeline() {
       document.getElementById('timelineDetail'),
     ];
     const contentHeight = contentBlocks
-      .filter(Boolean)
+      .filter((element) => element !== null)
       .reduce((total, element) => total + element.getBoundingClientRect().height, 0);
     pinWrapper.style.minHeight = `${Math.max(window.innerHeight, contentHeight + window.innerHeight * 0.16)}px`;
   };
@@ -206,291 +531,51 @@ export function initTimeline() {
       reuniones: row.reuniones,
     }));
   const timelineDetail = document.getElementById('timelineDetail');
-  const yearSelect = document.getElementById('timelineYearSelect');
-  const timelineRows = corpusSeries;
+  const yearSelect = /** @type {HTMLSelectElement|null} */ (document.getElementById('timelineYearSelect'));
   if (yearSelect) {
     yearSelect.innerHTML = '';
-    timelineRows.forEach((row) => {
+    corpusSeries.forEach((row) => {
       const option = document.createElement('option');
       option.value = String(row.year);
       option.textContent = String(row.year);
       yearSelect.appendChild(option);
     });
   }
-  renderAnnualDetail(document, timelineRows.find((row) => row.year === PERIOD_START));
-  let timelineBuilt = false;
-  let timelinePath = null;
-  let timelineTotalLen = 0;
-  let render = () => {};
-  let pinRefreshScheduled = false;
+  renderAnnualDetail(document, corpusSeries.find((row) => row.year === PERIOD_START));
 
-  function buildTimeline() {
-    const container = document.getElementById('timelineContainer');
-    if (!container) return;
-    const selectedYear = yearSelect?.value || String(PERIOD_START);
-
-    if (timelineBuilt) d3.select(container).selectAll('*').remove();
-    timelineBuilt = true;
-    const vp = getViewportSize();
-    const shortViewport = vp.height < 620;
-    const width = Math.min(1060, vp.width - 40);
-    const height = shortViewport
-      ? Math.max(230, Math.min(300, vp.height - 132))
-      : 320;
-    const margin = shortViewport
-      ? { top: 24, right: 18, bottom: 44, left: 46 }
-      : { top: 40, right: 30, bottom: 60, left: 56 };
-    const innerW = width - margin.left - margin.right;
-    const innerH = height - margin.top - margin.bottom;
-
-    const series = corpusSeries;
-    const byYearSeries = new Map(series.map((row) => [row.year, row]));
-    const copy = SERIES_COPY;
-
-    if (noteEl) noteEl.innerHTML = copy.note(corpusSummary());
-    if (timelineDetail) timelineDetail.setAttribute('aria-describedby', 'timelineSelectedSummary timelineCompositionText');
-
-    const svg = d3.select(container)
-      .append('svg')
-      .attr('width', width)
-      .attr('height', height)
-      .attr('viewBox', `0 0 ${width} ${height}`)
-      .attr('role', 'group')
-      .attr('aria-label', copy.aria)
-      .attr('aria-describedby', 'timelineNote')
-      .style('max-width', '100%')
-      .style('height', 'auto');
-
-    const g = svg.append('g').attr('transform', `translate(${margin.left},${margin.top})`);
-
-    const x = d3.scaleTime().domain([PERIOD_DATE_START, PERIOD_DATE_END]).range([0, innerW]);
-
-    /* Escala Y honesta: se ajusta al rango REAL de la serie que se dibuja.
-       El corpus vive en ±0,25 (mayormente neutral), la muestra en ±0,9. Antes
-       ambas se dibujaban sobre ±1 y el corpus parecía una línea muerta. */
-    const extent = d3.max(series, (row) => Math.abs(row.value)) || 0.1;
-    const y = d3.scaleLinear()
-      .domain([-extent, extent])
-      .nice(5)
-      .range([innerH, 0]);
-    const decimals = 2;
-
-    g.append('g')
-      .attr('transform', `translate(0,${innerH})`)
-      .call(d3.axisBottom(x)
-        .ticks(d3.timeYear.every(width < 520 ? 4 : 2))
-        .tickFormat(d3.timeFormat('%Y')))
-      .selectAll('text').style('fill', '#e8ecf5').style('font-size', 'clamp(14px, 1.25vw, 16px)');
-    g.selectAll('.domain, .tick line').style('stroke', 'rgba(255,255,255,0.12)');
-
-    g.append('g')
-      .call(d3.axisLeft(y).ticks(4).tickFormat((d) => {
-        if (Math.abs(d) < 1e-9) return '0';
-        const value = decimals === 2 ? d3.format('.2f')(Math.abs(d)) : d3.format('.1f')(Math.abs(d));
-        return `${d > 0 ? '+' : '−'}${value}`;
-      }))
-      .selectAll('text').style('fill', '#e8ecf5').style('font-size', 'clamp(13px, 1.15vw, 15px)');
-    g.selectAll('.domain').style('stroke', 'none');
-    g.selectAll('.tick line').style('stroke', 'rgba(255,255,255,0.06)');
-
-    g.append('line')
-      .attr('x1', 0).attr('x2', innerW)
-      .attr('y1', y(0)).attr('y2', y(0))
-      .style('stroke', 'rgba(255,255,255,0.15)')
-      .style('stroke-dasharray', '4,4');
-
-    const gradientId = 'lineGrad';
-    const gradient = svg.append('defs').append('linearGradient')
-      .attr('id', gradientId).attr('x1', '0%').attr('x2', '100%');
-    gradient.append('stop').attr('offset', '0%').attr('stop-color', '#8ab4f8');
-    gradient.append('stop').attr('offset', '50%').attr('stop-color', '#ffd76a');
-    gradient.append('stop').attr('offset', '100%').attr('stop-color', '#8ab4f8');
-
-    const fullTimeline = years.map((year) => {
-      const row = byYearSeries.get(year);
-      return row || { year, date: new Date(year, 6, 1), value: null, hasSample: false };
-    });
-    const line = d3.line()
-      .defined((d) => d.value !== null)
-      .x((d) => x(d.date))
-      .y((d) => y(d.value))
-      .curve(d3.curveLinear);
-
-    timelinePath = g.append('path')
-      .datum(fullTimeline)
-      .attr('fill', 'none')
-      .attr('stroke', `url(#${gradientId})`)
-      .attr('stroke-width', 2.5)
-      .attr('d', line);
-
-    timelineTotalLen = timelinePath.node().getTotalLength();
-    timelinePath
-      .attr('stroke-dasharray', timelineTotalLen)
-      .attr('stroke-dashoffset', timelineTotalLen);
-
-    /* ── La chispa: punto luminoso en la punta del trazo + año flotante ──
-       Antes el pin solo movía el dashoffset de una línea de 2,5 px: 1,7
-       pantallas de scroll con un único cambio visual tenue (medido: el 40 %
-       del recorrido de Resultados sin cambio visible). Ahora el MISMO
-       progress enciende la escena: chispa que recorre la curva, año que la
-       acompaña, puntos y etiquetas que se iluminan a su paso y el peine de
-       reuniones bajo el eje. Todo ligado al scroll (nada autónomo salvo el
-       pulso del halo, solo con prefers-reduced-motion: no-preference). */
-    const spark = g.append('g')
-      .attr('class', 'timeline-spark')
-      .attr('opacity', 0)
-      .attr('aria-hidden', 'true');
-    spark.append('circle').attr('class', 'timeline-spark-halo').attr('r', 9);
-    spark.append('circle').attr('class', 'timeline-spark-core').attr('r', 3.2);
-    const sparkYear = g.append('text')
-      .attr('class', 'timeline-spark-year')
-      .attr('text-anchor', 'middle')
-      .attr('aria-hidden', 'true');
-
-    /* Peine de reuniones: una marca por cada una de las 132 reuniones,
-       repartida en el tramo de su año. Es la densidad real del corpus, no
-       decoración: los años con más reuniones se ven más densos. */
-    const meetingData = [];
-    series.forEach((row) => {
-      const cx = x(row.date);
-      const half = innerW / (2 * Math.max(1, series.length - 1));
-      const count = Math.max(0, Number(row.reuniones) || 0);
-      for (let k = 0; k < count; k += 1) {
-        meetingData.push({ cx: cx - half + ((k + 0.5) / count) * 2 * half });
-      }
-    });
-    const meetingTicks = g.append('g')
-      .attr('class', 'timeline-meetings')
-      .attr('aria-hidden', 'true')
-      .selectAll('line')
-      .data(meetingData)
-      .enter()
-      .append('line')
-      .attr('x1', (d) => d.cx).attr('x2', (d) => d.cx)
-      .attr('y1', innerH - 8).attr('y2', innerH - 2)
-      .style('stroke', 'rgba(255,255,255,0.13)')
-      .style('stroke-width', 1.5);
-
-    const toneColor = (d) => d.value > 0 ? '#ffd76a' : d.value < 0 ? '#8ab4f8' : '#cfd6e4';
-    const points = g.append('g').attr('class', 'timeline-points')
-      .selectAll('circle')
-      .data(series)
-      .enter()
-      .append('circle')
-      .attr('class', 'timeline-point')
-      .attr('cx', (d) => x(d.date))
-      .attr('cy', (d) => y(d.value))
-      .attr('r', 4)
-      .style('fill', toneColor)
-      .style('stroke', '#0a0e1a')
-      .style('stroke-width', 2)
-      /* Atenuados hasta que la chispa los alcanza: el gráfico se CONSTRUYE
-         con el scroll en vez de estar ya montado debajo del trazo. */
-      .style('opacity', 0.16);
-    const yearButtons = points.nodes();
-    yearButtons.forEach((point, index) => {
-      point.setAttribute('role', 'button');
-      point.setAttribute('tabindex', index === 0 ? '0' : '-1');
-      point.setAttribute('aria-pressed', index === 0 ? 'true' : 'false');
-      point.setAttribute('aria-label', annualPointLabel(point.__data__));
-    });
-    bindAnnualPointInteractions(yearButtons, corpusSeries, (row) => renderAnnualDetail(document, row), selectedYear);
-    points.append('title').text(annualPointLabel);
-
-    /* Etiquetas de valor en cada punto: con la escala ajustada son legibles
-       y evitan que el lector tenga que adivinar si +0,06 es mucho o poco.
-       En pantallas estrechas solo se rotula un año de cada dos: 11 etiquetas
-       de 5 caracteres no caben en 300 px y se pisaban («+0,060,07»). */
-    const labelEvery = width < 520 ? 2 : 1;
-    const valueLabels = g.append('g').attr('class', 'timeline-values')
-      .selectAll('text')
-      .data(series.filter((_, index) => index % labelEvery === 0))
-      .enter()
-      .append('text')
-      .attr('x', (d) => x(d.date))
-      .attr('y', (d) => y(d.value) + (d.value >= 0 ? -10 : 16))
-      .attr('text-anchor', 'middle')
-      .style('fill', 'rgba(232,236,245,0.62)')
-      .style('font', '600 10px var(--font-body)')
-      .style('font-variant-numeric', 'tabular-nums')
-      /* Igual que los puntos: apagadas hasta el paso de la chispa. */
-      .style('opacity', 0.08)
-      .text((d) => `${d.value >= 0 ? '+' : '−'}${Math.abs(d.value).toFixed(decimals).replace('.', ',')}`);
-
-    /* Los rótulos de dirección van al extremo DERECHO del área: a la izquierda
-       chocaban con el primer tick del eje («RESTRICTIVO +» encima de «+0,20»)
-       y, en móvil, con los años del eje X. */
-    g.append('text')
-      .attr('class', 'timeline-direction timeline-direction--high')
-      .attr('x', innerW).attr('y', 12).attr('text-anchor', 'end')
-      .text('Hawkish · señal restrictiva +');
-    g.append('text')
-      .attr('class', 'timeline-direction timeline-direction--low')
-      /* innerH+26: a innerH−6 quedaba pisado por el peine de reuniones que
-         ahora vive sobre el eje (auditoría móvil). */
-      .attr('x', innerW).attr('y', innerH + 26).attr('text-anchor', 'end')
-      .text('Dovish · señal expansiva −');
-
-    gsap.to(container, { opacity: 1, duration: 0.3 });
-    render = (progress) => {
-      if (!timelinePath) return;
-      const clamped = Math.max(0, Math.min(1, progress));
-      const drawn = clamped * timelineTotalLen;
-      timelinePath.attr('stroke-dashoffset', timelineTotalLen - drawn);
-      const tip = timelinePath.node().getPointAtLength(drawn);
-      const tipX = tip.x;
-      spark
-        .attr('transform', `translate(${tip.x},${tip.y})`)
-        .attr('opacity', clamped > 0.004 ? 1 : 0);
-      /* El año es el último punto anual ALCANZADO por la chispa: cambia en
-         el mismo frame en que se enciende su punto. (No se interpola por
-         posición: los datos van a julio de cada año y el eje sobra por los
-         extremos, así que x/innerW desalinea el rótulo.) Va al lado
-         OPUESTO de la etiqueta de valor del punto —que sube con valores ≥ 0
-         y baja con negativos— para que nunca se monten (medido en la
-         auditoría: «2010» pisaba «+0,06»). */
-      let yearNow = PERIOD_START;
-      let yearValue = 0;
-      for (let i = 0; i < series.length; i += 1) {
-        if (tipX >= x(series[i].date) - 0.5) {
-          yearNow = series[i].year;
-          yearValue = series[i].value;
-        } else break;
-      }
-      sparkYear
-        .attr('x', Math.max(16, Math.min(innerW - 16, tipX)))
-        .attr('y', yearValue >= 0
-          ? Math.min(innerH - 14, tip.y + 24)
-          : Math.max(14, tip.y - 22))
-        .text(String(yearNow));
-      const lit = (cx) => cx <= tipX + 0.5;
-      points.style('opacity', (d) => (lit(x(d.date)) ? 0.95 : 0.16));
-      valueLabels.style('opacity', (d) => (lit(x(d.date)) ? 1 : 0.08));
-      meetingTicks.style('stroke', (d) =>
-        (lit(d.cx) ? 'rgba(255,215,106,0.75)' : 'rgba(255,255,255,0.13)'));
-    };
-    syncTimelinePinHeight();
-    if (!pinRefreshScheduled) {
-      pinRefreshScheduled = true;
-      requestAnimationFrame(() => {
-        pinRefreshScheduled = false;
-        ScrollTrigger.refresh();
-      });
-    }
-  }
+  /* Estado que sobrevive a cada reconstrucción. `render` es lo que el
+     ScrollTrigger del pin llama en cada frame; empieza en no-op porque el
+     gráfico todavía no existe. */
+  /** @type {{ built: boolean, path: any, totalLen: number, render: (progress: number) => void, pinRefreshScheduled: boolean }} */
+  const state = {
+    built: false,
+    path: null,
+    totalLen: 0,
+    render: () => {},
+    pinRefreshScheduled: false,
+  };
+  const ctx = {
+    corpusSeries,
+    years,
+    yearSelect,
+    noteEl,
+    timelineDetail,
+    state,
+    syncPinHeight: syncTimelinePinHeight,
+  };
 
   ScrollTrigger.create({
     trigger: '#stageResults',
     start: 'top 85%',
     once: true,
-    onEnter: buildTimeline,
+    onEnter: () => buildTimeline(ctx),
   });
 
   let timelineResizeT;
   window.addEventListener('resize', () => {
     clearTimeout(timelineResizeT);
     timelineResizeT = setTimeout(() => {
-      if (timelineBuilt) buildTimeline();
+      if (state.built) buildTimeline(ctx);
     }, 200);
   });
 
@@ -503,9 +588,9 @@ export function initTimeline() {
        retraso y, al scrollear a saltos (teclado/barra), la escena se veía
        quieta un instante antes de reaccionar — justo en el clímax. */
     scrub: 0.5,
-    onUpdate: (self) => render(self.progress),
+    onUpdate: (self) => state.render(self.progress),
     onRefresh: () => {
-      if (!timelineBuilt) buildTimeline();
+      if (!state.built) buildTimeline(ctx);
     },
   });
 }

@@ -39,7 +39,7 @@
  *   } from './core/deferred-boot.js';
  *
  *   deferBoot(async () => {
- *     const { initTimeline } = await import('./sections/timeline.js?v=4');
+ *     const { initTimeline } = await import('./sections/timeline.js');
  *     initTimeline();
  *   });
  *
@@ -80,6 +80,7 @@ const START_TIMEOUT_MS = 800;
    lector llegue a ellas, y un hilo saturado no es excusa para no construirlas
    nunca. Sin `requestIdleCallback` (Safari) se usa un temporizador corto. */
 function whenFreePromise(timeout = IDLE_TIMEOUT_MS) {
+  /** @type {Promise<void>} */
   return new Promise((resolve) => {
     /* En modo apuro ya no se espera un hueco: solo se cede el hilo (setTimeout
        0), que es lo mínimo para que el navegador pueda pintar entre tareas. */
@@ -171,8 +172,5 @@ export function onDeferredBootDone(cb) {
   if (finished) cb();
   else doneCallbacks.push(cb);
 }
-
-/* Para `?debug` y para las pruebas: cuántas tareas quedan. */
-export const deferredBootState = () => ({ pending: queue.length, started, finished });
 
 schedule();

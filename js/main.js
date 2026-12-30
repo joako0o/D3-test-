@@ -15,10 +15,10 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { initFigureSystem } from './scene/figures.js?v=5';
-import { buildCentralBankDoor } from './scene/build-door.js?v=14';
-import { CONFIG, HERO_DOOR_LOCKUP, HERO } from './core/config.js?v=21';
-import { getViewportSize, getViewportSnapshot, isCompactWidth } from './core/viewport.js?v=2';
+import { initFigureSystem } from './scene/figures.js';
+import { buildCentralBankDoor } from './scene/build-door.js';
+import { CONFIG, HERO_DOOR_LOCKUP, HERO } from './core/config.js';
+import { getViewportSize, getViewportSnapshot, isCompactWidth } from './core/viewport.js';
 import {
   selection, activeQuoteIndex, isPinned, peekQuote, clearPeek, pinQuote, clearSelection,
   voiceFocus, focusReturn, particleFocus,
@@ -1809,16 +1809,11 @@ function attachBcchMaterialHooks(mat, kind) {
   mat.needsUpdate = true;
 }
 
-function makeBcchMesh(geometry, name, kind = 'frame', glbMaterial = null) {
-  if (!geometry) return null;
-  /* La v6 trae su material PBR: se respeta (con hooks de fade/máscara). La v3
-     no preservaba materiales → fallback procedural gris como antes.
-     Las HOJAS se CLONAN: comparten Material.002 con las medallas, y su textura
-     de latón es mucho más oscura → necesitan su propio color base para dorar
-     sin quemar las medallas. */
-  /* Se CLONAN los materiales que varían por pieza: las hojas (textura de
-     latón más oscura → color propio) y los globos (emissive propio, para no
-     prender también el resto del frame que comparte su material base). */
+/* Material de una pieza del GLB v6 —o el procedural de la v3— con los
+   ajustes PBR medidos contra la referencia del artista. Compartido por todas
+   las mallas de la puerta; el estado de revelado por scroll lo aplica
+   applyBcchRevealState() justo después. */
+function prepareBcchMaterial(glbMaterial, kind) {
   const isGlobeMesh = glbMaterial && /globo/i.test(glbMaterial.name || '');
   const mat = (glbMaterial && (kind === 'leaf' || isGlobeMesh))
     ? glbMaterial.clone()
@@ -1871,13 +1866,12 @@ function makeBcchMesh(geometry, name, kind = 'frame', glbMaterial = null) {
     }
     mat.needsUpdate = true;
   }
-  const mesh = new THREE.Mesh(geometry, mat);
-  mesh.name = name;
-  mesh.renderOrder = 5;
-  /* Las HOJAS (kind 'leaf') traen la textura de latón más oscura (#534321):
-     se eleva su color base a dorado vivo para que, multiplicado por la
-     textura oscura, lean como el latón #B8994C de la referencia del artista.
-     Las medallas (kind 'medal') comparten el material pero se dejan intactas. */
+  return mat;
+}
+
+/* Estado inicial (penumbra) y color LIT de las piezas que se "encienden" con
+   el scroll. updateDoor interpola entre ambos cada frame. */
+function applyBcchRevealState(mat, kind, glbMaterial) {
   if (glbMaterial && kind === 'leaf' && mat.color) {
     /* SPOTLIGHT + REVELADO (referencia del artista): en portada las hojas van
        en PENUMBRA — latón casi negro que solo insinúa su relieve— y al hacer
@@ -1911,11 +1905,11 @@ function makeBcchMesh(geometry, name, kind = 'frame', glbMaterial = null) {
       mat.envMapIntensity = 0.32;
     }
   }
-  /* Rol para el traverse de tintado: 'leaf' / 'medal' / 'frame'. La v6 marca
-     glbMat → el tintado respeta su PBR de fábrica. */
-  mesh.userData.role = kind === 'frame' ? 'frame' : kind;
-  mesh.userData.glbMat = glbMaterial ? (glbMaterial.name || 'glb') : null;
-  mesh.userData.matName = glbMaterial ? (glbMaterial.name || 'glb') : (mesh.userData.matName || '');
+}
+
+/* Aristas de tiza sobre la malla: una sola LineSegments por mesh, con su
+   material propio registrado para el fundido (bcchEdgeMats). */
+function addBcchEdges(mesh, geometry, name, kind) {
   if (geometry.attributes.position?.count > 0) {
     const bronzeEdges = kind === 'leaf' || kind === 'medal';
     const edgeMat = new THREE.LineBasicMaterial({
@@ -1931,6 +1925,21 @@ function makeBcchMesh(geometry, name, kind = 'frame', glbMaterial = null) {
     mesh.add(edges);
     bcchEdgeMats.push({ m: edgeMat, baseOpacity: bronzeEdges ? 0.22 : 0.15, kind });
   }
+}
+
+function makeBcchMesh(geometry, name, kind = 'frame', glbMaterial = null) {
+  if (!geometry) return null;
+  const mat = prepareBcchMaterial(glbMaterial, kind);
+  const mesh = new THREE.Mesh(geometry, mat);
+  mesh.name = name;
+  mesh.renderOrder = 5;
+  applyBcchRevealState(mat, kind, glbMaterial);
+  /* Rol para el traverse de tintado: 'leaf' / 'medal' / 'frame'. La v6 marca
+     glbMat → el tintado respeta su PBR de fábrica. */
+  mesh.userData.role = kind === 'frame' ? 'frame' : kind;
+  mesh.userData.glbMat = glbMaterial ? (glbMaterial.name || 'glb') : null;
+  mesh.userData.matName = glbMaterial ? (glbMaterial.name || 'glb') : (mesh.userData.matName || '');
+  addBcchEdges(mesh, geometry, name, kind);
   doorMats.push(mat);
   bcchDoorMats.push(mat);
   if (kind === 'aperture') bcchApertureMats.push(mat);
@@ -1987,26 +1996,23 @@ const BCCH_V3 = {
   splay: 0.06,              // derrame de las jambas hacia la sala
 };
 
-function buildOpenableBcchDoor(sourceModel, rawCenter) {
-  const group = new THREE.Group();
-  group.name = 'Puerta_bcch_Openable';
-
-  /* (b) Centro visual real del pórtico: el eje de las pilastras. */
-  const center = rawCenter.clone();
-  center.x += BCCH_V3.axisX;
-
-  const staticTris = [];
-  const leftTris = [];
-  const rightTris = [];
+/* ══ Puerta GLB: recolección de triángulos ═══════════════════════════════
   /* La v6 trae materiales PBR propios (latón #B8994C, piedra #C5B397, faroles,
      globos) con texturas WebP: hay que preservarlos. Antes el builder tiraba
      los UVs y el índice de material y todo salía como un sólido gris (#24251e).
      Ahora cada triángulo lleva su UV y su material, y cada malla reconstruida
      se subdivide en grupos por material (geometry.groups) para renderizar con
      los materiales GLB originales. */
-  const mkVert = (p, n, uv, mat) => ({ p, n, uv: uv || null, mat, c: new THREE.Color(), mask: 0 });
-  const isSlabZ = (z) => Math.abs(z - BCCH_V3.slabZ[0]) < 3e-3 || Math.abs(z - BCCH_V3.slabZ[1]) < 3e-3;
+const mkVert = (p, n, uv, mat) => ({ p, n, uv: uv || null, mat, c: new THREE.Color(), mask: 0 });
+const isSlabZ = (z) => Math.abs(z - BCCH_V3.slabZ[0]) < 3e-3 || Math.abs(z - BCCH_V3.slabZ[1]) < 3e-3;
 
+
+/* Recorre el GLB y clasifica cada triángulo: hojas (izquierda/derecha) o
+   estático. Descarta la losa del muro (se reconstruye limpia más abajo). */
+function collectBcchTriangles(sourceModel, center) {
+  const staticTris = [];
+  const leftTris = [];
+  const rightTris = [];
   sourceModel.updateMatrixWorld(true);
   sourceModel.traverse((object) => {
     if (!object.isMesh || !object.geometry) return;
@@ -2040,6 +2046,11 @@ function buildOpenableBcchDoor(sourceModel, rawCenter) {
     }
   });
 
+  return { staticTris, leftTris, rightTris };
+}
+
+/* Recentrado pieza a pieza del GLB (cornisa, capiteles, escalinata). */
+function recenterBcchStaticPieces(staticTris) {
   /* (b) Recentrado pieza a pieza. Cada pieza se identifica por su banda
      vertical (y sus extensiones, para no confundirla con las pilastras). */
   const extentOf = (tri, axis) => {
@@ -2067,18 +2078,93 @@ function buildOpenableBcchDoor(sourceModel, rawCenter) {
     steps: recenterPiece(staticTris, (tri) =>
       tri.every((v) => v.p.y <= -0.7038 + 1e-3 && v.p.z >= -0.27)),
   };
-  /* Hojas: se recentran como PAR por sus cantos reales (sin la bola), para
-     conservar la ranura central original entre ambas. */
-  const leafEdge = (tris, sign) => {
+  return shifts;
+}
+
+/* Canto real de una hoja, ignorando la bola decorativa. */
+function bcchLeafEdge(tris, sign) {
     let edge = sign < 0 ? Infinity : -Infinity;
     for (const tri of tris) for (const v of tri) {
       if (Math.abs(v.p.y - BCCH_V3.ballY) < 0.07) continue;
       edge = sign < 0 ? Math.min(edge, v.p.x) : Math.max(edge, v.p.x);
     }
     return edge;
-  };
-  let edgeL = leafEdge(leftTris, -1);
-  let edgeR = leafEdge(rightTris, +1);
+}
+
+/* Separación de las medallas: todo triángulo que sobresale del canto. */
+function splitBcchMedals(tris, edge, sign) {
+    const keep = [], medal = [];
+    for (const tri of tris) {
+      const beyond = tri.some((v) => (sign < 0 ? v.p.x < edge - 1e-4 : v.p.x > edge + 1e-4));
+      (beyond ? medal : keep).push(tri);
+    }
+    return { keep, medal };
+}
+
+/* Disco de bronce limpio en el paño de pared, con su botón en relieve. */
+  /* La geometría del GLB para el disco es de muy baja resolución y trae los
+     triángulos "puente" con el canto (una cara diagonal en el frente). En
+     lugar de recolocarla, se genera un disco limpio con SUS medidas (radio y
+     grosor medidos de la pieza original) y se monta en el paño de pared
+     entre la jamba y la pilastra, con la trasera apoyada en la cara vista
+     de la piedra (z = slabZ[1]) y a la altura original (la de las manillas). */
+function placeBcchMedal(medalTris, tris, side, ctx) {
+  const medalBox = new THREE.Box3();
+  medalBox.makeEmpty();
+  for (const tri of tris) for (const v of tri) medalBox.expandByPoint(v.p);
+  if (medalBox.isEmpty()) return;
+  const size = medalBox.getSize(new THREE.Vector3());
+  const radius = Math.min(size.x, size.y) * 0.5;
+  const depth = Math.max(size.z, 0.02);
+  const cy = (medalBox.min.y + medalBox.max.y) * 0.5;
+  const paneInner = side < 0 ? (ctx.edgeL + ctx.leaves) - BCCH_V3.gap : (ctx.edgeR + ctx.leaves) + BCCH_V3.gap;
+  const paneOuter = side * BCCH_V3.pilasterInnerX;
+  const cx = (paneInner + paneOuter) * 0.5;
+  const zBack = BCCH_V3.slabZ[1];
+  const zFront = zBack + depth;
+  const N = 28;
+  const ring = (z) => Array.from({ length: N }, (_, i) => {
+    const a = (i / N) * Math.PI * 2;
+    return new THREE.Vector3(cx + Math.cos(a) * radius, cy + Math.sin(a) * radius, z);
+  });
+  const front = ring(zFront), back = ring(zBack);
+  const cF = new THREE.Vector3(cx, cy, zFront), cB = new THREE.Vector3(cx, cy, zBack);
+  const nF = new THREE.Vector3(0, 0, 1), nB = new THREE.Vector3(0, 0, -1);
+  for (let i = 0; i < N; i++) {
+    const j = (i + 1) % N;
+    /* tapa frontal (mira a la cámara, +z) */
+    medalTris.push([mkVert(cF.clone(), nF.clone()), mkVert(front[i].clone(), nF.clone()), mkVert(front[j].clone(), nF.clone())]);
+    /* trasera (contra la piedra) */
+    medalTris.push([mkVert(cB.clone(), nB.clone()), mkVert(back[j].clone(), nB.clone()), mkVert(back[i].clone(), nB.clone())]);
+    /* canto */
+    const ni = new THREE.Vector3(front[i].x - cx, front[i].y - cy, 0).normalize();
+    const nj = new THREE.Vector3(front[j].x - cx, front[j].y - cy, 0).normalize();
+    medalTris.push([mkVert(back[i].clone(), ni.clone()), mkVert(front[j].clone(), nj.clone()), mkVert(front[i].clone(), ni.clone())]);
+    medalTris.push([mkVert(back[i].clone(), ni.clone()), mkVert(back[j].clone(), nj.clone()), mkVert(front[j].clone(), nj.clone())]);
+  }
+  /* Botón central en relieve (como la roseta de la referencia): un
+     disco menor sobre la tapa, para que el bronce lea volumen y no un
+     círculo plano. */
+  const z2 = zFront + depth * 0.35;
+  const front2 = ring(z2).map((v) => v.sub(new THREE.Vector3(cx, cy, 0)).multiplyScalar(0.55).add(new THREE.Vector3(cx, cy, 0)));
+  const c2 = new THREE.Vector3(cx, cy, z2);
+  for (let i = 0; i < N; i++) {
+    const j = (i + 1) % N;
+    medalTris.push([mkVert(c2.clone(), nF.clone()), mkVert(front2[i].clone(), nF.clone()), mkVert(front2[j].clone(), nF.clone())]);
+    const ni = new THREE.Vector3(front2[i].x - cx, front2[i].y - cy, 0).normalize();
+    const nj = new THREE.Vector3(front2[j].x - cx, front2[j].y - cy, 0).normalize();
+    const bi = new THREE.Vector3(front2[i].x, front2[i].y, zFront), bj = new THREE.Vector3(front2[j].x, front2[j].y, zFront);
+    medalTris.push([mkVert(bi, ni.clone()), mkVert(front2[j].clone(), nj.clone()), mkVert(front2[i].clone(), ni.clone())]);
+    medalTris.push([mkVert(bi.clone(), ni.clone()), mkVert(bj, nj.clone()), mkVert(front2[j].clone(), nj.clone())]);
+  }
+}
+
+/* Hojas: recorte de medallas, recentrado del par y cotas del vano. */
+function prepareBcchLeaves(leftTris, rightTris, shifts) {
+  /* Hojas: se recentran como PAR por sus cantos reales (sin la bola), para
+     conservar la ranura central original entre ambas. */
+  let edgeL = bcchLeafEdge(leftTris, -1);
+  let edgeR = bcchLeafEdge(rightTris, +1);
 
   /* (d) MEDALLAS. En el edificio real son dos discos de bronce FIJOS en la
      piedra, a la altura de las manillas, uno a cada lado del vano. En el GLB
@@ -2088,78 +2174,15 @@ function buildOpenableBcchDoor(sourceModel, rawCenter) {
      todo triángulo de la hoja con algún vértice más allá del canto es
      medalla (los 14–18 triángulos "puente" que la unían al canto también,
      para que no quede una oreja en la hoja). */
-  const splitMedal = (tris, edge, sign) => {
-    const keep = [], medal = [];
-    for (const tri of tris) {
-      const beyond = tri.some((v) => (sign < 0 ? v.p.x < edge - 1e-4 : v.p.x > edge + 1e-4));
-      (beyond ? medal : keep).push(tri);
-    }
-    return { keep, medal };
-  };
-  const splitL = splitMedal(leftTris, edgeL, -1);
-  const splitR = splitMedal(rightTris, edgeR, +1);
+  const splitL = splitBcchMedals(leftTris, edgeL, -1);
+  const splitR = splitBcchMedals(rightTris, edgeR, +1);
   leftTris.length = 0; leftTris.push(...splitL.keep);
   rightTris.length = 0; rightTris.push(...splitR.keep);
   const medalTris = [];
-  /* La geometría del GLB para el disco es de muy baja resolución y trae los
-     triángulos "puente" con el canto (una cara diagonal en el frente). En
-     lugar de recolocarla, se genera un disco limpio con SUS medidas (radio y
-     grosor medidos de la pieza original) y se monta en el paño de pared
-     entre la jamba y la pilastra, con la trasera apoyada en la cara vista
-     de la piedra (z = slabZ[1]) y a la altura original (la de las manillas). */
-  const medalBox = new THREE.Box3();
-  const placeMedal = (tris, side) => {
-    medalBox.makeEmpty();
-    for (const tri of tris) for (const v of tri) medalBox.expandByPoint(v.p);
-    if (medalBox.isEmpty()) return;
-    const size = medalBox.getSize(new THREE.Vector3());
-    const radius = Math.min(size.x, size.y) * 0.5;
-    const depth = Math.max(size.z, 0.02);
-    const cy = (medalBox.min.y + medalBox.max.y) * 0.5;
-    const paneInner = side < 0 ? (edgeL + shifts.leaves) - BCCH_V3.gap : (edgeR + shifts.leaves) + BCCH_V3.gap;
-    const paneOuter = side * BCCH_V3.pilasterInnerX;
-    const cx = (paneInner + paneOuter) * 0.5;
-    const zBack = BCCH_V3.slabZ[1];
-    const zFront = zBack + depth;
-    const N = 28;
-    const ring = (z) => Array.from({ length: N }, (_, i) => {
-      const a = (i / N) * Math.PI * 2;
-      return new THREE.Vector3(cx + Math.cos(a) * radius, cy + Math.sin(a) * radius, z);
-    });
-    const front = ring(zFront), back = ring(zBack);
-    const cF = new THREE.Vector3(cx, cy, zFront), cB = new THREE.Vector3(cx, cy, zBack);
-    const nF = new THREE.Vector3(0, 0, 1), nB = new THREE.Vector3(0, 0, -1);
-    for (let i = 0; i < N; i++) {
-      const j = (i + 1) % N;
-      /* tapa frontal (mira a la cámara, +z) */
-      medalTris.push([mkVert(cF.clone(), nF.clone()), mkVert(front[i].clone(), nF.clone()), mkVert(front[j].clone(), nF.clone())]);
-      /* trasera (contra la piedra) */
-      medalTris.push([mkVert(cB.clone(), nB.clone()), mkVert(back[j].clone(), nB.clone()), mkVert(back[i].clone(), nB.clone())]);
-      /* canto */
-      const ni = new THREE.Vector3(front[i].x - cx, front[i].y - cy, 0).normalize();
-      const nj = new THREE.Vector3(front[j].x - cx, front[j].y - cy, 0).normalize();
-      medalTris.push([mkVert(back[i].clone(), ni.clone()), mkVert(front[j].clone(), nj.clone()), mkVert(front[i].clone(), ni.clone())]);
-      medalTris.push([mkVert(back[i].clone(), ni.clone()), mkVert(back[j].clone(), nj.clone()), mkVert(front[j].clone(), nj.clone())]);
-    }
-    /* Botón central en relieve (como la roseta de la referencia): un
-       disco menor sobre la tapa, para que el bronce lea volumen y no un
-       círculo plano. */
-    const z2 = zFront + depth * 0.35;
-    const front2 = ring(z2).map((v) => v.sub(new THREE.Vector3(cx, cy, 0)).multiplyScalar(0.55).add(new THREE.Vector3(cx, cy, 0)));
-    const c2 = new THREE.Vector3(cx, cy, z2);
-    for (let i = 0; i < N; i++) {
-      const j = (i + 1) % N;
-      medalTris.push([mkVert(c2.clone(), nF.clone()), mkVert(front2[i].clone(), nF.clone()), mkVert(front2[j].clone(), nF.clone())]);
-      const ni = new THREE.Vector3(front2[i].x - cx, front2[i].y - cy, 0).normalize();
-      const nj = new THREE.Vector3(front2[j].x - cx, front2[j].y - cy, 0).normalize();
-      const bi = new THREE.Vector3(front2[i].x, front2[i].y, zFront), bj = new THREE.Vector3(front2[j].x, front2[j].y, zFront);
-      medalTris.push([mkVert(bi, ni.clone()), mkVert(front2[j].clone(), nj.clone()), mkVert(front2[i].clone(), ni.clone())]);
-      medalTris.push([mkVert(bi.clone(), ni.clone()), mkVert(bj, nj.clone()), mkVert(front2[j].clone(), nj.clone())]);
-    }
-  };
   shifts.leaves = -(edgeL + edgeR) * 0.5;
-  placeMedal(splitL.medal, -1);
-  placeMedal(splitR.medal, +1);
+  const ctx = { edgeL, edgeR, leaves: shifts.leaves };
+  placeBcchMedal(medalTris, splitL.medal, -1, ctx);
+  placeBcchMedal(medalTris, splitR.medal, +1, ctx);
   for (const tris of [leftTris, rightTris]) for (const tri of tris) for (const v of tri) v.p.x += shifts.leaves;
   edgeL += shifts.leaves;
   edgeR += shifts.leaves;
@@ -2171,8 +2194,13 @@ function buildOpenableBcchDoor(sourceModel, rawCenter) {
     leafTop = Math.max(leafTop, v.p.y);
   }
 
-  /* (c) Bisagras en el canto exterior-trasero. */
-  const hingeZ = leafBackZ;
+  const openL = edgeL - BCCH_V3.gap;
+  const openR = edgeR + BCCH_V3.gap;
+  return { edgeL, edgeR, backZ: leafBackZ, top: leafTop, openL, openR, medalTris, shifts };
+}
+
+/* Bisagras en el canto exterior-trasero de cada hoja. */
+function createBcchPivots(edgeL, edgeR, hingeZ) {
   const hingeL = edgeL;
   const hingeR = edgeR;
   const pivotL = new THREE.Object3D();
@@ -2184,13 +2212,17 @@ function buildOpenableBcchDoor(sourceModel, rawCenter) {
   pivotL.userData.openSign = 1;
   pivotR.userData.openSign = -1;
 
+  return { pivotL, pivotR };
+}
+
+/* Muro reconstruido a partir de las cotas del vano. */
+function buildBcchWall(staticTris, leaves) {
   /* (a) Muro reconstruido. Dos alas prismáticas (planta en trapecio: el
      vano se ensancha hacia la sala = derrame) a toda la altura de la losa,
      más el umbral que cierra el suelo del vano. Sin dintel (ver arriba). */
-  const G = BCCH_V3.gap;
   const S = BCCH_V3.splay;
-  const openL = edgeL - G;
-  const openR = edgeR + G;
+  const openL = leaves.openL;
+  const openR = leaves.openR;
   const [zB, zF] = BCCH_V3.slabZ;     // zB = cara hacia la sala · zF = cara vista
   const [yB, yT] = BCCH_V3.slabY;
   const X = BCCH_V3.slabX;
@@ -2232,40 +2264,76 @@ function buildOpenableBcchDoor(sourceModel, rawCenter) {
   /* Umbral: suelo del vano, entre las jambas. */
   quad([openL - S, yB, zB], [openR + S, yB, zB], [openR, yB, zF], [openL, yB, zF]);
 
-  /* Color y máscara por vértice, ya en coordenadas definitivas. */
-  for (const tri of staticTris) for (const v of tri) v.mask = bcchColorAt(v.p, false, v.c);
-  for (const tris of [leftTris, rightTris]) for (const tri of tris) for (const v of tri) v.mask = bcchColorAt(v.p, true, v.c);
+}
 
-  for (const tri of medalTris) for (const v of tri) v.mask = bcchColorAt(v.p, true, v.c);
+/* Color y máscara por vértice, ya en coordenadas definitivas. */
+function paintBcchMasks(staticTris, leftTris, rightTris, medalTris) {
+/* Color y máscara por vértice, ya en coordenadas definitivas. */
+for (const tri of staticTris) for (const v of tri) v.mask = bcchColorAt(v.p, false, v.c);
+for (const tris of [leftTris, rightTris]) for (const tri of tris) for (const v of tri) v.mask = bcchColorAt(v.p, true, v.c);
 
+for (const tri of medalTris) for (const v of tri) v.mask = bcchColorAt(v.p, true, v.c);
+
+}
+
+/* Una malla por material del GLB (latón / piedra / faroles / globos). */
+function buildBcchMeshParts(built, name, kind) {
+  if (!built) return [];
+  const list = Array.isArray(built) ? built : [built];
+  return list
+    .map((part, i) => makeBcchMesh(part.geometry, list.length > 1 ? `${name}_${i}` : name, kind, part.material))
+    .filter(Boolean);
+}
+
+/* Mallas de la puerta colgadas de su grupo/pivote. */
+function assembleBcchMeshes(group, pivotL, pivotR, tris) {
+  const { staticTris, leftTris, rightTris, medalTris, leaves } = tris;
+  const hingeL = leaves.edgeL, hingeR = leaves.edgeR, hingeZ = leaves.backZ;
   /* buildGeometryFromTriangles devuelve {geometry, material} (un solo
      material) o una lista de ellos (la v6 separa latón / piedra / faroles /
      globos). Se expande a UNA malla por material, conservando el PBR GLB. */
-  const buildMeshes = (built, name, kind) => {
-    if (!built) return [];
-    const list = Array.isArray(built) ? built : [built];
-    return list
-      .map((part, i) => {
-        const mesh = makeBcchMesh(part.geometry, list.length > 1 ? `${name}_${i}` : name, kind, part.material);
-        return mesh;
-      })
-      .filter(Boolean);
-  };
-  const staticMeshes = buildMeshes(buildGeometryFromTriangles(staticTris), 'Puerta_bcch_frame', 'frame');
-  const leftMeshes = buildMeshes(buildGeometryFromTriangles(leftTris, hingeL, hingeZ), 'Puerta_bcch_left_leaf', 'leaf');
-  const rightMeshes = buildMeshes(buildGeometryFromTriangles(rightTris, hingeR, hingeZ), 'Puerta_bcch_right_leaf', 'leaf');
+  const staticMeshes = buildBcchMeshParts(buildGeometryFromTriangles(staticTris), 'Puerta_bcch_frame', 'frame');
+  const leftMeshes = buildBcchMeshParts(buildGeometryFromTriangles(leftTris, hingeL, hingeZ), 'Puerta_bcch_left_leaf', 'leaf');
+  const rightMeshes = buildBcchMeshParts(buildGeometryFromTriangles(rightTris, hingeR, hingeZ), 'Puerta_bcch_right_leaf', 'leaf');
   /* Medallas: malla propia, estática (no gira con las hojas) y con el
      acabado de bronce de las hojas ('medal' hereda el material de 'leaf'
      salvo el fundido: se quedan en la pared cuando las hojas se disuelven). */
-  const medalMeshes = buildMeshes(buildGeometryFromTriangles(medalTris), 'Puerta_bcch_medals', 'medal');
+  const medalMeshes = buildBcchMeshParts(buildGeometryFromTriangles(medalTris), 'Puerta_bcch_medals', 'medal');
   for (const m of staticMeshes) group.add(m);
   for (const m of medalMeshes) group.add(m);
   for (const m of leftMeshes) pivotL.add(m);
   for (const m of rightMeshes) pivotR.add(m);
   group.add(pivotL, pivotR);
+}
+
+function buildOpenableBcchDoor(sourceModel, rawCenter) {
+  const group = new THREE.Group();
+  group.name = 'Puerta_bcch_Openable';
+
+  /* (b) Centro visual real del pórtico: el eje de las pilastras. */
+  const center = rawCenter.clone();
+  center.x += BCCH_V3.axisX;
+
+  sourceModel.updateMatrixWorld(true);
+  const { staticTris, leftTris, rightTris } = collectBcchTriangles(sourceModel, center);
+  /* (b) Recentrado, hojas y medallas van en este orden: el recentrado mueve
+     los triángulos estáticos y las hojas se recentran como PAR por sus cantos. */
+  const shifts = recenterBcchStaticPieces(staticTris);
+  const leaves = prepareBcchLeaves(leftTris, rightTris, shifts);
+  buildBcchWall(staticTris, leaves);
+  paintBcchMasks(staticTris, leftTris, rightTris, leaves.medalTris);
+  const { pivotL, pivotR } = createBcchPivots(leaves.edgeL, leaves.edgeR, leaves.backZ);
+  assembleBcchMeshes(group, pivotL, pivotR, {
+    staticTris, leftTris, rightTris, medalTris: leaves.medalTris, leaves,
+  });
+  group.add(pivotL, pivotR);
   bcchPivotL = pivotL;
   bcchPivotR = pivotR;
-  group.userData.bcchDoor = { hingeL, hingeR, hingeZ, edgeL, edgeR, leafTop, openL, openR, shifts };
+  group.userData.bcchDoor = {
+    hingeL: leaves.edgeL, hingeR: leaves.edgeR, hingeZ: leaves.backZ,
+    edgeL: leaves.edgeL, edgeR: leaves.edgeR, leafTop: leaves.top,
+    openL: leaves.openL, openR: leaves.openR, shifts,
+  };
   return group;
 }
 
@@ -2814,7 +2882,6 @@ const heraldCompanionDovishBloom = document.getElementById('heraldCompanionDovis
 const heraldProjectedHead = new THREE.Vector3();
 const heraldEmEl = document.querySelector('#stagePipeline .pipe-header h2 em');
 const heraldMarkEl = document.querySelector('#stagePipeline .demo-mark--hawk');
-const _heraldNdc = new THREE.Vector3();
 const heraldPoints = new THREE.Points(heraldGeo, heraldMat);
 heraldPoints.frustumCulled = false;
 heraldPoints.visible = false;
@@ -2883,14 +2950,11 @@ const _heraldFollowDelta = new THREE.Vector3();
 /* Punto del trazado para u ∈ [0,1]. Bezier cuadrática: A detrás de la
    estatua, B control a la derecha y más cerca, C delante de la lente. */
 
-/* Screen projection is derived after the 3D head is updated; depth-tested trails stay in the scene. */
-const _heraldTargetPx = { x: 0, y: 0 };
 const _heraldControlWorld = new THREE.Vector3();
 const _heraldDepartureControl = new THREE.Vector3();
 const _heraldDepartureEnd = new THREE.Vector3();
 const _heraldPathPoint = new THREE.Vector3();
 const _heraldDestination = new THREE.Vector3();
-const _heraldScreenRay = new THREE.Vector3();
 const _heraldCameraOffset = new THREE.Vector3();
 const _heraldCameraForward = new THREE.Vector3();
 const _heraldCameraRight = new THREE.Vector3();
@@ -2901,28 +2965,7 @@ const _heraldScreenTargets = {
   evidence: { x: 0, y: 0 },
 };
 const HERALD_DEPARTURE_END = 0.25;
-const HERALD_SCREEN_DEPTH = 3.6;
 let heraldHeadReady = false;
-function heraldWorldAtScreen(px, py, out) {
-  _heraldNdc.set((px / innerWidth) * 2 - 1, -(py / innerHeight) * 2 + 1, 0.5).unproject(camera);
-  _heraldScreenRay.copy(_heraldNdc).sub(camera.position).normalize();
-  return out.copy(camera.position).addScaledVector(_heraldScreenRay, HERALD_SCREEN_DEPTH);
-}
-
-function prepareHeraldPath(progress) {
-  const titleTarget = getViewportTarget(heraldEmEl?.getBoundingClientRect(), { x: innerWidth / 2, y: innerHeight * 0.62 });
-  const evidenceTarget = getViewportTarget(heraldMarkEl?.getBoundingClientRect(), titleTarget);
-  Object.assign(_heraldScreenTargets.title, titleTarget);
-  Object.assign(_heraldScreenTargets.evidence, evidenceTarget);
-  const targetMix = THREE.MathUtils.smoothstep(progress, 0.46, 0.76);
-  _heraldTargetPx.x = THREE.MathUtils.lerp(titleTarget.x, evidenceTarget.x, targetMix);
-  _heraldTargetPx.y = THREE.MathUtils.lerp(titleTarget.y, evidenceTarget.y, targetMix);
-  heraldWorldAtScreen(_heraldTargetPx.x, _heraldTargetPx.y, _heraldDestination);
-  _heraldControlWorld.copy(_heraldDepartureEnd).lerp(_heraldDestination, 0.5);
-  const arc = Math.min(_heraldDepartureEnd.distanceTo(_heraldDestination) * 0.16, 0.55);
-  _heraldControlWorld.addScaledVector(camera.up, arc);
-}
-
 function heraldPoint(progress, out) {
   const t = THREE.MathUtils.clamp(progress, 0, 1);
   if (t <= HERALD_DEPARTURE_END) {
@@ -4070,7 +4113,7 @@ const _doorFitV = new THREE.Vector3();
    primera pinta. El directorio de voces monta 17 tarjetas y sus gráficos: no
    hace falta para pintar la portada y se paga en el TBT. */
 deferBoot(async () => {
-  const { initVoiceExplorer } = await import('./sections/voice-explorer.js?v=2');
+  const { initVoiceExplorer } = await import('./sections/voice-explorer.js');
   initVoiceExplorer({ quotes, openQuote, closeQuotePanel });
 });
 
@@ -4372,50 +4415,57 @@ if (coin.children.length > 0) {
 }
 
 
-function updateDoor(frameDt) {
-
-/* puerta: acto 2 — fade sutil + parallax de frente (sin giro 360°) */
+/* Aparición de la puerta en este frame: damping del fade y early-out cuando
+ * ya está apagada (dentro de La Sala o más adelante). */
+function updateDoorFade(frameDt) {
 let doorVisOpacity = doorFade;
-if (doorGroup.children.length > 0) {
-  /* El lockup de portada es un estado válido desde el primer frame. Si un
-     ScrollTrigger se refresca antes de que la página termine de medir sus
-     alturas, no debe convertir ese estado inicial en una puerta invisible.
-     El scroll sigue pudiendo apagarla después, fuera de este umbral. */
-  if (HERO_DOOR_LOCKUP && scatterProgress < 0.02 && exitT < 0.01) {
-    doorTarget = 1;
-    doorFade = Math.max(doorFade, 0.98);
-  }
-  doorFade = frameDamp(doorFade, doorTarget, 0.12, frameDt);
-  if (doorTarget === 0 && doorFade < 0.03) doorFade = 0;
-  /* La Sala (b1): la puerta se DISUELVE en la luz cálida al cruzar el umbral
-     (en modo 'classic' dissolve=0 → comportamiento previo intacto). */
-  /* crossT CRUDO (no crossEff): al salir de la sala hacia El Método
-     la puerta NO debe reaparecer. Solo vuelve si el scroll deshace
-     el cruce (crossT↓, de vuelta a La Reunión). */
-  /* La puerta procedural YA no se disuelve al cruzar: las hojas se abren
-     (ver apertura por pivotes más abajo) y el interior cálido asoma. */
-  const dissolve = 0;
-  /* Al salir hacia El Método, ocultar el pórtico inmediatamente: la cámara
-     puede reencuadrar la escena, pero el lector no ve una vuelta por la
-     misma puerta que acaba de cruzar. */
-  const postRoomDoorHide = DOOR_MODE === 'doorway'
-    ? THREE.MathUtils.smoothstep(exitT, 0.00, 0.18)
-    : 0;
-  doorVisOpacity = doorFade * (1 - dissolve) * (1 - postRoomDoorHide);
-  /* doorModel (no solo doorGroup.children) porque el grupo intermedio
-     doorModelGroup se añade siempre: si el GLB no cargó, la escena sigue
-     "teniendo" la puerta y se encendían niebla y sombra sobre la nada. */
-  doorGroup.visible = doorVisOpacity > 0.001 && !!doorModel;
-  /* Early-out real: cuando la puerta ya está apagada (dentro de La Sala o
-     más adelante), no hay que repintar materiales ni reescribir matrices
-     cada frame. Antes estos bucles corrían siempre que el modelo estuviera
-     cargado, ~60 veces por segundo sin que se viera nada. */
-  if (!doorGroup.visible) {
+/* El lockup de portada es un estado válido desde el primer frame. Si un
+   ScrollTrigger se refresca antes de que la página termine de medir sus
+   alturas, no debe convertir ese estado inicial en una puerta invisible.
+   El scroll sigue pudiendo apagarla después, fuera de este umbral. */
+if (HERO_DOOR_LOCKUP && scatterProgress < 0.02 && exitT < 0.01) {
+  doorTarget = 1;
+  doorFade = Math.max(doorFade, 0.98);
+}
+doorFade = frameDamp(doorFade, doorTarget, 0.12, frameDt);
+if (doorTarget === 0 && doorFade < 0.03) doorFade = 0;
+/* La Sala (b1): la puerta se DISUELVE en la luz cálida al cruzar el umbral
+   (en modo 'classic' dissolve=0 → comportamiento previo intacto). */
+/* crossT CRUDO (no crossEff): al salir de la sala hacia El Método
+   la puerta NO debe reaparecer. Solo vuelve si el scroll deshace
+   el cruce (crossT↓, de vuelta a La Reunión). */
+/* La puerta procedural YA no se disuelve al cruzar: las hojas se abren
+   (ver apertura por pivotes más abajo) y el interior cálido asoma. */
+const dissolve = 0;
+/* Al salir hacia El Método, ocultar el pórtico inmediatamente: la cámara
+   puede reencuadrar la escena, pero el lector no ve una vuelta por la
+   misma puerta que acaba de cruzar. */
+const postRoomDoorHide = DOOR_MODE === 'doorway'
+  ? THREE.MathUtils.smoothstep(exitT, 0.00, 0.18)
+  : 0;
+doorVisOpacity = doorFade * (1 - dissolve) * (1 - postRoomDoorHide);
+/* doorModel (no solo doorGroup.children) porque el grupo intermedio
+   doorModelGroup se añade siempre: si el GLB no cargó, la escena sigue
+   "teniendo" la puerta y se encendían niebla y sombra sobre la nada. */
+const visible = doorVisOpacity > 0.001 && !!doorModel;
+/* Early-out real: cuando la puerta ya está apagada (dentro de La Sala o
+   más adelante), no hay que repintar materiales ni reescribir matrices
+   cada frame. Antes estos bucles corrían siempre que el modelo estuviera
+   cargado, ~60 veces por segundo sin que se viera nada. */
+return { doorVisOpacity, dissolve, visible };
+}
+
+/* Apaga el rig de la puerta cuando no se ve: luces, suelo, aura y niebla. */
+function setDoorRigHidden() {
     if (doorLightGroup) doorLightGroup.visible = false;
     doorFloor.visible = false;
     if (doorAura) doorAura.visible = false;
     if (scene.fog) scene.fog.density = 0;
-  } else {
+}
+
+/* Posición, escala y tope responsive del pórtico. Devuelve lo que el rig
+ * necesita para apoyar la sombra en el mismo plano. */
+function updateDoorPose() {
   const doorEase = doorFade * doorFade * (3 - 2 * doorFade);
   const lockupMix = HERO_DOOR_LOCKUP
     ? 1 - THREE.MathUtils.smoothstep(scatterProgress, 0.18, 0.88)
@@ -4515,16 +4565,30 @@ if (doorGroup.children.length > 0) {
   const plantedY = (CONFIG.door.groundY ?? 0) - doorBottomWorld - doorDrop;
   doorGroup.rotation.x = -0.12 * lockupMix + smoothMouseY * -0.03 * doorEase * doorMouse;
   doorGroup.position.y = THREE.MathUtils.lerp(plantedY, CONFIG.coin.baseY, lockupMix) + smoothMouseY * -0.06 * doorEase * doorMouse;
+  return { doorEase, doorBottomWorld };
+}
+
+/* Visibilidad de los dos modelos de puerta (GLB v6 / procedural v3). */
+function updateDoorVisualFlags(doorVisOpacity) {
   const bcchVisualT = bcchDoorModel ? 1 : 0;
   const proceduralVisualT = bcchDoorModel ? 0 : 1;
-  const bcchColorT = THREE.MathUtils.smoothstep(scatterProgress, 0.18, 0.88);
   if (bcchDoorModel) bcchDoorModel.visible = doorVisOpacity > 0.001;
   if (proceduralDoorModel) proceduralDoorModel.visible = doorVisOpacity > 0.001 && proceduralVisualT > 0.001;
   /* Las piezas 'aperture' son las JAMBAS del marco (|x|≈0.40–0.48, z 0.0–0.2),
      NO un tapón central: desvanecerlas "deformaba" el marco al abrir la
      puerta (perdía el canto interior). Se mantienen sólidas; La Sala se
      despeja con la apertura + el fundido de las hojas (leafHold, abajo). */
+  return { bcchVisualT, proceduralVisualT };
+}
+
+/* Un solo bloque de materiales por frame como mucho: el cache de doorMatCache
+ * evita repintar si nada cambió (el caso normal: scroll parado). */
+function updateDoorMaterials(doorVisOpacity, visual) {
+  const bcchColorT = THREE.MathUtils.smoothstep(scatterProgress, 0.18, 0.88);
+  const [lf0, lf1] = CONFIG.door?.leafFadeT ?? [0.84, 0.94];
+  /* Las piezas 'aperture' son las JAMBAS del marco: se mantienen sólidas. */
   const apertureHold = 1;
+  const porticoHold = 1 - THREE.MathUtils.smoothstep(crossT, 0.86, 0.96);
   /* Al terminar el dolly la cámara queda DE PIE sobre el peldaño superior
      (roomCamZ −0.5 está ~0,5 delante del muro, que cae en z≈−1.0): la cara
      alta de ese peldaño, encendida por la luz cálida de la sala, asomaba
@@ -4533,12 +4597,10 @@ if (doorGroup.children.length > 0) {
      ya están fuera de cuadro, así que el pórtico entero —marco, escalones,
      medallas y aristas— se disuelve ahí, mientras la cámara todavía avanza
      (el movimiento tapa el fundido). Simétrico al volver atrás. */
-  const porticoHold = 1 - THREE.MathUtils.smoothstep(crossT, 0.86, 0.96);
   /* Ventana del fundido de las HOJAS (los dos bloques de materiales de
      abajo la usan, por eso se declara aquí y no dentro de un bucle).
      Ver CONFIG.door.leafFadeT: con la cámara terminando en ROOM_Z la
      puerta ya queda detrás al llegar a esta ventana. */
-  const [lf0, lf1] = CONFIG.door?.leafFadeT ?? [0.84, 0.94];
   const matDirty =
     Math.abs(doorVisOpacity - doorMatCache.vis) > 1e-4 ||
     Math.abs(bcchColorT - doorMatCache.colorT) > 1e-4 ||
@@ -4552,7 +4614,22 @@ if (doorGroup.children.length > 0) {
   doorMatCache.scatter = scatterProgress;
   doorMatCache.exitT = exitT;
   doorMatCache.fade = doorFade;
-  if (matDirty) for (let i = 0; i < bcchDoorMats.length; i++) {
+  if (matDirty) {
+    applyBcchDoorMaterials(doorVisOpacity, {
+      bcchVisualT: visual.bcchVisualT, bcchColorT, lf0, lf1, apertureHold, porticoHold,
+    });
+    applyDoorLineMaterials(doorVisOpacity, {
+      bcchVisualT: visual.bcchVisualT, proceduralVisualT: visual.proceduralVisualT,
+      bcchColorT, lf0, lf1, apertureHold, porticoHold,
+    });
+  }
+  if (matDirty && HERO_DOOR_LOCKUP && doorLeafMats.length) applyDoorFigureMaterials();
+}
+
+/* Materiales GLB de la v6: opacidad, penumbra→color lit y aristas. */
+function applyBcchDoorMaterials(doorVisOpacity, ctx) {
+  const { bcchVisualT, bcchColorT, lf0, lf1, apertureHold, porticoHold } = ctx;
+  for (let i = 0; i < bcchDoorMats.length; i++) {
     const m = bcchDoorMats[i];
     const kind = m.userData?.bcchKind || 'frame';
     const isLeaf = kind === 'leaf';
@@ -4616,97 +4693,107 @@ if (doorGroup.children.length > 0) {
       m.emissiveIntensity = (isBronze ? 0.006 : 0.0015) * lightT;
     }
   }
-  if (matDirty) {
-    for (let i = 0; i < bcchEdgeMats.length; i++) {
-      const rec = bcchEdgeMats[i];
-      const edgeHold = rec.kind === 'leaf'
-        ? (1 - THREE.MathUtils.smoothstep(crossT, lf0, lf1))
-        : (rec.kind === 'aperture' ? apertureHold : 1) * porticoHold;
-      rec.m.opacity = rec.baseOpacity * doorVisOpacity * bcchVisualT * edgeHold * (0.55 + 0.45 * bcchColorT);
-    }
-    for (let i = 0; i < proceduralDoorMats.length; i++) {
-      const pOp = doorVisOpacity * proceduralVisualT;
-      proceduralDoorMats[i].transparent = pOp < 0.999;
-      proceduralDoorMats[i].opacity = pOp;
-    }
-    for (let i = 0; i < doorLeafLineMats.length; i++) {
-      doorLeafLineMats[i].opacity = 0.42 * doorVisOpacity * proceduralVisualT;
-    }
-    for (let i = 0; i < doorFrameLineMats.length; i++) {
-      doorFrameLineMats[i].m.opacity = doorFrameLineMats[i].baseOpacity * doorVisOpacity * proceduralVisualT;
-    }
-  }
-  /* La fachada ya no se funde aparte: es parte de la figura en portada y
-     en el Acto 2, y su opacidad la lleva doorMats como el resto. */
-  if (matDirty && HERO_DOOR_LOCKUP && doorLeafMats.length) {
-    const leafT = THREE.MathUtils.smoothstep(scatterProgress, 0.28, 0.9);
-    /* El oro espejado llega con el CRUCE, como en la versión anterior del
-       sitio: durante el Acto 2 las hojas son bronce oscuro (el acabado del
-       generador / del GLB de referencia), no un dorado plano a full. */
-    const crossGold = THREE.MathUtils.smoothstep(crossT, 0.10, 0.60);
-    for (let i = 0; i < doorLeafMats.length; i++) {
-      const rec = doorLeafMats[i];
-      const m = rec.m;
-      const LF = CONFIG.door.leaf;
-      /* Fondo, ranuras y ornamentos por SEPARADO: si todo comparte dorado,
-         los relieves desaparecen. Base = bronce viejo, dark = incisiones,
-         orn = oro usado solo en molduras/rosetas/perlas. */
-      const isOrn = rec.tone === 'orn';
-      const isDark = rec.tone === 'dark';
-      const meet = isOrn ? LF.meetOrn : (isDark ? (LF.meetDark || LF.meet) : LF.meet);
-      const cross = isOrn ? LF.crossOrn : (isDark ? (LF.crossDark || LF.cross) : LF.cross);
-      const meetColor = isOrn ? doorLeafOrnBronze : (isDark ? doorLeafDarkBronze : doorLeafBaseBronze);
-      const crossColor = isOrn ? doorLeafOrnGold : (isDark ? doorLeafDarkGold : doorLeafBaseGold);
-      m.color.copy(doorLeafColorVoid)
-        .lerp(meetColor, leafT)
-        .lerp(crossColor, crossGold);
-      m.metalness = THREE.MathUtils.lerp(
-        THREE.MathUtils.lerp(LF.hero.metalness, meet.metalness, leafT), cross.metalness, crossGold);
-      m.roughness = THREE.MathUtils.lerp(
-        THREE.MathUtils.lerp(LF.hero.roughness, meet.roughness, leafT), cross.roughness, crossGold);
-      m.envMapIntensity = THREE.MathUtils.lerp(
-        THREE.MathUtils.lerp(LF.hero.envMapIntensity, meet.envMapIntensity, leafT), cross.envMapIntensity, crossGold);
-    }
-    /* Las hojas del modelo procedural permanecen visibles (cierran el
-       vano en portada); el fundido noche→oro lo da el color, no el visible. */
-    /* Piedra del pórtico por tonos: el muro se aclara hacia la referencia,
-       pero las juntas, acanaladuras y escalones conservan sombra propia. */
-    for (let i = 0; i < doorFrameMats.length; i++) {
-      const rec = doorFrameMats[i];
-      const m = rec.m;
-      /* Los materiales GLB de la v6 conservan su PBR de fábrica: este loop
-         repintaría su piedra #C5B397 / latón #B8994C a gris azulado cada
-         fotograma. Se saltan — su color ya es el correcto (solo iluminación). */
-      if (m.userData?.bcchIsGlb) continue;
-      const colors = doorFrameToneColors[rec.tone] || doorFrameToneColors.stone;
-      m.color.copy(colors.hero).lerp(colors.meet, leafT);
-      const FR = CONFIG.door.frameAnim;
-      const darkMul = rec.tone === 'dark' ? 0.72 : (rec.tone === 'granite' ? 0.82 : 1);
-      m.metalness = THREE.MathUtils.lerp(FR.hero.metalness, FR.meet.metalness, leafT) * darkMul;
-      m.roughness = THREE.MathUtils.lerp(FR.hero.roughness, FR.meet.roughness, leafT);
-      m.envMapIntensity = THREE.MathUtils.lerp(FR.hero.envMapIntensity, FR.meet.envMapIntensity, leafT) * darkMul;
-      if (m.bumpScale != null) {
-        const toneBump = rec.tone === 'dark' ? 0.55 : 1;
-        m.bumpScale = THREE.MathUtils.lerp(FR.hero.bumpScale, FR.meet.bumpScale, leafT) * toneBump;
-      }
-      if (m.emissive) {
-        m.emissive.setRGB(0, 0, 0);
-        m.emissiveIntensity = 0;
-      }
-    }
-    if (doorSpots[0]) {
-      doorSpots[0].color.copy(doorSpotKeyHero).lerp(doorSpotKeyMeet, leafT);
-      doorSpots[0].intensity = THREE.MathUtils.lerp(8.5, 13.5, leafT);
-    }
-    if (doorSpots[1]) {
-      doorSpots[1].color.copy(doorSpotRimHero).lerp(doorSpotRimMeet, leafT);
-      doorSpots[1].intensity = THREE.MathUtils.lerp(4.8, 7.5, leafT);
-    }
-    if (doorSpots[2]) {
-      doorSpots[2].intensity = THREE.MathUtils.lerp(2.4, 4.2, leafT);
-    }
-  }
+}
 
+/* Materiales procedurales (v3) y sus líneas. */
+function applyDoorLineMaterials(doorVisOpacity, ctx) {
+  const { bcchVisualT, proceduralVisualT, bcchColorT, lf0, lf1, apertureHold, porticoHold } = ctx;
+  for (let i = 0; i < bcchEdgeMats.length; i++) {
+    const rec = bcchEdgeMats[i];
+    const edgeHold = rec.kind === 'leaf'
+      ? (1 - THREE.MathUtils.smoothstep(crossT, lf0, lf1))
+      : (rec.kind === 'aperture' ? apertureHold : 1) * porticoHold;
+    rec.m.opacity = rec.baseOpacity * doorVisOpacity * bcchVisualT * edgeHold * (0.55 + 0.45 * bcchColorT);
+  }
+  for (let i = 0; i < proceduralDoorMats.length; i++) {
+    const pOp = doorVisOpacity * proceduralVisualT;
+    proceduralDoorMats[i].transparent = pOp < 0.999;
+    proceduralDoorMats[i].opacity = pOp;
+  }
+  for (let i = 0; i < doorLeafLineMats.length; i++) {
+    doorLeafLineMats[i].opacity = 0.42 * doorVisOpacity * proceduralVisualT;
+  }
+  for (let i = 0; i < doorFrameLineMats.length; i++) {
+    doorFrameLineMats[i].m.opacity = doorFrameLineMats[i].baseOpacity * doorVisOpacity * proceduralVisualT;
+  }
+}
+
+/* Hojas y piedra de la figura en portada/Acto 2, con los focos. */
+function applyDoorFigureMaterials() {
+/* La fachada ya no se funde aparte: es parte de la figura en portada y
+   en el Acto 2, y su opacidad la lleva doorMats como el resto. */
+  const leafT = THREE.MathUtils.smoothstep(scatterProgress, 0.28, 0.9);
+  /* El oro espejado llega con el CRUCE, como en la versión anterior del
+     sitio: durante el Acto 2 las hojas son bronce oscuro (el acabado del
+     generador / del GLB de referencia), no un dorado plano a full. */
+  const crossGold = THREE.MathUtils.smoothstep(crossT, 0.10, 0.60);
+  for (let i = 0; i < doorLeafMats.length; i++) {
+    const rec = doorLeafMats[i];
+    const m = rec.m;
+    const LF = CONFIG.door.leaf;
+    /* Fondo, ranuras y ornamentos por SEPARADO: si todo comparte dorado,
+       los relieves desaparecen. Base = bronce viejo, dark = incisiones,
+       orn = oro usado solo en molduras/rosetas/perlas. */
+    const isOrn = rec.tone === 'orn';
+    const isDark = rec.tone === 'dark';
+    const meet = isOrn ? LF.meetOrn : (isDark ? (LF.meetDark || LF.meet) : LF.meet);
+    const cross = isOrn ? LF.crossOrn : (isDark ? (LF.crossDark || LF.cross) : LF.cross);
+    const meetColor = isOrn ? doorLeafOrnBronze : (isDark ? doorLeafDarkBronze : doorLeafBaseBronze);
+    const crossColor = isOrn ? doorLeafOrnGold : (isDark ? doorLeafDarkGold : doorLeafBaseGold);
+    m.color.copy(doorLeafColorVoid)
+      .lerp(meetColor, leafT)
+      .lerp(crossColor, crossGold);
+    m.metalness = THREE.MathUtils.lerp(
+      THREE.MathUtils.lerp(LF.hero.metalness, meet.metalness, leafT), cross.metalness, crossGold);
+    m.roughness = THREE.MathUtils.lerp(
+      THREE.MathUtils.lerp(LF.hero.roughness, meet.roughness, leafT), cross.roughness, crossGold);
+    m.envMapIntensity = THREE.MathUtils.lerp(
+      THREE.MathUtils.lerp(LF.hero.envMapIntensity, meet.envMapIntensity, leafT), cross.envMapIntensity, crossGold);
+  }
+  /* Las hojas del modelo procedural permanecen visibles (cierran el
+     vano en portada); el fundido noche→oro lo da el color, no el visible. */
+  /* Piedra del pórtico por tonos: el muro se aclara hacia la referencia,
+     pero las juntas, acanaladuras y escalones conservan sombra propia. */
+  for (let i = 0; i < doorFrameMats.length; i++) {
+    const rec = doorFrameMats[i];
+    const m = rec.m;
+    /* Los materiales GLB de la v6 conservan su PBR de fábrica: este loop
+       repintaría su piedra #C5B397 / latón #B8994C a gris azulado cada
+       fotograma. Se saltan — su color ya es el correcto (solo iluminación). */
+    if (m.userData?.bcchIsGlb) continue;
+    const colors = doorFrameToneColors[rec.tone] || doorFrameToneColors.stone;
+    m.color.copy(colors.hero).lerp(colors.meet, leafT);
+    const FR = CONFIG.door.frameAnim;
+    const darkMul = rec.tone === 'dark' ? 0.72 : (rec.tone === 'granite' ? 0.82 : 1);
+    m.metalness = THREE.MathUtils.lerp(FR.hero.metalness, FR.meet.metalness, leafT) * darkMul;
+    m.roughness = THREE.MathUtils.lerp(FR.hero.roughness, FR.meet.roughness, leafT);
+    m.envMapIntensity = THREE.MathUtils.lerp(FR.hero.envMapIntensity, FR.meet.envMapIntensity, leafT) * darkMul;
+    if (m.bumpScale != null) {
+      const toneBump = rec.tone === 'dark' ? 0.55 : 1;
+      m.bumpScale = THREE.MathUtils.lerp(FR.hero.bumpScale, FR.meet.bumpScale, leafT) * toneBump;
+    }
+    if (m.emissive) {
+      m.emissive.setRGB(0, 0, 0);
+      m.emissiveIntensity = 0;
+    }
+  }
+  if (doorSpots[0]) {
+    doorSpots[0].color.copy(doorSpotKeyHero).lerp(doorSpotKeyMeet, leafT);
+    doorSpots[0].intensity = THREE.MathUtils.lerp(8.5, 13.5, leafT);
+  }
+  if (doorSpots[1]) {
+    doorSpots[1].color.copy(doorSpotRimHero).lerp(doorSpotRimMeet, leafT);
+    doorSpots[1].intensity = THREE.MathUtils.lerp(4.8, 7.5, leafT);
+  }
+  if (doorSpots[2]) {
+    doorSpots[2].intensity = THREE.MathUtils.lerp(2.4, 4.2, leafT);
+  }
+}
+
+/* Rig de luces, sombra de contacto, aura y niebla. */
+function updateDoorRig(pose, doorVisOpacity, dissolve) {
+  const doorEase = pose.doorEase;
+  const doorBottomWorld = pose.doorBottomWorld;
   /* rig de luces + fog solo mientras la puerta está presente */
   const doorActive = doorVisOpacity > 0.01 && !!doorModel;
   if (doorLightGroup) doorLightGroup.visible = doorActive;
@@ -4750,11 +4837,25 @@ if (doorGroup.children.length > 0) {
       sp.target.updateMatrixWorld();
     });
   }
-  }
-}
-  return doorVisOpacity;
 }
 
+function updateDoor(frameDt) {
+  let doorVisOpacity = doorFade;
+  if (doorGroup.children.length > 0) {
+    const fade = updateDoorFade(frameDt);
+    doorVisOpacity = fade.doorVisOpacity;
+    doorGroup.visible = fade.visible;
+    if (!fade.visible) {
+      setDoorRigHidden();
+    } else {
+      const pose = updateDoorPose();
+      const visual = updateDoorVisualFlags(doorVisOpacity);
+      updateDoorMaterials(doorVisOpacity, visual);
+      updateDoorRig(pose, doorVisOpacity, fade.dissolve);
+    }
+  }
+  return doorVisOpacity;
+}
 
 function updateSwarm({ roomPresence, time }) {
 /* El enjambre es un viaje corto junto al lector: recoge la nube de la
@@ -5290,7 +5391,6 @@ const figureReveal = DOOR_MODE === 'doorway'
 /* La estatua ya no se desvanece al salir del Método: sube con el scroll, igual
    que el texto (methodT 0,88→1). Se deja de dibujar solo cuando ya salió del
    encuadre. `exitHide` queda en 0 para que nada más la oculte. */
-const methodExitT = THREE.MathUtils.smoothstep(methodT, 0.88, 1);
 const exitHide = 0;
 /* Sincronía con el texto: el texto del Método se desplaza 1:1 con el scroll
    (methodT = progreso del scroll dentro de la sección). La estatua sube la misma
@@ -6310,7 +6410,7 @@ objTimeline
    llama una vez a refreshLayout() (al final de este archivo), que recalcula
    todos los trigger contra el documento ya definitivo. */
 deferBoot(async () => {
-  const [{ initTimeline }] = await Promise.all([import('./sections/timeline.js?v=8'), loadD3()]);
+  const [{ initTimeline }] = await Promise.all([import('./sections/timeline.js'), loadD3()]);
   initTimeline();
 });
 

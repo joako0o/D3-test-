@@ -1,0 +1,20 @@
+{
+  "$schema": "https://raw.githubusercontent.com/kucherenko/jscpd/master/packages/jscpd/schema.json",
+  "path": ["js", "css", "scripts", "tools"],
+  "ignore": [
+    "**/lib/**",
+    "**/vendor/**",
+    "**/data/**",
+    "**/legacy/**",
+    "**/*.min.js",
+    "**/app.js",
+    "**/bundle.css",
+    "**/tests/**"
+  ],
+  "minLines": 10,
+  "minTokens": 80,
+  "mode": "mild",
+  "reporters": ["console"],
+  "absolute": true,
+  "threshold": 2
+}

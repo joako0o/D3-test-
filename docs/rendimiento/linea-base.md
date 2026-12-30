@@ -1,0 +1,210 @@
+# Línea base de rendimiento
+
+> Todo número de aquí tiene fecha, comando y commit. Si algo no se midió, dice
+> "no medido" en vez de un número de memoria.
+
+## 2026-12-30 (2) — después de partir las seis funciones grandes
+
+Rama `arena/5a8fa328`, árbol de trabajo sobre `5ff8372`. Lo de abajo se midió
+con el servidor `python3 scripts/serve.py 8000` y el mismo Chromium del sandbox
+que la línea base anterior: solo es comparable **contra sí mismo**.
+
+### Código
+
+| Métrica | Antes | Después | Comando |
+|---|---:|---:|---|
+| Funciones en `js/`, `scripts/`, `tools/` | 328 | 353 | `npm run health` |
+| Mediana de líneas por función | 13 | 13 | |
+| Funciones > 120 líneas | 6 | **0** | |
+| Excepciones en `code-health-baseline.json` | 6 | **0** (`{"exceptions": []}`) | |
+
+Las seis que estaban fuera del techo y en cuánto quedaron:
+
+| Función | Archivo | Antes | Después | Cómo se partió |
+|---|---|---:|---:|---|
+| `updateDoor` | `js/main.js` | 383 | 16 (orquestador) | `updateDoorFade`, `setDoorRigHidden`, `updateDoorPose`, `updateDoorVisualFlags`, `updateDoorMaterials`, `applyBcchDoorMaterials`, `applyDoorLineMaterials`, `applyDoorFigureMaterials`, `updateDoorRig` |
+| `initTimeline` + `buildTimeline` | `js/sections/timeline.js` | 357 + 255 | 61 + 63 | `getTimelineLayout`, `createTimelineScales`, `drawTimelineAxes`, `drawZeroLine`, `drawSeriesGradient`, `drawSeriesLine`, `drawSpark`, `getMeetingTicks`, `drawMeetingTicks`, `drawSeriesPoints`, `annotateSeriesPoints`, `drawValueLabels`, `drawDirectionLabels`, `getSparkYear`, `createTimelineRender` |
+| `buildCentralBankDoor` | `js/scene/build-door.js` | 305 | 17 | `createPartKit`, `buildFacade`, `buildDoorFrame`, `buildStairs`, `buildVestibule`, `buildDoorLeaf`, `buildLeafPanel`, `buildPilaster`, `assembleDoor` |
+| `buildOpenableBcchDoor` | `js/main.js` | 282 | 28 | `collectBcchTriangles`, `recenterBcchStaticPieces`, `bcchLeafEdge`, `splitBcchMedals`, `placeBcchMedal`, `prepareBcchLeaves`, `createBcchPivots`, `buildBcchWall`, `paintBcchMasks`, `buildBcchMeshParts`, `assembleBcchMeshes` |
+| `makeBcchMesh` | `js/main.js` | 128 | 20 | `prepareBcchMaterial`, `applyBcchRevealState`, `addBcchEdges` |
+
+El resto de gates de `npm run verify` siguen en verde: `tsc` 0, `eslint` 0,
+`prettier` limpio, `depcruise` 0, `jscpd` 1 clon / 0,06 %, `knip` 0, `size` todo
+dentro del techo, `docs` 0 enlaces rotos. `npm test`: 67/67.
+
+### Que no cambió nada (huellas)
+
+Metodo y por qué no se usan píxeles: [ADR 0007](../decisiones/0007-huellas-deterministas.md).
+`npm run fp:compare antes.json despues.json` campo por campo:
+
+| Huella | Antes | Después | Resultado |
+|---|---|---|---|
+| `fp:dom` (795 elementos, 37 triggers, secciones) | `fp-before.json` | `fp-dom.json` | idénticas (solo `draws`, ruidoso, ignorado) |
+| `fp:timeline` (svg, tags, ticks, path, 11 etiquetas, triggers, layout) | `fp-timeline-a.json` | `fp-timeline.json` | idénticas; determinista entre corridas (12/12 campos) |
+| `fp:door` (18 mallas, 11.616 vértices, 38.232 índices) | `door-before.json` | `fp-door-geometry.json` | idénticas: mismos `posHash`/`idxHash` por malla |
+| `fp:door-state` (7 posiciones × transform, 28 materiales, 15 luces, niebla, pivotes) | `door-state-before.json` | `fp-door-state.json` | idénticas: 7/7 frames |
+| `fp:door-glb` (8 mallas, 217.584 triángulos, materiales, `userData`) | `bcch-before.json` | `fp-bcch.json` | idénticas |
+
+Control del método: `fp:door-state` se corrió dos veces antes de tocar nada y
+dio 7/7 frames idénticos, y `fp:timeline` dos veces después y también. Sin ese
+control, "idéntico" no significaría nada.
+
+### Capturas (contexto, no gate)
+
+RMSE normalizado con `compare -metric RMSE`, 8 secciones a 1600×900:
+
+| Sección | ruido (dos corridas del mismo código) | antes ↔ después |
+|---|---:|---:|
+| hero | 0,0705 | 0,0758 |
+| objective | 0,0078 | 0,0081 |
+| room | 0,0278 | 0,0211 |
+| bridge | 0,1316 | 0,0145 |
+| pipeline | 0,0343 | 0,0234 |
+| results | 0,0095 | 0,0067 |
+| voices | 0,0042 | 0,0023 |
+| closing | 0,0069 | 0,0063 |
+
+Todas las diferencias antes/después caen dentro del ruido de la misma corrida.
+
+### Rendimiento (antes ↔ después)
+
+`npm run perf -- --json=…` en el mismo sandbox, misma sesión:
+
+| Métrica | Antes | Después | Presupuesto | Estado |
+|---|---:|---:|---:|---|
+| scripting por segundo | 393,4 ms | 365,3 ms | ≤ 120 ms | ✗ sigue fuera |
+| estilo por segundo | 1,1 ms | 1,1 ms | ≤ 60 ms | ✓ |
+| layout por segundo | 0,3 ms | 0,3 ms | ≤ 45 ms | ✓ |
+| reflujos forzados | 0 | 0 | ≤ 3200 | ✓ |
+| peor tarea larga | 25.666 ms | 21.335 ms | ≤ 1000 ms | ✗ sigue fuera |
+| frames > 50 ms | 84,1 % | 84,6 % | informativo | raster por software |
+| arranque hasta la cortina | 19.134 ms | 18.633 ms | ≤ 15.000 ms | ✗ sigue fuera |
+| JS propio en reposo | 0,4 ms/s | 0,6 ms/s | — | sin cambio |
+
+`npm run lh -- --device=desktop` antes y después:
+
+| Métrica | Antes | Después |
+|---|---:|---:|
+| puntaje de rendimiento | 55 | 55 |
+| FCP | 5,7 s | 5,7 s |
+| LCP | 23,7 s | 23,7 s |
+| TBT | 0 ms | 0 ms |
+| CLS | 0,003 | 0,003 |
+| unused JS | 210 KB (d3) + 204 KB (app) + 26 KB (gsap) | igual |
+| unused CSS | 50 KB | igual |
+
+**Lo que esto dice y lo que no.** El refactor no toca la ruta de carga: no
+había nada que ganar en FCP/LCP y no se ganó. Las tres cosas que siguen fuera de
+presupuesto son de arranque y de rasterizado, no de tamaño de funciones, y en
+este entorno están dominadas por SwiftShader (el propio informe avisa: "suelo
+medible, no el número de un equipo real"). En producción el informe de
+septiembre de 2026 da 56 de puntaje, FCP 1,8 s y LCP 1,9 s.
+
+Queda abierto, con su medición ya hecha:
+
+| Pendiente | Dato que lo justifica |
+|---|---|
+| d3 a pedido de verdad (hoy se pide en el boot diferido, no al acercarse a la sección) | Lighthouse: 210 KB de `vendor/d3.min.js` sin usar |
+| GLB publicados (2.888,7 KiB de 2.960) con `gltf-transform` | margen de 71 KiB antes de romper presupuesto |
+| 4 `<link rel=preload as=fetch>` de `index.html` | Lighthouse los marca; hay que comprobar si el navegador los reutiliza |
+
+## 2026-12-30 — estado del árbol de trabajo sobre `5ff8372`
+
+Medido con Node 22.22.3 / npm 10.9.8, sin servidor (solo lo que no necesita
+navegador). Los valores de campo siguen siendo los del informe de producción de
+septiembre, que están más abajo.
+
+### Peso (lo que se publica)
+
+| Recurso | Crudo | gzip | Comando |
+|---|---:|---:|---|
+| `index.html` | 52,2 KiB | 16,6 KiB | `npm run size` |
+| `css/bundle.css` | 96,6 KiB | 18,8 KiB | |
+| `js/app.js` | 712,8 KiB | 202,5 KiB | |
+| `js/data/quotes.min.js` | 60,5 KiB | 14,1 KiB | |
+| `js/data/corpus.min.js` | 201,0 KiB | 20,2 KiB | |
+| fuentes (3 woff2) | 230,3 KiB | — | |
+| `monedav7-draco.glb` | 695,6 KiB | — | |
+| GLB publicados (raíz + `figures/`) | 2.888,7 KiB | — | |
+
+Presupuestos vigentes: `budgets.json`. Estado: **todo dentro del techo**.
+
+### Código
+
+| Métrica | Valor | Comando |
+|---|---:|---|
+| Funciones en `js/`, `scripts/`, `tools/` | 314 | `npm run health` |
+| Mediana de líneas por función | 13 | |
+| Funciones > 120 líneas | 6 (todas declaradas en la línea base) | |
+| Duplicación (JS, CSS, scripts, tools) | 0,00 % / 1 clon en Python (0,06 % total) | `npm run cpd` |
+| Violaciones de arquitectura | 0 | `npm run deps` |
+| Archivos/exports/dependencias sin usar | 0 | `npm run knip` |
+| Errores de tipo en `js/core`, `js/sections`, `js/scene` | 0 | `npm run types` |
+
+Las seis excepciones de tamaño, con su número actual:
+
+| Función | Archivo | Líneas |
+|---|---|---:|
+| `updateDoor` | `js/main.js` | 383 |
+| `initTimeline` | `js/sections/timeline.js` | 357 |
+| `buildCentralBankDoor` | `js/scene/build-door.js` | 305 |
+| `buildOpenableBcchDoor` | `js/main.js` | 282 |
+| `buildTimeline` | `js/sections/timeline.js` | 255 |
+| `makeBcchMesh` | `js/main.js` | 128 |
+
+### Lo que se limpió al establecer la línea base
+
+| Qué | Dónde | Efecto |
+|---|---|---|
+| `prepareHeraldPath`, `heraldWorldAtScreen`, `HERALD_SCREEN_DEPTH`, `_heraldNdc`, `_heraldScreenRay`, `_heraldTargetPx`, `methodExitT` | `js/main.js` | Código muerto (sustituido por `prepareBalancePath`); ESLint pasa de 2 avisos a 0 |
+| `deferredBootState`, `corpusWarnings`, `PERIOD_LABEL_PLAIN`, `PERIOD_YEAR_WORD`, `PERIOD_YEAR_COUNT` | `js/core/` | Exports que nadie consumía |
+| `export` de `ROOM_Z`, `clamp`, `invalidateViewportSnapshot`, `FIGURE_DEFS` | `js/core/`, `js/scene/` | Uso interno: el export solo invitaba a depender de detalles |
+| `?v=` en imports entre módulos | `js/main.js`, `sections/`, `scene/` | Caché de la arquitectura anterior (el servidor ya manda `no-store`); además impedía que `tsc` resolviera |
+
+Ninguno cambia comportamiento: `npm test` (67 pruebas) y `npm run check`
+(build + humo en jsdom) siguen en verde.
+
+## 2026-09-12 — producción (Lighthouse 13.4.1, escritorio)
+
+Datos del informe que ordenó el trabajo de rendimiento. Se conservan como
+referencia histórica; **no** se re-midieron el 2026-12-30 porque requieren el
+sitio publicado.
+
+| Métrica | Valor |
+|---|---:|
+| Performance | 56 |
+| FCP | 1,8 s |
+| LCP | 1,9 s |
+| TBT | 440 ms |
+| CLS | 0,042 |
+| Speed Index | 5,6 s |
+| Cadena crítica | 3.656 ms (fuentes de portada a 3,1–3,6 s) |
+
+Después de ese informe: 21 hojas de CSS → 1, arranque del 3D después de la
+primera pinta, D3 a pedido, secciones en cola diferida. El detalle está en el
+README raíz, § Rendimiento de carga.
+
+## Cómo se reproduce
+
+```bash
+npm ci
+npm run size
+npm run health
+npm run cpd
+npm run deps
+npm run knip
+npm run types
+
+# con navegador (otra terminal con npm start):
+npm run lh -- --both --json=.shots/lh.json
+npm run perf -- --json=.shots/perf.json
+```
+
+## Qué falta en esta línea base
+
+- **LCP/TBT/INP de campo**: no hay dominio público todavía.
+- **Rendimiento en GPU real**: este sandbox pinta con SwiftShader; el número
+  trasladable es el coste del hilo principal, no los FPS.
+- **Presupuesto de draw calls en CI**: hoy se cuentan a mano con `npm run perf`;
+  convertirlo en puerta exige un navegador en CI (ver
+  `INVESTIGACION_CALIDAD_Y_RENDIMIENTO.md`, fase 4).
