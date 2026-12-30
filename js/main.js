@@ -3037,7 +3037,7 @@ let balanceTilt = null;
    recta. Se suma con mezcla aditiva, así que el fondo negro no aporta nada.
    H (hawkish) en ámbar; D (dovish) en azul. La forma no se desplaza lateralmente. */
 const FLAME_COLORS = {
-  H: { a: [1.0, 0.95, 0.78], b: [1.0, 0.66, 0.12], c: [1.0, 0.25, 0.02], base: [0.05, 0.15, 0.8], glow: [1.0, 0.45, 0.1] },
+  H: { a: [1.0, 0.98, 0.86], b: [1.0, 0.84, 0.42], c: [1.0, 0.56, 0.16], base: [0.0, 0.0, 0.0], glow: [1.0, 0.72, 0.32] },
   D: { a: [0.85, 0.95, 1.0], b: [0.4, 0.7, 1.0], c: [0.08, 0.3, 0.95], base: [0.0, 0.0, 0.0], glow: [0.2, 0.5, 1.0] },
 };
 const FLAME_VERT = `
@@ -3161,14 +3161,15 @@ function setupBalanceTilt(root) {
   pivot.position.copy(BALANCE_PIVOT);
   parent.add(pivot);
   pivot.attach(scaleMesh);
-  const mkFlame = (pan, kind) => {
+  const mkFlame = (pan, kind, dx = 0) => {
     const mesh = makeFlame(kind);
-    /* La base de la llama cae en el centro del platillo, no encima de él. */
-    mesh.position.copy(pan).sub(BALANCE_PIVOT).add(new THREE.Vector3(0, 0.12, 0.05));
+    /* La base de la llama cae en el centro del platillo, no encima de él. `dx`
+       la corre hacia el centro de la balanza (el platillo derecho queda junto al brazo). */
+    mesh.position.copy(pan).sub(BALANCE_PIVOT).add(new THREE.Vector3(dx, 0.12, 0.05));
     pivot.add(mesh);
     return { mesh, phase: Math.random() * 10 };
   };
-  return { pivot, flames: [mkFlame(BALANCE_PAN_L, 'H'), mkFlame(BALANCE_PAN_R, 'D')], angle: 0, vel: 0, last: performance.now() / 1000 };
+  return { pivot, flames: [mkFlame(BALANCE_PAN_L, 'H'), mkFlame(BALANCE_PAN_R, 'D', -0.05)], angle: 0, vel: 0, last: performance.now() / 1000 };
 }
 
 function updateBalanceTilt() {
