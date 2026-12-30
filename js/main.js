@@ -3011,15 +3011,15 @@ function balanceZoomDistance() {
 /* Subida de la estatua al salir del Método (en unidades 3D; la calcula exitLift). */
 let statueLiftWorld = 0;
 /* Suelta el acercamiento de cámara solo cuando la estatua ya salió del encuadre
-   (scroll después del final de la sección). Antes, la cámara volvía a su sitio
-   mientras la estatua subía y eso la achicaba. */
+   superior (1,3→1,7 vh tras el final de la sección). Antes se soltaba a 0,7→1,1 vh
+   y la cámara se desplazaba de lado mientras la estatua aún se veía arriba. */
 function getMethodExitRelease() {
   if (reduceMotion) return 1;
   const el = document.getElementById('methodDemo');
   if (!el) return 1;
   const r = el.getBoundingClientRect();
   const end = (r.top + window.scrollY) + (r.height - window.innerHeight);
-  return THREE.MathUtils.smoothstep(window.scrollY - end, window.innerHeight * 0.7, window.innerHeight * 1.1);
+  return THREE.MathUtils.smoothstep(window.scrollY - end, window.innerHeight * 1.3, window.innerHeight * 1.7);
 }
 function getCameraMethodHold() {
   return reduceMotion ? 0
