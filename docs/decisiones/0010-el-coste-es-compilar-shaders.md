@@ -94,6 +94,36 @@ de una llamada a WebGL) y no se pueden trocear: son una sola llamada.
 scripting 387 ms/s, peor tarea 26.584 ms, cortina 18.899 ms. Siguen en rojo y
 por la misma razón medida en la sección anterior.
 
+## Los programas que se enlazan en el scroll: causa medida
+
+Con una sonda que engancha `linkProgram` y anota en ese instante **qué luces hay
+visibles** y **qué propiedades tiene cada material**, aparecieron dos causas
+distintas, y solo una era la que se creía.
+
+**Causa 1 — un estado de luces que faltaba (arreglado).** El precalentado
+compilaba «focos de la puerta encendidos» y «apagados», siempre con las luces de
+la moneda encendidas. Pero el segundo estado **no ocurre en ningún frame**: los
+focos de la puerta están encendidos desde el principio (la firma medida es
+`Ambient1 Dir4-5 Point3-4 Spot5`). El estado que sí ocurre y no se compilaba es
+el del **Acto 2**, cuando al ocultarse la moneda del hero se van sus dos luces
+(`Dir5→4, Point4→3`). Eran 6 programas de trabajo tirado y ~6 de trabajo
+pendiente, justo al cruzar. Ahora se compilan los dos estados que se pintan:
+arranque **47 → 41 programas enlazados**, misma cobertura.
+
+**Causa 2 — el revelado cambia `side` y `transparent` (no arreglado).** Los
+enlaces que quedan ocurren todos con la firma de luces correcta: lo que cambia
+son siete materiales de la puerta, en plena animación de revelado, alternando
+`side` entre `DoubleSide` (2), `FrontSide` (0) y `BackSide` (1), y pasando de
+opaco a transparente (`Material.023`, `Laton_farol`, `Globo`, `Material.002`,
+`Perlas` y dos sin nombre). Cada combinación es un programa, y un material
+transparente a doble cara añade la variante `FLIP_SIDED` de la pasada trasera.
+
+Se puede precompilar, pero hay que reproducir esas combinaciones desde el
+arranque: tres pasadas extra que en este entorno cuestan +10–15 s de cortina
+(≈0,3 s en una GPU real) para quitar ~9 enlaces de ~0,2 s reales. Y la
+alternativa —que la animación deje de alternar `side`— cambia qué caras se ven
+durante el fundido, o sea el aspecto. Se deja medido y anotado, no hecho.
+
 ## Consecuencias
 
 - Queda claro **qué** habría que mover si algún día se ataca: los 47 programas

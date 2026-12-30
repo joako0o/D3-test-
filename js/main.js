@@ -493,6 +493,9 @@ const TEXTURE_SLOTS = ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMa
 const warmedTextures = new Set();
 
 let warmUpRuns = 0;
+/* Visibilidad original de las luces de la moneda mientras el precalentado
+   recorre sus estados (se restaura en el `finally`). */
+let coinLightsWas = null;
 let warmUpChain = null;
 let warmUpQueued = false;
 
@@ -535,6 +538,73 @@ async function drainWarmUps() {
   warmUpChain = null;
 }
 
+/* Una pasada por estado de luces del relato. El número de luces visibles
+   forma parte de la clave con la que three.js cachea los programas
+   (three.module.js: `array.push(parameters.numPointLights)`), así que cada
+   estado es un juego de programas distinto.
+
+   Estados MEDIDOS con una sonda que cronometra cada `linkProgram` y anota qué
+   luces hay visibles en ese instante:
+
+   (a) hero con la moneda cargada — focos de la puerta encendidos, luces de la
+       moneda encendidas (Ambient1 Dir5 Point4 Spot5);
+   (b) portada antes de que llegue el GLB de la moneda y todo el Acto 2 —
+       focos encendidos, moneda fuera (Ambient1 Dir4 Point3 Spot5).
+
+   El estado "focos apagados" que se compilaba antes NO ocurre en ningún frame:
+   los focos de la puerta están encendidos desde el principio. Esas pasadas eran
+   trabajo tirado; el que faltaba era el (b), y por eso el Acto 2 estrenaba
+   programas al cruzar (9 enlaces dentro del scroll, frame de 7,2 s medidos).
+
+   Devuelve los programas a los que hay que introspeccionar los uniforms. */
+async function warmUpLightStates(programs) {
+  const coinLights = coin.children.filter((o) => o.isLight);
+  coinLightsWas = coinLights.map((l) => [l, l.visible]);
+  const doorWas = doorLightGroup ? doorLightGroup.visible : null;
+  const lightStates =
+    doorWas === null
+      ? [{ door: true, coin: true }]
+      : [
+          ...(doorWas === false ? [{ door: false, coin: true }] : []),
+          { door: true, coin: true },
+          { door: true, coin: false },
+        ];
+  try {
+    /* Dos pasadas, una por estado de luces del relato: */
+    for (const state of lightStates) {
+      if (doorLightGroup) doorLightGroup.visible = state.door;
+      for (let i = 0; i < coinLights.length; i++) coinLights[i].visible = state.coin;
+      renderer.compile(scene, camera);
+      /* compile() deja el programa en el material, pero la INTROSPECCIÓN de
+         uniforms (getProgramParameter + getActiveUniform, que es lo que
+         bloquea el hilo principal) solo la hace la primera pinta. Se provoca
+         aquí.
+
+         Pintar una vez NO sirve como atajo: three.js elige otra variante de
+         programa cuando el destino no es el canvas —el outputColorSpace cambia
+         (js/lib/three/three.module.js:20753)—, así que una pinta de calentamiento
+         calienta programas que después no usa nadie. Medido: 57 programas
+         creados, 16 sin usar nunca, y 9 todavía fríos en el scroll. */
+      scene.traverse((obj) => {
+        const mats = Array.isArray(obj.material) ? obj.material : (obj.material ? [obj.material] : []);
+        for (let i = 0; i < mats.length; i++) {
+          const m = mats[i];
+          if (!m) continue;
+          const program = renderer.properties.get(m)?.currentProgram;
+          if (program) programs.add(program);
+        }
+      });
+      /* Ceder entre pasadas: cada `renderer.compile` compila un juego entero de
+         programas y dejarlo seguido del siguiente convierte dos tareas grandes
+         en una enorme. */
+      await breathe();
+    }
+  } finally {
+    if (doorLightGroup) doorLightGroup.visible = doorWas;
+    for (let i = 0; i < coinLightsWas.length; i++) coinLightsWas[i][0].visible = coinLightsWas[i][1];
+  }
+}
+
 async function runWarmUp() {
   /* User Timing, no console.log: deja el coste del precalentado registrado en
      la línea de tiempo del navegador, que es donde `npm run perf` lo lee. Si
@@ -543,7 +613,6 @@ async function runWarmUp() {
      que es lo que espera el lector con la cortina delante. */
   const markStart = `warmUpScene ${++warmUpRuns}`;
   try { performance.mark(`${markStart} start`); } catch { /* sin User Timing no pasa nada */ }
-  const doorWas = doorLightGroup ? doorLightGroup.visible : null;
   const singlePassDuringWarmUp = [];
   const programs = new Set();
   try {
@@ -567,37 +636,7 @@ async function runWarmUp() {
 
     await breathe();
 
-    /* Dos pasadas, una por estado de luces del relato (la puerta encendida y
-       apagada): el número de luces visibles forma parte de la clave con la que
-       three.js cachea los programas, así que cada estado es un programa
-       distinto y los dos se usan al bajar. */
-    for (const doorOn of doorWas === null ? [true] : [doorWas, !doorWas]) {
-      if (doorLightGroup) doorLightGroup.visible = doorOn;
-      renderer.compile(scene, camera);
-      /* compile() deja el programa en el material, pero la INTROSPECCIÓN de
-         uniforms (getProgramParameter + getActiveUniform, que es lo que
-         bloquea el hilo principal) solo la hace la primera pinta. Se provoca
-         aquí.
-
-         Pintar una vez NO sirve como atajo: three.js elige otra variante de
-         programa cuando el destino no es el canvas —el outputColorSpace cambia
-         (js/lib/three/three.module.js:20753)—, así que una pinta de calentamiento
-         calienta programas que después no usa nadie. Medido: 57 programas
-         creados, 16 sin usar nunca, y 9 todavía fríos en el scroll. */
-      scene.traverse((obj) => {
-        const mats = Array.isArray(obj.material) ? obj.material : (obj.material ? [obj.material] : []);
-        for (let i = 0; i < mats.length; i++) {
-          const m = mats[i];
-          if (!m) continue;
-          const program = renderer.properties.get(m)?.currentProgram;
-          if (program) programs.add(program);
-        }
-      });
-      /* Ceder entre pasadas: cada `renderer.compile` de la escena entera es el
-         bloque más largo del pase y dejarlo seguido del siguiente convierte
-         dos tareas grandes en una enorme. */
-      await breathe();
-    }
+    await warmUpLightStates(programs);
 
     /* La introspección de uniforms es lo segundo más caro del arranque
        (1 595 ms medidos dentro de WebGLUniforms) y va programa por programa,
@@ -643,7 +682,7 @@ async function runWarmUp() {
     console.warn('Precalentado de la escena incompleto:', e);
   } finally {
     for (let i = 0; i < singlePassDuringWarmUp.length; i++) singlePassDuringWarmUp[i].forceSinglePass = false;
-    if (doorLightGroup) doorLightGroup.visible = doorWas;
+    /* Las luces las devuelve `warmUpLightStates` en su propio `finally`. */
     try {
       performance.mark(`${markStart} end`);
       performance.measure('warmUpScene', `${markStart} start`, `${markStart} end`);

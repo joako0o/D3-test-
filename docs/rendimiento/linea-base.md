@@ -220,12 +220,15 @@ no bloquea el hilo principal (lo hace el proceso de GPU), compilar sí. El resto
 del arranque, fuera de WebGL, son las LoAF de Draco (`Worker.onmessage` 3,0 s) y
 los `setTimeout` del precalentado.
 
-En el scroll se enlazan **9 programas**, casi todos en `y = 840` (entrada a la
-puerta) y `y = 2.100` (La Sala), a ~1 s cada uno en este entorno, dentro de un
-único frame de 7,2 s. No son objetos que llegan tarde —los cuatro GLB y las dos
-figuras están a los 2,3 s, antes de la cortina— sino **estados de material que
-se mutan al revelarse** (`DOUBLE_SIDED`, `USE_COLOR`, mapas de
-rugosidad/metalness, número de luces).
+En el scroll se enlazaban **9 programas**, casi todos en la entrada a la puerta
+y en La Sala, a ~1 s cada uno en este entorno, dentro de un único frame de
+7,2 s. La sonda de `linkProgram` partió la causa en dos: (1) **faltaba un estado
+de luces** —el del Acto 2, cuando la moneda del hero se lleva sus dos luces— y
+sobraba otro que no se pinta nunca; ya está corregido, y el arranque pasó de 47
+a **41 programas**; (2) lo que queda son **siete materiales de la puerta que el
+revelado alterna entre `side` y `transparent`**, y cada combinación es un
+programa. Precompilarlos cuesta tres pasadas más (+10–15 s de cortina aquí,
+≈0,3 s en GPU) y la alternativa cambia el aspecto: queda anotado, no hecho.
 
 **De dónde sale el tiempo, por función** (perfil de CPU por muestreo hasta la
 cortina, 18,7 s de muestras): `Cr` (three.js creando programas) 10,2 s,
