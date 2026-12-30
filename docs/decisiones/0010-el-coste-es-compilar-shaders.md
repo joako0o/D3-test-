@@ -195,9 +195,17 @@ queda.
 
 ## Consecuencias
 
-- Queda claro **qué** habría que mover si algún día se ataca: los 47 programas
-  del arranque (que ya se pagan tapados) y los 9 del revelado (que no se pueden
-  mover sin tocar el aspecto).
+- Queda claro **qué** queda: los 41 programas del arranque (que ya se pagan
+  tapados) y **3** que se enlazan dentro del recorrido, de las figuras de La
+  Sala. Esos 3 no se quitan calentándolos —su código es idéntico al de
+  programas ya compilados y three los reconstruye por otra clave de caché—, así
+  que quitarlos es cirugía dentro de la caché de programas de three.
+- **Decisión (30-12-2026): se deja como está.** Con las piezas invisibles de la
+  puerta fuera (`m.visible = op > 0.001`), el recorrido pasó de 10 programas a
+  3 y el presupuesto de scripting se puso verde por primera vez (65,3–84,2 ms/s
+  frente a 268,9). Perseguir los 3 restantes exige hurgar en la caché interna de
+  three sin garantía de que el resultado sea accionable, y su coste en una GPU
+  real es de decenas de milisegundos en total.
 - La palanca pendiente, si el entorno cambia, es `renderer.compileAsync()` con
   `KHR_parallel_shader_compile` en una GPU real: convierte esos 9 enlaces en
   trabajo fuera del hilo principal sin cambiar ningún material. No se puede
