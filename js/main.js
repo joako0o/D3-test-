@@ -977,7 +977,7 @@ manager.onLoad = () => {
      lector. Ahora que el precalentado cede el hilo, esperar no congela nada: la
      moneda sigue girando mientras tanto, que es justo lo contrario de antes.
      `finally` y no `then` para que un fallo no deje la cortina puesta. */
-  Promise.all([warmUpScene(), deferredBootDone()]).finally(() => {
+  Promise.all([warmUpScene(), deferredBootDone(), doorBuildDone]).finally(() => {
     setTimeout(() => {
       /* Sin WebGL no hay escena que esperar, pero el DOM diferido sí debe
          terminar antes de mostrar el relato simplificado. */
@@ -2238,14 +2238,28 @@ function buildBcchWall(staticTris, leaves) {
 
 }
 
-/* Color y máscara por vértice, ya en coordenadas definitivas. */
-function paintBcchMasks(staticTris, leftTris, rightTris, medalTris) {
-/* Color y máscara por vértice, ya en coordenadas definitivas. */
-for (const tri of staticTris) for (const v of tri) v.mask = bcchColorAt(v.p, false, v.c);
-for (const tris of [leftTris, rightTris]) for (const tri of tris) for (const v of tri) v.mask = bcchColorAt(v.p, true, v.c);
-
-for (const tri of medalTris) for (const v of tri) v.mask = bcchColorAt(v.p, true, v.c);
-
+/* Color y máscara por vértice, ya en coordenadas definitivas.
+   En tandas de 20.000 triángulos cediendo el hilo: son ~650.000 vértices con
+   matemática de color cada uno y de golpe era parte de la tarea más larga del
+   arranque (`npm run perf:split` mide 3,1 s de bloqueo en la construcción de
+   la puerta). El resultado es idéntico: se escribe el mismo `v.mask` y el
+   mismo `v.c` en el mismo orden. */
+const PAINT_SLICE = 20000;
+async function paintBcchMasks(staticTris, leftTris, rightTris, medalTris) {
+  const paint = async (tris, isGold) => {
+    for (let i = 0; i < tris.length; i += PAINT_SLICE) {
+      const end = Math.min(i + PAINT_SLICE, tris.length);
+      for (let t = i; t < end; t++) {
+        const tri = tris[t];
+        for (let k = 0; k < tri.length; k++) tri[k].mask = bcchColorAt(tri[k].p, isGold, tri[k].c);
+      }
+      if (end < tris.length) await breathe();
+    }
+  };
+  await paint(staticTris, false);
+  await paint(leftTris, true);
+  await paint(rightTris, true);
+  await paint(medalTris, true);
 }
 
 /* Una malla por material del GLB (latón / piedra / faroles / globos). */
@@ -2258,15 +2272,20 @@ function buildBcchMeshParts(built, name, kind) {
 }
 
 /* Mallas de la puerta colgadas de su grupo/pivote. */
-function assembleBcchMeshes(group, pivotL, pivotR, tris) {
+async function assembleBcchMeshes(group, pivotL, pivotR, tris) {
   const { staticTris, leftTris, rightTris, medalTris, leaves } = tris;
   const hingeL = leaves.edgeL, hingeR = leaves.edgeR, hingeZ = leaves.backZ;
   /* buildGeometryFromTriangles devuelve {geometry, material} (un solo
      material) o una lista de ellos (la v6 separa latón / piedra / faroles /
      globos). Se expande a UNA malla por material, conservando el PBR GLB. */
+  /* Una parte por hueco: cada `buildGeometryFromTriangles` de una hoja es un
+     bloque de cientos de ms y las cuatro seguidas eran la tarea larga. */
   const staticMeshes = buildBcchMeshParts(buildGeometryFromTriangles(staticTris), 'Puerta_bcch_frame', 'frame');
+  await breathe();
   const leftMeshes = buildBcchMeshParts(buildGeometryFromTriangles(leftTris, hingeL, hingeZ), 'Puerta_bcch_left_leaf', 'leaf');
+  await breathe();
   const rightMeshes = buildBcchMeshParts(buildGeometryFromTriangles(rightTris, hingeR, hingeZ), 'Puerta_bcch_right_leaf', 'leaf');
+  await breathe();
   /* Medallas: malla propia, estática (no gira con las hojas) y con el
      acabado de bronce de las hojas ('medal' hereda el material de 'leaf'
      salvo el fundido: se quedan en la pared cuando las hojas se disuelven). */
@@ -2278,7 +2297,7 @@ function assembleBcchMeshes(group, pivotL, pivotR, tris) {
   group.add(pivotL, pivotR);
 }
 
-function buildOpenableBcchDoor(sourceModel, rawCenter) {
+async function buildOpenableBcchDoor(sourceModel, rawCenter) {
   const group = new THREE.Group();
   group.name = 'Puerta_bcch_Openable';
 
@@ -2288,14 +2307,16 @@ function buildOpenableBcchDoor(sourceModel, rawCenter) {
 
   sourceModel.updateMatrixWorld(true);
   const { staticTris, leftTris, rightTris } = collectBcchTriangles(sourceModel, center);
+  await breathe();
   /* (b) Recentrado, hojas y medallas van en este orden: el recentrado mueve
      los triángulos estáticos y las hojas se recentran como PAR por sus cantos. */
   const shifts = recenterBcchStaticPieces(staticTris);
   const leaves = prepareBcchLeaves(leftTris, rightTris, shifts);
   buildBcchWall(staticTris, leaves);
-  paintBcchMasks(staticTris, leftTris, rightTris, leaves.medalTris);
+  await breathe();
+  await paintBcchMasks(staticTris, leftTris, rightTris, leaves.medalTris);
   const { pivotL, pivotR } = createBcchPivots(leaves.edgeL, leaves.edgeR, leaves.backZ);
-  assembleBcchMeshes(group, pivotL, pivotR, {
+  await assembleBcchMeshes(group, pivotL, pivotR, {
     staticTris, leftTris, rightTris, medalTris: leaves.medalTris, leaves,
   });
   group.add(pivotL, pivotR);
@@ -2319,25 +2340,31 @@ function buildOpenableBcchDoor(sourceModel, rawCenter) {
    vez tras load → los triángulos extra no pagan FPS. */
 const doorGlbUrl = 'puerta-v7b-fix.glb';
 console.info('[puerta] cargando GLB →', doorGlbUrl, '· build', '2026-12-29T17:00');
+/* La construcción de la puerta ya no bloquea: se trocea y se espera con esta
+   promesa (manager.onLoad la mete en el `Promise.all` de la cortina). Antes el
+   trabajo caía DENTRO del callback de carga, así que el hilo se quedaba 3,1 s
+   sin pintar y la acuñación de la cortina se congelaba. */
+let doorBuildDone = Promise.resolve();
 loader.load(doorGlbUrl, (gltf) => {
   const rawBox = new THREE.Box3().setFromObject(gltf.scene);
   const rawCenter = rawBox.getCenter(new THREE.Vector3());
-  const model = buildOpenableBcchDoor(gltf.scene, rawCenter);
-  model.visible = false;
-  bcchDoorModel = model;
-  fitDoorModelToStage(model);
-  doorModelGroup.add(model);
-  /* El GLB llega después del primer frame: sus materiales nacen con
-     opacity 0 y el caché de materiales ya estaba "limpio". Invalidarlo
-     obliga al siguiente frame a aplicar el tono y la opacidad de portada,
-     en vez de esperar a que el usuario llegue al Acto 2. */
-  doorMatCache.vis = -1;
-  doorMatCache.colorT = -1;
-  doorMatCache.crossT = -1;
-  doorMatCache.scatter = -1;
-  doorMatCache.exitT = -1;
-  doorMatCache.fade = -1;
-  if (HERO_DOOR_LOCKUP) doorGroup.visible = true;
+  doorBuildDone = buildOpenableBcchDoor(gltf.scene, rawCenter).then((model) => {
+    model.visible = false;
+    bcchDoorModel = model;
+    fitDoorModelToStage(model);
+    doorModelGroup.add(model);
+    /* El GLB llega después del primer frame: sus materiales nacen con
+       opacity 0 y el caché de materiales ya estaba "limpio". Invalidarlo
+       obliga al siguiente frame a aplicar el tono y la opacidad de portada,
+       en vez de esperar a que el usuario llegue al Acto 2. */
+    doorMatCache.vis = -1;
+    doorMatCache.colorT = -1;
+    doorMatCache.crossT = -1;
+    doorMatCache.scatter = -1;
+    doorMatCache.exitT = -1;
+    doorMatCache.fade = -1;
+    if (HERO_DOOR_LOCKUP) doorGroup.visible = true;
+  });
 }, undefined, (err) => {
   console.warn('No se pudo cargar ' + doorGlbUrl + '; se usa la puerta procedural:', err);
 });

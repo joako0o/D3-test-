@@ -96,15 +96,24 @@ await page.evaluateOnNewDocument(() => {
     flush: { cat: 'sincronizacion' },
     readPixels: { cat: 'sincronizacion' },
     getError: { cat: 'sincronizacion' },
+    /* Si un material se libera, three.js borra su programa y el siguiente
+       dibujo lo vuelve a compilar: eso convierte un programa ya caliente en
+       una compilación nueva durante el scroll. Contarlas separa "falta
+       precalentar" de "algo se está tirando". */
+    deleteProgram: { cat: 'liberacion' },
+    deleteShader: { cat: 'liberacion' },
+    deleteTexture: { cat: 'liberacion' },
+    deleteBuffer: { cat: 'liberacion' },
   };
 
   const state = {
-    gl: { dibujo: 0, subida: 0, compilacion: 0, sincronizacion: 0 },
+    gl: { dibujo: 0, subida: 0, compilacion: 0, sincronizacion: 0, liberacion: 0 },
     glTotal: 0,
     calls: {},
     marks: [],
     loaf: [],
     frames: [],
+    tasks: [],
     patched: false,
     wrapped: 0,
     programs: [],
@@ -124,6 +133,16 @@ await page.evaluateOnNewDocument(() => {
     }).observe({ entryTypes: ['paint'] });
   } catch {
     /* sin paint timing no hay FCP; el resto del informe sigue valiendo */
+  }
+  /* Tareas largas (longtask) además de LoAF: la tarea es la unidad con la
+     que el navegador dice "esto bloqueó el hilo N ms", y es la que usan los
+     presupuestos de `npm run perf`. Las LoAF son frames y suman varias. */
+  try {
+    new PerformanceObserver((list) => {
+      for (const e of list.getEntries()) state.tasks.push({ phase: state.phase, at: e.startTime, dur: e.duration });
+    }).observe({ entryTypes: ['longtask'] });
+  } catch {
+    /* sin longtask queda LoAF */
   }
   try {
     new PerformanceObserver((list) => {
@@ -278,6 +297,7 @@ async function snapshot(label) {
       calls: { ...s.calls },
       marks: s.marks.slice(),
       loaf: s.loaf.slice(),
+      tasks: s.tasks.slice(),
       frames: s.frames.slice(),
       wrapped: s.wrapped,
       patched: s.patched,
@@ -374,6 +394,12 @@ console.log(
   `  el resto (JS, estilo, layout, ─)      ${ms((curtainMs ?? 0) - start.glTotal).padStart(8)} ms  ${pct((curtainMs ?? 0) - start.glTotal, curtainMs ?? 1)} %`
 );
 
+const startTasks = (start.tasks || []).filter((t) => t.phase === 'arranque').sort((a, b) => b.dur - a.dur);
+if (startTasks.length) {
+  console.log(
+    `  tareas largas al arrancar: ${startTasks.length} · peor ${ms(startTasks[0].dur)} ms · mediana ${ms(startTasks[Math.floor(startTasks.length / 2)].dur)} ms`
+  );
+}
 const worstFrame = start.frames.reduce((m, f) => (f[1] > (m ? m[1] : 0) ? f : m), null);
 if (worstFrame)
   console.log(
@@ -456,6 +482,8 @@ if (scroll && scroll.wall > 0) {
   for (const [cat, t] of Object.entries(scroll.gl)) {
     if (t > 0) console.log(`    ${cat.padEnd(16)} ${ms(t).padStart(8)} ms`);
   }
+  const del = Object.entries(scroll.calls).filter(([k]) => k.startsWith('delete'));
+  if (del.length) console.log(`  liberados: ${del.map(([k, n]) => `${k} ${n}`).join(' · ')}`);
   const frames = scroll.frames.filter((f) => f[1] > 0);
   const dts = frames.map((f) => f[1]).sort((a, b) => a - b);
   if (dts.length) {

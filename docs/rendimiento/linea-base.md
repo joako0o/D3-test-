@@ -227,6 +227,18 @@ figuras están a los 2,3 s, antes de la cortina— sino **estados de material qu
 se mutan al revelarse** (`DOUBLE_SIDED`, `USE_COLOR`, mapas de
 rugosidad/metalness, número de luces).
 
+**De dónde sale el tiempo, por función** (perfil de CPU por muestreo hasta la
+cortina, 18,7 s de muestras): `Cr` (three.js creando programas) 10,2 s,
+`buildOpenableBcchDoor` 3,1 s, PMREM del mapa de entorno 1,2 s, recolector de
+basura 1,1 s, subida de texturas 0,5 s.
+
+Esa construcción de la puerta se troceó (ver
+[ADR 0010](../decisiones/0010-el-coste-es-compilar-shaders.md)): de las cuatro
+tareas de más de 1 s del arranque quedan dos, y las dos que se fueron eran
+suyas. El total no baja —es el mismo trabajo— y los presupuestos oficiales
+tampoco se mueven (scripting 387 ms/s, peor tarea 26.584 ms, cortina 18.899 ms):
+el techo es una compilación de shader de 3,5 s que es una sola llamada.
+
 Lo que esto cambia en la lectura: los tres presupuestos rojos no se arreglan
 escribiendo menos JavaScript propio (en reposo el JS de la casa sigue en
 0,4–0,6 ms/s). `KHR_parallel_shader_compile` no existe en este SwiftShader, así

@@ -59,6 +59,41 @@ Dos datos que acotan lo que se puede hacer aquí:
    equipo real, y `perf:split` queda como el instrumento que permite repetir la
    resta cuando cambie algo.
 
+## Lo que se probó para mejorarlo
+
+**1. Trocear `renderer.compile()` por subárboles — probado y revertido.**
+`compile(subárbol, camera, escena)` compila los materiales de ese subárbol con
+las luces de la escena entera, así que los programas son los mismos. Medido:
+la tarea más larga del arranque **no bajó** (3,1 → 3,6 s) y la cortina subió
+(15,8 → 17,3 s por los `breathe` extra). El bloque grande no era esa llamada.
+
+**2. Trocear la construcción de la puerta — hecho.** El perfil de CPU dice que
+`buildOpenableBcchDoor` cuesta **3,1 s en una sola tarea** (1,5 s en
+`assembleBcchMeshes`, el resto en recoger triángulos, pintar color y máscara por
+vértice y el muro reconstruido). Ahora es asíncrona y cede el hilo entre fases y
+entre las cuatro partes de la puerta; `manager.onLoad` la espera con
+`doorBuildDone` dentro del mismo `Promise.all` de la cortina, así que el
+precalentado sigue viendo la puerta montada.
+
+Resultado medido con `npm run perf:split` (mismo entorno, tres corridas):
+
+| Arranque | Antes | Después |
+|---|---:|---:|
+| tareas largas (> 50 ms) | 37 | 47 |
+| tareas de más de 1 s | 4 (3.099 · 3.029 · 2.257 · 1.088 ms) | **2** (3.579 · 2.597 ms) |
+| suma de tareas largas | 14,5 s | 15,3 s |
+
+El trabajo total es el mismo y por eso la suma no baja: lo que cambia es que la
+construcción de la puerta ya no congela el hilo durante segundos, que es lo que
+el propio `warmUpScene` documenta como objetivo ("la acuñación quedaba congelada
+justo el rato que el lector la está mirando"). Las dos tareas de más de 1 s que
+quedan son **compilaciones de shader** (el 68 % de esos frames transcurre dentro
+de una llamada a WebGL) y no se pueden trocear: son una sola llamada.
+
+**3. Los presupuestos oficiales no se mueven** (`npm run perf`, misma sesión):
+scripting 387 ms/s, peor tarea 26.584 ms, cortina 18.899 ms. Siguen en rojo y
+por la misma razón medida en la sección anterior.
+
 ## Consecuencias
 
 - Queda claro **qué** habría que mover si algún día se ataca: los 47 programas
