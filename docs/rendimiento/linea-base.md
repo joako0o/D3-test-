@@ -230,6 +230,22 @@ revelado alterna entre `side` y `transparent`**, y cada combinación es un
 programa. Precompilarlos cuesta tres pasadas más (+10–15 s de cortina aquí,
 ≈0,3 s en GPU) y la alternativa cambia el aspecto: queda anotado, no hecho.
 
+**Menos basura en la construcción de la puerta (medido).** El constructor creaba
+un `THREE.Color` por vértice —y lo sobrescribía entero en la pasada de color—:
+217.558 triángulos × 3 = **~650.000 objetos tirados**. Ahora el color se calcula
+con un único Color de trabajo y se guarda en tres números del vértice. Medido
+con la traza de V8 hasta la cortina, dos corridas por lado:
+
+| | GC total | pausas |
+|---|---:|---:|
+| antes | 13.032 / 15.692 ms | 2.779 / 2.925 |
+| después | **10.206 / 12.288 ms** | 2.711 / 1.664 |
+
+−21 % de trabajo de recolector. La cortina no cambia (16–22 s en este entorno) y
+el heap vivo al terminar tampoco se distingue por encima del ruido (±30 MiB). Se
+probó también aplanar el `{u, v}` por vértice: **no movió ninguna de las dos
+métricas**, así que se revirtió.
+
 **De dónde sale el tiempo, por función** (perfil de CPU por muestreo hasta la
 cortina, 18,7 s de muestras): `Cr` (three.js creando programas) 10,2 s,
 `buildOpenableBcchDoor` 3,1 s, PMREM del mapa de entorno 1,2 s, recolector de

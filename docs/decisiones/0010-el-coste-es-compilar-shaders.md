@@ -124,6 +124,20 @@ arranque: tres pasadas extra que en este entorno cuestan +10–15 s de cortina
 alternativa —que la animación deje de alternar `side`— cambia qué caras se ven
 durante el fundido, o sea el aspecto. Se deja medido y anotado, no hecho.
 
+## El recolector de basura (medido y reducido)
+
+El perfil de CPU atribuía 1,1 s al recolector; la traza de V8 hasta la cortina
+dice que son **13–16 s de trabajo de GC** repartido en ~2.800 pausas (suma de
+hilos). El constructor de la puerta creaba un `THREE.Color` por vértice y lo
+sobrescribía entero en `paintBcchMasks`: ~650.000 objetos tirados. Con un solo
+Color de trabajo y el color guardado en `r/g/b` del vértice, el GC baja a
+**10,2–12,3 s** (−21 %) sin cambiar ni un byte de geometría (huella profunda:
+posición, normal, uv, color, índices, grupos y materiales idénticos; `fp:door-glb`
+idéntica).
+
+Se probó además aplanar el `{u, v}` por vértice y **no movió el GC ni el heap**,
+así que se revirtió: en este repo lo que no se mide no se queda.
+
 ## Consecuencias
 
 - Queda claro **qué** habría que mover si algún día se ataca: los 47 programas

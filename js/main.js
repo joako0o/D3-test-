@@ -1777,7 +1777,7 @@ function buildGeometryFromTriangles(tris, pivotX = 0, pivotZ = 0) {
         normals[ni++] = v.n.z;
         if (v.uv) { uvs[ui++] = v.uv.u; uvs[ui++] = v.uv.v; hasUv = true; }
         else { uvs[ui++] = 0; uvs[ui++] = 0; }
-        if (colors) { colors[ci++] = v.c.r; colors[ci++] = v.c.g; colors[ci++] = v.c.b; }
+        if (colors) { colors[ci++] = v.r; colors[ci++] = v.g; colors[ci++] = v.b; }
         masks[mi++] = v.mask;
       }
     }
@@ -2014,7 +2014,12 @@ const BCCH_V3 = {
      Ahora cada triángulo lleva su UV y su material, y cada malla reconstruida
      se subdivide en grupos por material (geometry.groups) para renderizar con
      los materiales GLB originales. */
-const mkVert = (p, n, uv, mat) => ({ p, n, uv: uv || null, mat, c: new THREE.Color(), mask: 0 });
+/* Vértice del constructor de la puerta. SIN `new THREE.Color()`: el color se
+   calcula después en `paintBcchMasks` y se guarda en tres números (r, g, b).
+   Antes cada vértice se llevaba un Color que se tiraba en el acto — son ~650.000
+   objectos en la puerta v6 (217.558 triángulos × 3) y una parte del 1,1 s de
+   recolector de basura medido en el arranque. */
+const mkVert = (p, n, uv, mat) => ({ p, n, uv: uv || null, mat, r: 0, g: 0, b: 0, mask: 0 });
 const isSlabZ = (z) => Math.abs(z - BCCH_V3.slabZ[0]) < 3e-3 || Math.abs(z - BCCH_V3.slabZ[1]) < 3e-3;
 
 
@@ -2284,13 +2289,22 @@ function buildBcchWall(staticTris, leaves) {
    la puerta). El resultado es idéntico: se escribe el mismo `v.mask` y el
    mismo `v.c` en el mismo orden. */
 const PAINT_SLICE = 20000;
+/* Un solo Color de trabajo para todos los vértices: el resultado se copia a
+   r/g/b del vértice, así que no hace falta uno por vértice. */
+const bcchPaintScratch = new THREE.Color();
 async function paintBcchMasks(staticTris, leftTris, rightTris, medalTris) {
   const paint = async (tris, isGold) => {
     for (let i = 0; i < tris.length; i += PAINT_SLICE) {
       const end = Math.min(i + PAINT_SLICE, tris.length);
       for (let t = i; t < end; t++) {
         const tri = tris[t];
-        for (let k = 0; k < tri.length; k++) tri[k].mask = bcchColorAt(tri[k].p, isGold, tri[k].c);
+        for (let k = 0; k < tri.length; k++) {
+          const v = tri[k];
+          v.mask = bcchColorAt(v.p, isGold, bcchPaintScratch);
+          v.r = bcchPaintScratch.r;
+          v.g = bcchPaintScratch.g;
+          v.b = bcchPaintScratch.b;
+        }
       }
       if (end < tris.length) await breathe();
     }
