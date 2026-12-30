@@ -230,21 +230,26 @@ revelado alterna entre `side` y `transparent`**, y cada combinación es un
 programa. Precompilarlos cuesta tres pasadas más (+10–15 s de cortina aquí,
 ≈0,3 s en GPU) y la alternativa cambia el aspecto: queda anotado, no hecho.
 
-**Menos basura en la construcción de la puerta (medido).** El constructor creaba
-un `THREE.Color` por vértice —y lo sobrescribía entero en la pasada de color—:
-217.558 triángulos × 3 = **~650.000 objetos tirados**. Ahora el color se calcula
-con un único Color de trabajo y se guarda en tres números del vértice. Medido
-con la traza de V8 hasta la cortina, dos corridas por lado:
+**Menos basura en la construcción de la puerta (medido).** El constructor
+guardaba por vértice un `THREE.Color` (que se sobrescribía entero en la pasada
+de color), un `Vector3` de posición y otro de normal —más los `.clone()` de
+tránsito—: 217.558 triángulos × 3 = **~650.000 vértices**. Ahora el vértice son
+números planos (`x,y,z,nx,ny,nz,r,g,b,mask`), el color se calcula con un único
+Color de trabajo y el recorrido del GLB reutiliza dos vectores.
 
-| | GC total | pausas |
-|---|---:|---:|
-| antes | 13.032 / 15.692 ms | 2.779 / 2.925 |
-| después | **10.206 / 12.288 ms** | 2.711 / 1.664 |
+Medido con la traza de V8 hasta la cortina (dos corridas por paso):
 
-−21 % de trabajo de recolector. La cortina no cambia (16–22 s en este entorno) y
-el heap vivo al terminar tampoco se distingue por encima del ruido (±30 MiB). Se
-probó también aplanar el `{u, v}` por vértice: **no movió ninguna de las dos
-métricas**, así que se revirtió.
+| | GC total | peor tarea (`npm run perf`) | scripting (`npm run perf`) |
+|---|---:|---:|---:|
+| antes | 13.032 / 15.692 ms | 26.584 ms | 387 ms/s |
+| sin el Color por vértice | 10.206 / 12.288 ms | — | — |
+| sin los dos `Vector3` | **5.473–8.354 ms** | **20.661 ms** | **268,9 ms/s** |
+
+El recolector pasa de ~14,4 s a ~7,0 s (−51 %) y el scripting medido por el
+banco oficial baja un 30 %. La cortina **no baja de forma concluyente** (mis
+corridas 17,6–18,3 s frente a 19,6–21,4 s antes; el `npm run perf` oficial da
+18,9 s en los dos lados), así que no se afirma. Se probó también aplanar el
+`{u, v}` por vértice: **no movió ni el GC ni el heap**, así que se revirtió.
 
 **De dónde sale el tiempo, por función** (perfil de CPU por muestreo hasta la
 cortina, 18,7 s de muestras): `Cr` (three.js creando programas) 10,2 s,

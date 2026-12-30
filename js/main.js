@@ -1769,12 +1769,12 @@ function buildGeometryFromTriangles(tris, pivotX = 0, pivotZ = 0) {
     let pi = 0, ni = 0, ui = 0, ci = 0, mi = 0;
     for (const tri of list) {
       for (const v of tri) {
-        positions[pi++] = v.p.x - pivotX;
-        positions[pi++] = v.p.y;
-        positions[pi++] = v.p.z - pivotZ;
-        normals[ni++] = v.n.x;
-        normals[ni++] = v.n.y;
-        normals[ni++] = v.n.z;
+        positions[pi++] = v.x - pivotX;
+        positions[pi++] = v.y;
+        positions[pi++] = v.z - pivotZ;
+        normals[ni++] = v.nx;
+        normals[ni++] = v.ny;
+        normals[ni++] = v.nz;
         if (v.uv) { uvs[ui++] = v.uv.u; uvs[ui++] = v.uv.v; hasUv = true; }
         else { uvs[ui++] = 0; uvs[ui++] = 0; }
         if (colors) { colors[ci++] = v.r; colors[ci++] = v.g; colors[ci++] = v.b; }
@@ -2019,7 +2019,14 @@ const BCCH_V3 = {
    Antes cada vértice se llevaba un Color que se tiraba en el acto — son ~650.000
    objectos en la puerta v6 (217.558 triángulos × 3) y una parte del 1,1 s de
    recolector de basura medido en el arranque. */
-const mkVert = (p, n, uv, mat) => ({ p, n, uv: uv || null, mat, r: 0, g: 0, b: 0, mask: 0 });
+const mkVert = (x, y, z, nx, ny, nz, uv, mat) => ({
+  x, y, z, nx, ny, nz,
+  uv: uv || null,
+  mat, r: 0, g: 0, b: 0, mask: 0,
+});
+/* Vectores de trabajo del recorrido del GLB (uno de cada, reutilizados). */
+const bcchVertPos = new THREE.Vector3();
+const bcchVertNormal = new THREE.Vector3();
 const isSlabZ = (z) => Math.abs(z - BCCH_V3.slabZ[0]) < 3e-3 || Math.abs(z - BCCH_V3.slabZ[1]) < 3e-3;
 
 
@@ -2047,17 +2054,23 @@ function collectBcchTriangles(sourceModel, center) {
       const ids = index
         ? [index.getX(t * 3), index.getX(t * 3 + 1), index.getX(t * 3 + 2)]
         : [t * 3, t * 3 + 1, t * 3 + 2];
-      const tri = ids.map((id) => mkVert(
-        new THREE.Vector3().fromBufferAttribute(pos, id).applyMatrix4(object.matrixWorld).sub(center),
-        new THREE.Vector3().fromBufferAttribute(normal, id).applyMatrix3(normalMatrix).normalize(),
-        uvAttr ? { u: uvAttr.getX(id), v: uvAttr.getY(id) } : null,
-        meshMat
-      ));
+      const tri = ids.map((id) => {
+        /* Dos vectores de trabajo reutilizados en vez de dos nuevos por
+           esquina: son 217.558 × 3 esquinas y solo se leen aquí. */
+        bcchVertPos.fromBufferAttribute(pos, id).applyMatrix4(object.matrixWorld).sub(center);
+        bcchVertNormal.fromBufferAttribute(normal, id).applyMatrix3(normalMatrix).normalize();
+        return mkVert(
+          bcchVertPos.x, bcchVertPos.y, bcchVertPos.z,
+          bcchVertNormal.x, bcchVertNormal.y, bcchVertNormal.z,
+          uvAttr ? { u: uvAttr.getX(id), v: uvAttr.getY(id) } : null,
+          meshMat
+        );
+      });
       if (isLeftLeaf) { leftTris.push(tri); continue; }
       if (isRightLeaf) { rightTris.push(tri); continue; }
       /* (a) Losa y tabla interior: son las ÚNICAS piezas cuyos vértices viven
          todos en los planos z=-0.34 / z=-0.14. Se van enteras. */
-      if (tri.every((v) => isSlabZ(v.p.z))) continue;
+      if (tri.every((v) => isSlabZ(v.z))) continue;
       staticTris.push(tri);
     }
   });
@@ -2070,7 +2083,7 @@ function recenterBcchStaticPieces(staticTris) {
   /* (b) Recentrado pieza a pieza. Cada pieza se identifica por su banda
      vertical (y sus extensiones, para no confundirla con las pilastras). */
   const extentOf = (tri, axis) => {
-    const vals = tri.map((v) => v.p[axis]);
+    const vals = tri.map((v) => v[axis]);
     return Math.max(...vals) - Math.min(...vals);
   };
   const recenterPiece = (tris, pred) => {
@@ -2079,20 +2092,20 @@ function recenterBcchStaticPieces(staticTris) {
     for (const tri of tris) {
       if (!pred(tri)) continue;
       picked.push(tri);
-      for (const v of tri) { min = Math.min(min, v.p.x); max = Math.max(max, v.p.x); }
+      for (const v of tri) { min = Math.min(min, v.x); max = Math.max(max, v.x); }
     }
     if (!picked.length) return 0;
     const dx = -(min + max) * 0.5;
-    if (Math.abs(dx) > 1e-4) for (const tri of picked) for (const v of tri) v.p.x += dx;
+    if (Math.abs(dx) > 1e-4) for (const tri of picked) for (const v of tri) v.x += dx;
     return dx;
   };
   const shifts = {
     cornice: recenterPiece(staticTris, (tri) =>
-      tri.every((v) => v.p.y >= BCCH_V3.slabY[1] + 2e-3) && (extentOf(tri, 'x') > 0.5 || extentOf(tri, 'z') > 0.5)),
+      tri.every((v) => v.y >= BCCH_V3.slabY[1] + 2e-3) && (extentOf(tri, 'x') > 0.5 || extentOf(tri, 'z') > 0.5)),
     capitals: recenterPiece(staticTris, (tri) =>
-      tri.every((v) => v.p.y >= 0.63 - 1e-3 && v.p.y <= 0.845 && Math.abs(v.p.x) < 0.53)),
+      tri.every((v) => v.y >= 0.63 - 1e-3 && v.y <= 0.845 && Math.abs(v.x) < 0.53)),
     steps: recenterPiece(staticTris, (tri) =>
-      tri.every((v) => v.p.y <= -0.7038 + 1e-3 && v.p.z >= -0.27)),
+      tri.every((v) => v.y <= -0.7038 + 1e-3 && v.z >= -0.27)),
   };
   return shifts;
 }
@@ -2101,8 +2114,8 @@ function recenterBcchStaticPieces(staticTris) {
 function bcchLeafEdge(tris, sign) {
     let edge = sign < 0 ? Infinity : -Infinity;
     for (const tri of tris) for (const v of tri) {
-      if (Math.abs(v.p.y - BCCH_V3.ballY) < 0.07) continue;
-      edge = sign < 0 ? Math.min(edge, v.p.x) : Math.max(edge, v.p.x);
+      if (Math.abs(v.y - BCCH_V3.ballY) < 0.07) continue;
+      edge = sign < 0 ? Math.min(edge, v.x) : Math.max(edge, v.x);
     }
     return edge;
 }
@@ -2111,7 +2124,7 @@ function bcchLeafEdge(tris, sign) {
 function splitBcchMedals(tris, edge, sign) {
     const keep = [], medal = [];
     for (const tri of tris) {
-      const beyond = tri.some((v) => (sign < 0 ? v.p.x < edge - 1e-4 : v.p.x > edge + 1e-4));
+      const beyond = tri.some((v) => (sign < 0 ? v.x < edge - 1e-4 : v.x > edge + 1e-4));
       (beyond ? medal : keep).push(tri);
     }
     return { keep, medal };
@@ -2127,7 +2140,7 @@ function splitBcchMedals(tris, edge, sign) {
 function placeBcchMedal(medalTris, tris, side, ctx) {
   const medalBox = new THREE.Box3();
   medalBox.makeEmpty();
-  for (const tri of tris) for (const v of tri) medalBox.expandByPoint(v.p);
+  for (const tri of tris) for (const v of tri) medalBox.expandByPoint(bcchBoxScratch.set(v.x, v.y, v.z));
   if (medalBox.isEmpty()) return;
   const size = medalBox.getSize(new THREE.Vector3());
   const radius = Math.min(size.x, size.y) * 0.5;
@@ -2149,14 +2162,14 @@ function placeBcchMedal(medalTris, tris, side, ctx) {
   for (let i = 0; i < N; i++) {
     const j = (i + 1) % N;
     /* tapa frontal (mira a la cámara, +z) */
-    medalTris.push([mkVert(cF.clone(), nF.clone()), mkVert(front[i].clone(), nF.clone()), mkVert(front[j].clone(), nF.clone())]);
+    medalTris.push([mkVert(cF.x, cF.y, cF.z, nF.x, nF.y, nF.z), mkVert(front[i].x, front[i].y, front[i].z, nF.x, nF.y, nF.z), mkVert(front[j].x, front[j].y, front[j].z, nF.x, nF.y, nF.z)]);
     /* trasera (contra la piedra) */
-    medalTris.push([mkVert(cB.clone(), nB.clone()), mkVert(back[j].clone(), nB.clone()), mkVert(back[i].clone(), nB.clone())]);
+    medalTris.push([mkVert(cB.x, cB.y, cB.z, nB.x, nB.y, nB.z), mkVert(back[j].x, back[j].y, back[j].z, nB.x, nB.y, nB.z), mkVert(back[i].x, back[i].y, back[i].z, nB.x, nB.y, nB.z)]);
     /* canto */
     const ni = new THREE.Vector3(front[i].x - cx, front[i].y - cy, 0).normalize();
     const nj = new THREE.Vector3(front[j].x - cx, front[j].y - cy, 0).normalize();
-    medalTris.push([mkVert(back[i].clone(), ni.clone()), mkVert(front[j].clone(), nj.clone()), mkVert(front[i].clone(), ni.clone())]);
-    medalTris.push([mkVert(back[i].clone(), ni.clone()), mkVert(back[j].clone(), nj.clone()), mkVert(front[j].clone(), nj.clone())]);
+    medalTris.push([mkVert(back[i].x, back[i].y, back[i].z, ni.x, ni.y, ni.z), mkVert(front[j].x, front[j].y, front[j].z, nj.x, nj.y, nj.z), mkVert(front[i].x, front[i].y, front[i].z, ni.x, ni.y, ni.z)]);
+    medalTris.push([mkVert(back[i].x, back[i].y, back[i].z, ni.x, ni.y, ni.z), mkVert(back[j].x, back[j].y, back[j].z, nj.x, nj.y, nj.z), mkVert(front[j].x, front[j].y, front[j].z, nj.x, nj.y, nj.z)]);
   }
   /* Botón central en relieve (como la roseta de la referencia): un
      disco menor sobre la tapa, para que el bronce lea volumen y no un
@@ -2166,12 +2179,12 @@ function placeBcchMedal(medalTris, tris, side, ctx) {
   const c2 = new THREE.Vector3(cx, cy, z2);
   for (let i = 0; i < N; i++) {
     const j = (i + 1) % N;
-    medalTris.push([mkVert(c2.clone(), nF.clone()), mkVert(front2[i].clone(), nF.clone()), mkVert(front2[j].clone(), nF.clone())]);
+    medalTris.push([mkVert(c2.x, c2.y, c2.z, nF.x, nF.y, nF.z), mkVert(front2[i].x, front2[i].y, front2[i].z, nF.x, nF.y, nF.z), mkVert(front2[j].x, front2[j].y, front2[j].z, nF.x, nF.y, nF.z)]);
     const ni = new THREE.Vector3(front2[i].x - cx, front2[i].y - cy, 0).normalize();
     const nj = new THREE.Vector3(front2[j].x - cx, front2[j].y - cy, 0).normalize();
     const bi = new THREE.Vector3(front2[i].x, front2[i].y, zFront), bj = new THREE.Vector3(front2[j].x, front2[j].y, zFront);
-    medalTris.push([mkVert(bi, ni.clone()), mkVert(front2[j].clone(), nj.clone()), mkVert(front2[i].clone(), ni.clone())]);
-    medalTris.push([mkVert(bi.clone(), ni.clone()), mkVert(bj, nj.clone()), mkVert(front2[j].clone(), nj.clone())]);
+    medalTris.push([mkVert(bi.x, bi.y, bi.z, ni.x, ni.y, ni.z), mkVert(front2[j].x, front2[j].y, front2[j].z, nj.x, nj.y, nj.z), mkVert(front2[i].x, front2[i].y, front2[i].z, ni.x, ni.y, ni.z)]);
+    medalTris.push([mkVert(bi.x, bi.y, bi.z, ni.x, ni.y, ni.z), mkVert(bj.x, bj.y, bj.z, nj.x, nj.y, nj.z), mkVert(front2[j].x, front2[j].y, front2[j].z, nj.x, nj.y, nj.z)]);
   }
 }
 
@@ -2199,15 +2212,15 @@ function prepareBcchLeaves(leftTris, rightTris, shifts) {
   const ctx = { edgeL, edgeR, leaves: shifts.leaves };
   placeBcchMedal(medalTris, splitL.medal, -1, ctx);
   placeBcchMedal(medalTris, splitR.medal, +1, ctx);
-  for (const tris of [leftTris, rightTris]) for (const tri of tris) for (const v of tri) v.p.x += shifts.leaves;
+  for (const tris of [leftTris, rightTris]) for (const tri of tris) for (const v of tri) v.x += shifts.leaves;
   edgeL += shifts.leaves;
   edgeR += shifts.leaves;
   /* Plano posterior de las hojas (el que mira a la sala; la cámara está en +z). */
   let leafBackZ = Infinity;
   let leafTop = -Infinity;
   for (const tris of [leftTris, rightTris]) for (const tri of tris) for (const v of tri) {
-    leafBackZ = Math.min(leafBackZ, v.p.z);
-    leafTop = Math.max(leafTop, v.p.y);
+    leafBackZ = Math.min(leafBackZ, v.z);
+    leafTop = Math.max(leafTop, v.y);
   }
 
   const openL = edgeL - BCCH_V3.gap;
@@ -2249,8 +2262,8 @@ function buildBcchWall(staticTris, leaves) {
       new THREE.Vector3().subVectors(P[2], P[0])
     ).normalize();
     staticTris.push(
-      [mkVert(P[0].clone(), n.clone()), mkVert(P[1].clone(), n.clone()), mkVert(P[2].clone(), n.clone())],
-      [mkVert(P[0].clone(), n.clone()), mkVert(P[2].clone(), n.clone()), mkVert(P[3].clone(), n.clone())]
+      [mkVert(P[0].x, P[0].y, P[0].z, n.x, n.y, n.z), mkVert(P[1].x, P[1].y, P[1].z, n.x, n.y, n.z), mkVert(P[2].x, P[2].y, P[2].z, n.x, n.y, n.z)],
+      [mkVert(P[0].x, P[0].y, P[0].z, n.x, n.y, n.z), mkVert(P[2].x, P[2].y, P[2].z, n.x, n.y, n.z), mkVert(P[3].x, P[3].y, P[3].z, n.x, n.y, n.z)]
     );
   };
   /* Ala: planta A(front-ext) B(front-int) C(back-int) D(back-ext). */
@@ -2292,6 +2305,8 @@ const PAINT_SLICE = 20000;
 /* Un solo Color de trabajo para todos los vértices: el resultado se copia a
    r/g/b del vértice, así que no hace falta uno por vértice. */
 const bcchPaintScratch = new THREE.Color();
+/* Vector de trabajo para expandir cajas con vértices planos. */
+const bcchBoxScratch = new THREE.Vector3();
 async function paintBcchMasks(staticTris, leftTris, rightTris, medalTris) {
   const paint = async (tris, isGold) => {
     for (let i = 0; i < tris.length; i += PAINT_SLICE) {
@@ -2300,7 +2315,7 @@ async function paintBcchMasks(staticTris, leftTris, rightTris, medalTris) {
         const tri = tris[t];
         for (let k = 0; k < tri.length; k++) {
           const v = tri[k];
-          v.mask = bcchColorAt(v.p, isGold, bcchPaintScratch);
+          v.mask = bcchColorAt(v, isGold, bcchPaintScratch);
           v.r = bcchPaintScratch.r;
           v.g = bcchPaintScratch.g;
           v.b = bcchPaintScratch.b;

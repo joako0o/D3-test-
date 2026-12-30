@@ -128,15 +128,28 @@ durante el fundido, o sea el aspecto. Se deja medido y anotado, no hecho.
 
 El perfil de CPU atribuía 1,1 s al recolector; la traza de V8 hasta la cortina
 dice que son **13–16 s de trabajo de GC** repartido en ~2.800 pausas (suma de
-hilos). El constructor de la puerta creaba un `THREE.Color` por vértice y lo
-sobrescribía entero en `paintBcchMasks`: ~650.000 objetos tirados. Con un solo
-Color de trabajo y el color guardado en `r/g/b` del vértice, el GC baja a
-**10,2–12,3 s** (−21 %) sin cambiar ni un byte de geometría (huella profunda:
-posición, normal, uv, color, índices, grupos y materiales idénticos; `fp:door-glb`
-idéntica).
+hilos). El constructor de la puerta guardaba, por vértice, un `THREE.Color` que
+se sobrescribía entero en `paintBcchMasks`, un `Vector3` de posición y otro de
+normal, más los `.clone()` de tránsito: ~650.000 vértices.
 
-Se probó además aplanar el `{u, v}` por vértice y **no movió el GC ni el heap**,
-así que se revirtió: en este repo lo que no se mide no se queda.
+Dos pasos, cada uno medido por separado:
+
+| Paso | GC (2 corridas) |
+|---|---:|
+| antes | 13.032 / 15.692 ms |
+| un Color de trabajo + `r/g/b` en el vértice | 10.206 / 12.288 ms |
+| y el vértice con números planos (`x,y,z,nx,ny,nz`) | **5.473–8.354 ms** |
+
+Total: **−51 % de trabajo de recolector**, y en el banco oficial
+`npm run perf`: **scripting 387 → 268,9 ms/s**, **peor tarea 26.584 → 20.661 ms**.
+La cortina no baja de forma concluyente (18,9 s en los dos lados con el banco
+oficial), así que no se afirma.
+
+Sin cambiar ni un byte de geometría: huella profunda (posición, normal, uv,
+color, índices, grupos y materiales) idéntica, `fp:door-glb` idéntica, capturas
+de la puerta y de La Sala revisadas. Aplanar el `{u, v}` por vértice **no movió
+el GC ni el heap**, así que se revirtió: en este repo lo que no se mide no se
+queda.
 
 ## Consecuencias
 
