@@ -2,7 +2,7 @@
 
 <!-- GENERADO por scripts/build-docs.mjs. No editar a mano: `npm run docs`. -->
 
-Hay 36 scripts en `package.json`. La columna "qué hace" sale de la
+Hay 37 scripts en `package.json`. La columna "qué hace" sale de la
 cabecera del archivo que ejecuta cada uno; si aparece "—" es que el comando no
 apunta a un archivo propio (una herramienta externa) y conviene documentarlo aquí.
 
@@ -44,6 +44,7 @@ apunta a un archivo propio (una herramienta externa) y conviene documentarlo aqu
 | `fp:door-state` | `node scripts/fingerprints/door-state.mjs` | — |
 | `fp:door-glb` | `node scripts/fingerprints/bcch-door.mjs` | — |
 | `fp:compare` | `node scripts/fingerprints/compare.mjs` | — |
+| `perf:resources` | `node scripts/perf/resource-timing.mjs` | — |
 
 ## Orden recomendado antes de subir
 

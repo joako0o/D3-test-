@@ -3,6 +3,7 @@
 - **Estado:** aceptada
 - **Fecha:** 2026-09-12 (registrada aquí el 2026-12-30)
 - **Ámbito:** `js/main.js` (`loadD3`), `index.html`, `js/vendor/d3.min.js`
+- **Actualizada por:** [0008](0008-d3-al-acercarse.md) — se pedía en el arranque diferido, no al acercarse
 
 ## Contexto
 

@@ -18,6 +18,7 @@
  */
 /* Misma URL (query incluida) que en main.js: con specifiers distintos el
    navegador instancia DOS módulos viewport.js, cada uno con su snapshot. */
+import { loadD3 } from '../core/d3-loader.js';
 import { getViewportSize } from '../core/viewport.js';
 import { PERIOD_START, PERIOD_END, PERIOD_DATE_START, PERIOD_DATE_END } from '../core/period.js';
 import { corpusYears, corpusSummary, corpusAnalyzableTotal } from '../core/utils.js';
@@ -479,42 +480,36 @@ function buildTimeline(ctx) {
   }
 }
 
-export function initTimeline() {
-  const timelineTitle = /** @type {HTMLElement|null} */ (document.querySelector('[data-timeline-title]'));
-  const resultsTimeline = document.getElementById('stageTimeline');
-  const pinWrapper = /** @type {HTMLElement|null} */ (document.querySelector('.timeline-pin-wrapper'));
-  if (!resultsTimeline || !pinWrapper || !timelineTitle) return;
-
-  const syncTimelinePinHeight = () => {
-    /** @type {(HTMLElement|null)[]} */
-    const contentBlocks = [
-      timelineTitle,
-      document.getElementById('timelineNote'),
-      document.getElementById('timelineContainer'),
-      document.querySelector('.timeline-next'),
-      document.getElementById('timelineDetail'),
-    ];
-    const contentHeight = contentBlocks
-      .filter((element) => element !== null)
-      .reduce((total, element) => total + element.getBoundingClientRect().height, 0);
-    pinWrapper.style.minHeight = `${Math.max(window.innerHeight, contentHeight + window.innerHeight * 0.16)}px`;
+/* Construcción del gráfico: espera a d3 (una sola vez, cacheado) y avisa si
+   no llega. `pending` evita dos builds simultáneos si el trigger y el refresh
+   del pin coinciden antes de que termine la descarga. */
+function createRequestBuild(ctx) {
+  /* El gráfico necesita d3; el resto de la sección no. Se pide al acercarse
+     (IntersectionObserver con 1,5 pantallas de margen) y, si el lector llega
+     antes de que termine la descarga, el build espera a la promesa. */
+  const requestBuild = () => {
+    if (ctx.state.pending) return;
+    ctx.state.pending = true;
+    loadD3()
+      .then(() => {
+        ctx.state.pending = false;
+        buildTimeline(ctx);
+      })
+      .catch((error) => {
+        ctx.state.pending = false;
+        /* Mismo trato que el arranque diferido: se avisa y la página sigue. */
+        console.warn('Línea de tiempo sin d3:', error);
+      });
   };
-  syncTimelinePinHeight();
-  window.addEventListener('resize', syncTimelinePinHeight);
-  ScrollTrigger.addEventListener('refresh', syncTimelinePinHeight);
-  window.__timelineResizeCleanup = () => ScrollTrigger.removeEventListener('refresh', syncTimelinePinHeight);
+  return requestBuild;
+}
 
-  gsap.fromTo(timelineTitle,
-    { opacity: 0, y: 20 },
-    {
-      opacity: 1, y: 0,
-      duration: 0.8,
-      ease: 'cinematicOut',
-      scrollTrigger: { trigger: timelineTitle, start: 'top 88%', toggleActions: 'play none none reverse' }
-    }
-  );
-
-  const years = d3.range(PERIOD_START, PERIOD_END + 1);
+/* Serie anual del corpus H/D/N y el selector de año. Se calcula al montar la
+   sección (no necesita d3). */
+function collectTimelineData() {
+  /* Antes era d3.range(): este módulo se monta antes de que d3 exista, así que
+     el rango se calcula con Array.from (mismos valores, sin dependencia). */
+  const years = Array.from({ length: PERIOD_END - PERIOD_START + 1 }, (_, index) => PERIOD_START + index);
   const noteEl = document.getElementById('timelineNote');
 
   /* ── Serie A: corpus H/D/N analizable (window.CORPUS.anios) ─────────── */
@@ -542,40 +537,116 @@ export function initTimeline() {
     });
   }
   renderAnnualDetail(document, corpusSeries.find((row) => row.year === PERIOD_START));
+  return { years, corpusSeries, noteEl, timelineDetail, yearSelect };
+}
+
+/* Alto mínimo del contenedor fijado (el pin necesita saber cuánto mide su
+   contenido para no recortarlo en pantallas bajas). */
+function createTimelinePinSync(timelineTitle, pinWrapper) {
+  return () => {
+    /** @type {(HTMLElement|null)[]} */
+    const contentBlocks = [
+      timelineTitle,
+      document.getElementById('timelineNote'),
+      document.getElementById('timelineContainer'),
+      document.querySelector('.timeline-next'),
+      document.getElementById('timelineDetail'),
+    ];
+    const contentHeight = contentBlocks
+      .filter((element) => element !== null)
+      .reduce((total, element) => total + element.getBoundingClientRect().height, 0);
+    pinWrapper.style.minHeight = `${Math.max(window.innerHeight, contentHeight + window.innerHeight * 0.16)}px`;
+  };
+}
+
+/* Pide d3 cuando `#stageResults` está a menos de 1,5 pantallas: para cuando
+   el lector llega al gráfico ya está descargado y evaluado. IntersectionObserver
+   en vez de un ScrollTrigger a propósito: así no se añade un trigger más a la
+   lista ordenada que gobierna el relato (y `npm run fp:dom` sigue contando 37). */
+function isTimelineNear() {
+  const section = document.getElementById('stageResults');
+  if (!section) return false;
+  const rect = section.getBoundingClientRect();
+  /* Mismo margen que el observer: 1,5 pantallas por arriba y por abajo. */
+  return rect.top < window.innerHeight * 2.5 && rect.bottom > -window.innerHeight * 1.5;
+}
+
+function prefetchD3OnApproach() {
+  const target = document.getElementById('stageResults');
+  if (!target || typeof IntersectionObserver === 'undefined') return;
+  const observer = new IntersectionObserver((entries) => {
+    if (!entries.some((entry) => entry.isIntersecting)) return;
+    observer.disconnect();
+    loadD3().catch(() => { /* el build vuelve a intentarlo y avisa */ });
+  }, { rootMargin: '150% 0px 150% 0px' });
+  observer.observe(target);
+}
+
+export function initTimeline() {
+  const timelineTitle = /** @type {HTMLElement|null} */ (document.querySelector('[data-timeline-title]'));
+  const resultsTimeline = document.getElementById('stageTimeline');
+  const pinWrapper = /** @type {HTMLElement|null} */ (document.querySelector('.timeline-pin-wrapper'));
+  if (!resultsTimeline || !pinWrapper || !timelineTitle) return;
+
+  const syncTimelinePinHeight = createTimelinePinSync(timelineTitle, pinWrapper);
+  syncTimelinePinHeight();
+  window.addEventListener('resize', syncTimelinePinHeight);
+  ScrollTrigger.addEventListener('refresh', syncTimelinePinHeight);
+  window.__timelineResizeCleanup = () => ScrollTrigger.removeEventListener('refresh', syncTimelinePinHeight);
+
+  gsap.fromTo(timelineTitle,
+    { opacity: 0, y: 20 },
+    {
+      opacity: 1, y: 0,
+      duration: 0.8,
+      ease: 'cinematicOut',
+      scrollTrigger: { trigger: timelineTitle, start: 'top 88%', toggleActions: 'play none none reverse' }
+    }
+  );
+
 
   /* Estado que sobrevive a cada reconstrucción. `render` es lo que el
      ScrollTrigger del pin llama en cada frame; empieza en no-op porque el
      gráfico todavía no existe. */
-  /** @type {{ built: boolean, path: any, totalLen: number, render: (progress: number) => void, pinRefreshScheduled: boolean }} */
+  /** @type {{ built: boolean, pending: boolean, path: any, totalLen: number, render: (progress: number) => void, pinRefreshScheduled: boolean }} */
   const state = {
     built: false,
+    pending: false,
     path: null,
     totalLen: 0,
     render: () => {},
     pinRefreshScheduled: false,
   };
+  /* Los datos de la serie se calculan aquí (no necesitan d3); el gráfico se
+     construye después, cuando d3 está descargado. */
   const ctx = {
-    corpusSeries,
-    years,
-    yearSelect,
-    noteEl,
-    timelineDetail,
+    ...collectTimelineData(),
     state,
     syncPinHeight: syncTimelinePinHeight,
   };
 
+  const requestBuild = createRequestBuild(ctx);
+  prefetchD3OnApproach();
+
+  wireTimelineScroll(ctx, requestBuild);
+}
+
+/* Triggers de la sección: uno construye el gráfico al entrar, el otro fija el
+   panel mientras dura la lectura. Se crean en el MISMO orden que antes de
+   partir el módulo (el pin cambia la altura del documento). */
+function wireTimelineScroll(ctx, requestBuild) {
   ScrollTrigger.create({
     trigger: '#stageResults',
     start: 'top 85%',
     once: true,
-    onEnter: () => buildTimeline(ctx),
+    onEnter: () => requestBuild(),
   });
 
   let timelineResizeT;
   window.addEventListener('resize', () => {
     clearTimeout(timelineResizeT);
     timelineResizeT = setTimeout(() => {
-      if (state.built) buildTimeline(ctx);
+      if (ctx.state.built) buildTimeline(ctx);
     }, 200);
   });
 
@@ -588,9 +659,13 @@ export function initTimeline() {
        retraso y, al scrollear a saltos (teclado/barra), la escena se veía
        quieta un instante antes de reaccionar — justo en el clímax. */
     scrub: 0.5,
-    onUpdate: (self) => state.render(self.progress),
+    onUpdate: (self) => ctx.state.render(self.progress),
+    /* Un refresh NO debe construir el gráfico por su cuenta: el primer
+       ScrollTrigger.refresh() del arranque lo hacía y arrastraba los 273 KiB de
+       d3 a la ruta de carga, que es justo lo que se está evitando. Solo se
+       construye si el lector ya está cerca (o dentro) de la sección. */
     onRefresh: () => {
-      if (!state.built) buildTimeline(ctx);
+      if (!ctx.state.built && isTimelineNear()) requestBuild();
     },
   });
 }

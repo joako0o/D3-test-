@@ -40,6 +40,7 @@ la que la documentación de muchos proyectos no sirve para nada.
 | [0005](decisiones/0005-presupuestos-medidos.md) | Presupuestos de peso y de tamaño de funciones |
 | [0006](decisiones/0006-jsdoc-y-checkjs.md) | Tipos con JSDoc y `checkJs`, sin migrar a TypeScript |
 | [0007](decisiones/0007-huellas-deterministas.md) | Refactors verificados con huellas deterministas, no con píxeles |
+| [0008](decisiones/0008-d3-al-acercarse.md) | d3 se pide al acercarse a los resultados, no al arrancar |
 
 ## Estado de cada tipo (honesto)
 

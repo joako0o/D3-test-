@@ -42,34 +42,6 @@ import {
 import { getBridgeReveal, getCameraOrbitOffset, getCompanionOffset, getCompanionProgress, getDoorwayFunnelMix, getDoorwaySwarmLead, getDoorwaySwarmPhase, getHeraldPathProgress, getOrbitOffset, getQuadraticPoint3D, getTrailProgress, getViewportTarget } from './core/transition-geometry.js';
 import { PERIOD_START, PERIOD_END, PERIOD_YEARS, PERIOD_SPAN } from './core/period.js';
 
-/* D3 a pedido.
-   `js/vendor/d3.min.js` son 91 KiB (273 KB sin comprimir) que la portada no
-   usa: lo consume la línea de tiempo, y no está a la vista al cargar. Iba como <script defer> en index.html, o sea que se
-   bajaba y se evaluaba entero ANTES de la primera pinta, compitiendo por la
-   conexión con el CSS y con las fuentes del <h1>.
-   Ahora lo pide la primera sección que lo necesita, ya con la portada pintada.
-   La promesa se cachea: solo se inyecta una vez, y si el archivo falla las
-   secciones avisan y el resto de la página sigue. */
-let d3Promise = null;
-function loadD3() {
-  if (d3Promise) return d3Promise;
-  if (window.d3) {
-    d3Promise = Promise.resolve(window.d3);
-    return d3Promise;
-  }
-  d3Promise = new Promise((resolve, reject) => {
-    const script = document.createElement('script');
-    /* Relativo al DOCUMENTO (index.html, la raíz), no a este módulo: igual que
-       los GLB y el importmap. `async` para no bloquear el parser. */
-    script.src = 'js/vendor/d3.min.js';
-    script.async = true;
-    script.onload = () => resolve(window.d3);
-    script.onerror = () => reject(new Error('No se pudo cargar js/vendor/d3.min.js'));
-    document.head.appendChild(script);
-  });
-  return d3Promise;
-}
-
 /* Los timelines de la escena se crean durante la inicialización de los
    gráficos. Registrar los plugins antes de construir cualquiera de ellos
    evita que el primer scroll-trigger nazca como una propiedad ignorada. */
@@ -6410,7 +6382,10 @@ objTimeline
    llama una vez a refreshLayout() (al final de este archivo), que recalcula
    todos los trigger contra el documento ya definitivo. */
 deferBoot(async () => {
-  const [{ initTimeline }] = await Promise.all([import('./sections/timeline.js'), loadD3()]);
+  /* Sin Promise.all con loadD3: la sección se monta igual (pivote, pin,
+     ScrollTriggers) y es ELLA la que pide d3 cuando el lector se acerca a
+     `#stageResults`. Ver js/core/d3-loader.js. */
+  const { initTimeline } = await import('./sections/timeline.js');
   initTimeline();
 });
 

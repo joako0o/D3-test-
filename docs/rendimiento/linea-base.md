@@ -102,11 +102,35 @@ septiembre de 2026 da 56 de puntaje, FCP 1,8 s y LCP 1,9 s.
 
 Queda abierto, con su medición ya hecha:
 
-| Pendiente | Dato que lo justifica |
-|---|---|
-| d3 a pedido de verdad (hoy se pide en el boot diferido, no al acercarse a la sección) | Lighthouse: 210 KB de `vendor/d3.min.js` sin usar |
-| GLB publicados (2.888,7 KiB de 2.960) con `gltf-transform` | margen de 71 KiB antes de romper presupuesto |
-| 4 `<link rel=preload as=fetch>` de `index.html` | Lighthouse los marca; hay que comprobar si el navegador los reutiliza |
+| Pendiente | Dato que lo justifica | Estado |
+|---|---|---|
+| d3 a pedido de verdad | Lighthouse: 210 KB de `vendor/d3.min.js` sin usar | **hecho**, ver abajo (ADR 0008) |
+| GLB publicados (2.888,7 KiB de 2.960) con `gltf-transform` | `puerta-v7b-fix.glb` solo pesa 1.745 KB: es el recurso más grande del sitio | pendiente |
+| 4 `<link rel=preload as=fetch>` de `index.html` | el navegador los pide a los 18–32 ms y la app los usa; falta comprobar que no se bajan dos veces | pendiente |
+
+### 2026-12-30 (3) — d3 fuera de la ruta de carga
+
+Medido con la herramienta nueva `npm run perf:resources`
+(`scripts/perf/resource-timing.mjs`), que registra **cuándo** se pide cada
+recurso respecto de la navegación y de `experience:ready` (la cortina).
+
+| Dato | Antes | Después |
+|---|---:|---:|
+| `js/vendor/d3.min.js` pedido a los | 8.419 ms | **no se pide** (en un recorrido que llega hasta La Reunión) |
+| Peticiones al cargar | 21 | **20** |
+| Lighthouse · JS sin usar | 440 KB (d3 210 + app 204 + gsap 26) | **238 KB** (app 212 + gsap 26) |
+| Lighthouse · peticiones | 37 | **36** |
+| `experience:ready` (cortina, corridas de `perf:resources`) | 23.506 ms | 18.295 ms |
+
+Las tres métricas de `perf` en este sandbox siguen en ruido respecto de la
+corrida anterior (scripting 365 → 412 ms/s, peor tarea 21.335 → 26.951 ms,
+cortina 18.633 → 18.152 ms): con rasterizado por software la varianza entre
+corridas del mismo código ya es de ese orden. Lo que sí es determinista —qué se
+pide, cuándo y cuántos bytes quedan sin usar— es lo que se movió, y está arriba.
+
+Verificación de que el gráfico sigue igual: `fp:dom` (instantánea final tras
+recorrer las secciones) y `fp:timeline` idénticas; `npm run shots` dentro del
+ruido en las 8 secciones; `npm test` 67/67; `npm run verify` en verde.
 
 ## 2026-12-30 — estado del árbol de trabajo sobre `5ff8372`
 

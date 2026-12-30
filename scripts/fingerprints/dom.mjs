@@ -55,55 +55,69 @@ await page.evaluateOnNewDocument(() => {
 
 await openSite(page, 'http://127.0.0.1:8000', { settleMs: 9000 });
 
-const counts = await page.evaluate(() => {
-  const q = (sel) => document.querySelectorAll(sel).length;
-  const sections = [...document.querySelectorAll('.hero, main#mainContent section[id]')].map((el) => ({
-    id: el.id || 'hero',
-    top: Math.round(el.getBoundingClientRect().top + window.scrollY),
-    height: Math.round(el.getBoundingClientRect().height),
-    elements: el.querySelectorAll('*').length,
-    svg: el.querySelectorAll('svg').length,
-    path: el.querySelectorAll('path').length,
-    circle: el.querySelectorAll('circle').length,
-    rect: el.querySelectorAll('rect').length,
-    line: el.querySelectorAll('line').length,
-    text: el.querySelectorAll('text').length,
-    g: el.querySelectorAll('g').length,
-    buttons: el.querySelectorAll('button').length,
-  }));
-  const canvas = document.querySelector('canvas');
-  return {
-    scrollHeight: document.documentElement.scrollHeight,
-    bodyHeight: document.body.scrollHeight,
-    totalElements: document.getElementsByTagName('*').length,
-    ids: q('[id]'),
-    svg: q('svg'),
-    path: q('path'),
-    circle: q('circle'),
-    rect: q('rect'),
-    text: q('text'),
-    buttons: q('button'),
-    canvases: q('canvas'),
-    videos: q('video'),
-    imgs: q('img'),
-    canvasSize: canvas
-      ? { width: canvas.width, height: canvas.height, cssW: canvas.clientWidth, cssH: canvas.clientHeight }
-      : null,
-    sections,
-    dpr: window.devicePixelRatio,
-  };
-});
+/* Volcado del DOM. Se hace DOS veces: al cargar (`initial`) y después de
+   recorrer todas las secciones (`final`). La segunda es la que vale como gate:
+   desde que d3 y la línea de tiempo se cargan a pedido, el DOM al cargar puede
+   legítimamente no tener todavía el SVG del gráfico, pero el DOM final —el que
+   ve el lector cuando llega— sí tiene que ser idéntico al de antes. */
+const dumpDom = () =>
+  page.evaluate(() => {
+    const q = (sel) => document.querySelectorAll(sel).length;
+    const sections = [...document.querySelectorAll('.hero, main#mainContent section[id]')].map((el) => ({
+      id: el.id || 'hero',
+      top: Math.round(el.getBoundingClientRect().top + window.scrollY),
+      height: Math.round(el.getBoundingClientRect().height),
+      elements: el.querySelectorAll('*').length,
+      svg: el.querySelectorAll('svg').length,
+      path: el.querySelectorAll('path').length,
+      circle: el.querySelectorAll('circle').length,
+      rect: el.querySelectorAll('rect').length,
+      line: el.querySelectorAll('line').length,
+      text: el.querySelectorAll('text').length,
+      g: el.querySelectorAll('g').length,
+      buttons: el.querySelectorAll('button').length,
+    }));
+    const canvas = document.querySelector('canvas');
+    return {
+      scrollHeight: document.documentElement.scrollHeight,
+      bodyHeight: document.body.scrollHeight,
+      totalElements: document.getElementsByTagName('*').length,
+      ids: q('[id]'),
+      svg: q('svg'),
+      path: q('path'),
+      circle: q('circle'),
+      rect: q('rect'),
+      text: q('text'),
+      buttons: q('button'),
+      canvases: q('canvas'),
+      videos: q('video'),
+      imgs: q('img'),
+      canvasSize: canvas
+        ? { width: canvas.width, height: canvas.height, cssW: canvas.clientWidth, cssH: canvas.clientHeight }
+        : null,
+      sections,
+      dpr: window.devicePixelRatio,
+    };
+  });
 
-const scrollTriggers = await page.evaluate(() => {
-  if (typeof ScrollTrigger === 'undefined') return null;
-  return ScrollTrigger.getAll().map((t) => ({
-    trigger: t.trigger && (t.trigger.id || t.trigger.className || t.trigger.tagName),
-    start: Math.round(t.start),
-    end: Math.round(t.end),
-    pin: !!t.pin,
-    scrub: !!t.scrub,
-  }));
-});
+const counts = await dumpDom();
+
+const dumpTriggers = () =>
+  page.evaluate(() => {
+    if (typeof ScrollTrigger === 'undefined') return null;
+    return ScrollTrigger.getAll().map((t) => ({
+      trigger: t.trigger && (t.trigger.id || t.trigger.className || t.trigger.tagName),
+      start: Math.round(t.start),
+      end: Math.round(t.end),
+      pin: !!t.pin,
+      scrub: !!t.scrub,
+    }));
+  });
+
+/* Triggers al cargar. Ojo: si una sección se construye al acercarse (d3 a
+   pedido), las posiciones de aquí todavía no incluyen su altura final; el gate
+   son las de `finalTriggers`. */
+const scrollTriggers = await dumpTriggers();
 
 /* draw calls en reposo (2 s) y por sección (1 s cada una) */
 async function drawsAt(y) {
@@ -128,7 +142,10 @@ for (const s of counts.sections) {
   draws.push(await drawsAt(y));
 }
 
-const fp = { counts, scrollTriggers, draws, errors: [...new Set(errors)] };
+const finalCounts = await dumpDom();
+const finalTriggers = await dumpTriggers();
+
+const fp = { counts, finalCounts, scrollTriggers, finalTriggers, draws, errors: [...new Set(errors)] };
 fs.writeFileSync(OUT, JSON.stringify(fp, null, 2));
 console.log('escrito', OUT);
 console.log(

@@ -39,7 +39,8 @@
     "fp:door": "node scripts/fingerprints/door-geometry.mjs",
     "fp:door-state": "node scripts/fingerprints/door-state.mjs",
     "fp:door-glb": "node scripts/fingerprints/bcch-door.mjs",
-    "fp:compare": "node scripts/fingerprints/compare.mjs"
+    "fp:compare": "node scripts/fingerprints/compare.mjs",
+    "perf:resources": "node scripts/perf/resource-timing.mjs"
   },
   "keywords": [
     "scrollytelling",
