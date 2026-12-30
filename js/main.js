@@ -5204,7 +5204,7 @@ const exitClear = 1 - THREE.MathUtils.smoothstep(roomExitT, 0.95, 1.0);
    roomExitT) caía justo en el aterrizaje: la figura quedaba quieta, se
    oscurecía casi del todo hacia 0,96 del puente y reaparecía al despejarse
    la niebla en 1,0. */
-const exitHold = 1 - getMethodHold();
+const exitHold = 1 - getCameraMethodHold();
 const exitFogShape = DOOR_MODE === 'doorway'
   ? THREE.MathUtils.smoothstep(roomExitT, 0.0, 0.5) * exitClear * exitHold
   : 0;
@@ -5284,26 +5284,47 @@ const exitHide = 0;
 /* Sincronía con el texto: el texto del Método se desplaza 1:1 con el scroll
    (methodT = progreso del scroll dentro de la sección). La estatua sube la misma
    cantidad de píxeles, convertida a unidades 3D a la distancia de la cámara. */
+let exitLiftPrev = 0;
+let exitRefPx = null;
+const _syncPt = new THREE.Vector3();
 const exitLift = (() => {
   const el = document.getElementById('methodDemo');
-  if (!el || reduceMotion) return 0;
+  const rec = figureSystem?.figures?.get('balanza');
+  if (!el || !rec?.root || reduceMotion) { exitLiftPrev = 0; exitRefPx = null; return 0; }
   const r = el.getBoundingClientRect();
   const span = r.height - window.innerHeight;
   const exitStart = (r.top + window.scrollY) + span * 0.88;
   const liftPx = Math.max(0, window.scrollY - exitStart);
-  if (liftPx <= 0) return 0;
-  const rec = figureSystem?.figures?.get('balanza');
-  if (!rec?.root) return 0;
   rec.root.getWorldPosition(_balanceCenter);
-  const dist = Math.max(0.5, camera.position.distanceTo(_balanceCenter));
-  const worldPerPx = (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) * dist) / window.innerHeight;
-  return liftPx * worldPerPx;
+  /* Base de la figura sin la subida de este cuadro, y su altura en pantalla (px). */
+  const baseY = _balanceCenter.y - exitLiftPrev;
+  /* La cámara se movió en este cuadro: su matriz de vista debe estar al día para proyectar bien. */
+  camera.updateMatrixWorld();
+  const screenPx = (L) => {
+    _syncPt.set(_balanceCenter.x, baseY + L, _balanceCenter.z).project(camera);
+    return (1 - _syncPt.y) / 2 * window.innerHeight;
+  };
+  const naturalPx = screenPx(0);
+  if (liftPx <= 0) { exitLiftPrev = 0; exitRefPx = naturalPx; return 0; }
+  /* Referencia: dónde estaba la base justo al empezar la subida (sin la deriva de
+     cámara posterior). La base debe quedar liftPx arriba de esa referencia. */
+  const target = (exitRefPx ?? naturalPx) - liftPx;
+  let x0 = exitLiftPrev, f0 = screenPx(x0) - target;
+  let x1 = x0 + liftPx * 0.001, f1 = screenPx(x1) - target;
+  for (let i = 0; i < 5 && Math.abs(f1) > 0.05 && f1 !== f0; i++) {
+    const x2 = x1 - f1 * (x1 - x0) / (f1 - f0);
+    x0 = x1; f0 = f1; x1 = x2; f1 = screenPx(x1) - target;
+  }
+  exitLiftPrev = x1;
+  return x1;
 })();
 statueLiftWorld = exitLift;
 /* Luces de museo y órbitas durante la salida: se apagan con la niebla
    (0,25→0,85), no de golpe con el reveal. Las órbitas no reciben niebla,
    así que sin esto seguirían girando alrededor de una estatua ya oculta. */
-const exitFade = 1 - THREE.MathUtils.smoothstep(roomExitT, 0.25, 0.85);
+/* Las luces de la estatua no se apagan mientras esta sube al salir del Método
+   (la retención de cámara sigue activa); si no, la figura se oscurece. */
+const exitFade = Math.max(1 - THREE.MathUtils.smoothstep(roomExitT, 0.25, 0.85), getCameraMethodHold());
 if (figureSystem) {
   /* El bbox solo es válido cuando los GLB han cargado; por eso se resuelve
      aquí (una vez por resize) y no en syncViewportAndObjects(). */
