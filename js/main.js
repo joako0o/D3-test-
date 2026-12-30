@@ -3021,7 +3021,9 @@ function getBalanceCenter(out) {
    se separan por posición en x, y solo la balanza gira alrededor del apoyo.
    La estatua (mesh_0) no se mueve. Estados: 1 hawkish (izquierda baja, llama
    izquierda), 2 dovish (derecha baja, llama derecha), 3 neutral (nivelada, ambas). */
-const BALANCE_PIVOT = new THREE.Vector3(-0.15, 0.97, 0.12);
+/* Centro de la barra, sobre el poste (medido en la malla: barra y=0,87–0,91,
+   poste x≈-0,14, z≈0,125). La balanza gira alrededor de su eje, no del remate. */
+const BALANCE_PIVOT = new THREE.Vector3(-0.14, 0.89, 0.125);
 const BALANCE_PAN_L = new THREE.Vector3(-0.24, 0.666, 0.07);
 const BALANCE_PAN_R = new THREE.Vector3(-0.06, 0.666, 0.07);
 const BALANCE_TILT_RAD = 0.14;
