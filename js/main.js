@@ -552,12 +552,14 @@ async function drainWarmUps() {
    (a) hero con la moneda cargada — focos de la puerta encendidos, luces de la
        moneda encendidas (Ambient1 Dir5 Point4 Spot5);
    (b) portada antes de que llegue el GLB de la moneda y todo el Acto 2 —
-       focos encendidos, moneda fuera (Ambient1 Dir4 Point3 Spot5).
+       focos encendidos, moneda fuera (Ambient1 Dir4 Point3 Spot5);
+   (c) El Método — puerta y moneda fuera (Ambient1 Dir4 Point3 Spot1). Solo
+       las figuras estrenan esta variante; se calienta ese subárbol con las
+       luces de la escena, sin recompilar toda la escena.
 
-   El estado "focos apagados" que se compilaba antes NO ocurre en ningún frame:
-   los focos de la puerta están encendidos desde el principio. Esas pasadas eran
-   trabajo tirado; el que faltaba era el (b), y por eso el Acto 2 estrenaba
-   programas al cruzar (9 enlaces dentro del scroll, frame de 7,2 s medidos).
+   El estado con todas las luces apagadas que se compilaba antes NO ocurre en
+   ningún frame: esas pasadas eran trabajo tirado. Los estados (b) y (c) sí
+   ocurrieron durante el scroll y dejaban programas fríos.
 
    Devuelve los programas a los que hay que introspeccionar los uniforms. */
 async function warmUpLightStates(programs) {
@@ -571,13 +573,18 @@ async function warmUpLightStates(programs) {
           ...(doorWas === false ? [{ door: false, coin: true }] : []),
           { door: true, coin: true },
           { door: true, coin: false },
+          /* En El Método se apagan tanto la puerta como la moneda. Es el
+             estado 4 directional / 3 point / 1 spot que usan las figuras. */
+          { door: false, coin: false, figuresOnly: true },
         ];
   try {
-    /* Dos pasadas, una por estado de luces del relato: */
+    /* Una pasada por estado de luces del relato; el último se limita a las
+       figuras porque es el único subárbol que estrena esa variante. */
     for (const state of lightStates) {
       if (doorLightGroup) doorLightGroup.visible = state.door;
       for (let i = 0; i < coinLights.length; i++) coinLights[i].visible = state.coin;
-      renderer.compile(scene, camera);
+      const compileRoot = state.figuresOnly ? figureSystem.group : scene;
+      renderer.compile(compileRoot, camera, scene);
       /* compile() deja el programa en el material, pero la INTROSPECCIÓN de
          uniforms (getProgramParameter + getActiveUniform, que es lo que
          bloquea el hilo principal) solo la hace la primera pinta. Se provoca
@@ -588,7 +595,7 @@ async function warmUpLightStates(programs) {
          (js/lib/three/three.module.js:20753)—, así que una pinta de calentamiento
          calienta programas que después no usa nadie. Medido: 57 programas
          creados, 16 sin usar nunca, y 9 todavía fríos en el scroll. */
-      scene.traverse((obj) => {
+      compileRoot.traverse((obj) => {
         const mats = Array.isArray(obj.material) ? obj.material : (obj.material ? [obj.material] : []);
         for (let i = 0; i < mats.length; i++) {
           const m = mats[i];
@@ -1161,6 +1168,7 @@ let doorFootprint = null;  // { width, depth } en unidades del modelo
    hasta que el GLB esté recortado en hojas separadas. */
 let bcchDoorModel = null;
 let proceduralDoorModel = null;
+let proceduralDoorStage = null;
 let bcchPivotL = null;
 let bcchPivotR = null;
 const bcchDoorMats = [];
@@ -1204,14 +1212,22 @@ function applyDoorScale() {
   );
 }
 
+function isValidDoorBox(box) {
+  return !!box && !box.isEmpty() && [
+    box.min.x, box.min.y, box.min.z,
+    box.max.x, box.max.y, box.max.z,
+  ].every((value) => Number.isFinite(value));
+}
+
 function fitDoorModelToStage(model) {
   model.updateMatrixWorld(true);
   const box = new THREE.Box3().setFromObject(model);
-  if (box.isEmpty()) return null;
+  if (!isValidDoorBox(box)) return null;
   const center = box.getCenter(new THREE.Vector3());
   model.position.sub(center);
   model.updateMatrixWorld(true);
   const fittedBox = new THREE.Box3().setFromObject(model);
+  if (!isValidDoorBox(fittedBox)) return null;
   const size = fittedBox.getSize(new THREE.Vector3());
   doorFootprint = { width: Math.max(size.x, 1e-3), depth: Math.max(size.z, 1e-3) };
   doorLocalHeight = Math.max(size.y, 1e-3);
@@ -1464,8 +1480,18 @@ let doorLocalHeight = 0;
     doorLocalHeight = Math.max(wholeSize.y, 1e-3);
     doorBottomOffset = box.min.y - center.y;
     doorTopOffset = box.max.y - center.y;
+    proceduralDoorStage = {
+      footprint: doorFootprint,
+      localHeight: doorLocalHeight,
+      bottomOffset: doorBottomOffset,
+      topOffset: doorTopOffset,
+    };
     doorModel = model;
     applyDoorScale();
+    /* El respaldo queda fuera de la escena mientras existe el GLB. No dejar
+       `doorModel` apuntando a un modelo sin padre: updateDoorFade() usaría
+       ese valor para encender el rig de una puerta que no se está dibujando. */
+    doorModel = null;
   }
   model.traverse((object) => {
     if (!object.isMesh || !object.material) return;
@@ -1650,7 +1676,9 @@ let doorLocalHeight = 0;
     if (!doorMats.includes(m)) doorMats.push(m);
     if (!proceduralDoorMats.includes(m)) proceduralDoorMats.push(m);
   });
-  doorModelGroup.add(model);
+  /* No se adjunta todavía: el GLB es el modelo principal y el procedural es
+     solo el respaldo. Mantenerlo fuera de la escena evita compilar sus
+     materiales durante el precalentado cuando el GLB sí carga. */
   /* La portada es un lockup: la puerta debe existir desde el primer frame,
      no esperar al primer cruce de ScrollTrigger. `animate()` la volverá a
      sincronizar con doorFade, pero esta inicialización evita el estado
@@ -2368,7 +2396,13 @@ async function assembleBcchMeshes(group, pivotL, pivotR, tris) {
   group.add(pivotL, pivotR);
 }
 
-async function buildOpenableBcchDoor(sourceModel, rawCenter) {
+async function buildOpenableBcchDoor(sourceModel, rawCenter, rawBox) {
+  /* Un glTF sin mallas todavía tiene un Scene válido. Sin esta validación,
+     prepareBcchLeaves() obtiene bisagras infinitas y buildBcchWall() genera
+     triángulos NaN antes de que fitDoorModelToStage() pueda rechazarlo. */
+  if (!isValidDoorBox(rawBox)) {
+    throw new Error('El GLB de la puerta no contiene geometría utilizable');
+  }
   const group = new THREE.Group();
   group.name = 'Puerta_bcch_Openable';
 
@@ -2378,6 +2412,9 @@ async function buildOpenableBcchDoor(sourceModel, rawCenter) {
 
   sourceModel.updateMatrixWorld(true);
   const { staticTris, leftTris, rightTris } = collectBcchTriangles(sourceModel, center);
+  if (!leftTris.length || !rightTris.length) {
+    throw new Error('El GLB de la puerta no contiene las dos hojas');
+  }
   await breathe();
   /* (b) Recentrado, hojas y medallas van en este orden: el recentrado mueve
      los triángulos estáticos y las hojas se recentran como PAR por sus cantos. */
@@ -2416,13 +2453,43 @@ console.info('[puerta] cargando GLB →', doorGlbUrl, '· build', '2026-12-29T17
    trabajo caía DENTRO del callback de carga, así que el hilo se quedaba 3,1 s
    sin pintar y la acuñación de la cortina se congelaba. */
 let doorBuildDone = Promise.resolve();
+
+/* El procedural se construyó para el respaldo; si el GLB falla, hay que
+   restituir también sus métricas y el caché, no solo volver a adjuntar la malla. */
+function useProceduralDoorFallback() {
+  if (!proceduralDoorModel) return Promise.resolve();
+  if (bcchDoorModel) {
+    doorModelGroup.remove(bcchDoorModel);
+    bcchDoorModel = null;
+  }
+  bcchPivotL = null;
+  bcchPivotR = null;
+  if (proceduralDoorStage) {
+    doorFootprint = proceduralDoorStage.footprint;
+    doorLocalHeight = proceduralDoorStage.localHeight;
+    doorBottomOffset = proceduralDoorStage.bottomOffset;
+    doorTopOffset = proceduralDoorStage.topOffset;
+  }
+  if (!proceduralDoorModel.parent) doorModelGroup.add(proceduralDoorModel);
+  doorModel = proceduralDoorModel;
+  applyDoorScale();
+  doorMatCache.vis = -1;
+  doorMatCache.colorT = -1;
+  doorMatCache.crossT = -1;
+  doorMatCache.scatter = -1;
+  doorMatCache.exitT = -1;
+  doorMatCache.fade = -1;
+  return warmUpScene();
+}
+
 loader.load(doorGlbUrl, (gltf) => {
   const rawBox = new THREE.Box3().setFromObject(gltf.scene);
   const rawCenter = rawBox.getCenter(new THREE.Vector3());
-  doorBuildDone = buildOpenableBcchDoor(gltf.scene, rawCenter).then((model) => {
+  doorBuildDone = buildOpenableBcchDoor(gltf.scene, rawCenter, rawBox).then((model) => {
     model.visible = false;
     bcchDoorModel = model;
-    fitDoorModelToStage(model);
+    const fitted = fitDoorModelToStage(model);
+    if (!fitted || fitted.isEmpty()) throw new Error('El GLB de la puerta no contiene geometría utilizable');
     doorModelGroup.add(model);
     /* El GLB llega después del primer frame: sus materiales nacen con
        opacity 0 y el caché de materiales ya estaba "limpio". Invalidarlo
@@ -2435,9 +2502,13 @@ loader.load(doorGlbUrl, (gltf) => {
     doorMatCache.exitT = -1;
     doorMatCache.fade = -1;
     if (HERO_DOOR_LOCKUP) doorGroup.visible = true;
+  }).catch((err) => {
+    console.warn('No se pudo construir ' + doorGlbUrl + '; se usa la puerta procedural:', err);
+    return useProceduralDoorFallback();
   });
 }, undefined, (err) => {
   console.warn('No se pudo cargar ' + doorGlbUrl + '; se usa la puerta procedural:', err);
+  doorBuildDone = useProceduralDoorFallback();
 });
 
 const clock = new THREE.Clock();
@@ -3137,6 +3208,17 @@ function getMethodExitRelease() {
 function getCameraMethodHold() {
   return reduceMotion ? 0
     : THREE.MathUtils.smoothstep(bridgeTSm, 0.84, 0.95) * (1 - getMethodExitRelease());
+}
+/* La retención de la figura no puede depender solo del muelle: con scroll
+   rápido este se atrasa y deja un hueco entre el apagado de roomExitT y el
+   encendido del hold de cámara. El progreso real adelanta esa retención; el
+   muelle sigue como suelo para no adelantar el apagado al retroceder. */
+function getFigureExitHold() {
+  if (reduceMotion) return 0;
+  const release = getMethodExitRelease();
+  const raw = THREE.MathUtils.smoothstep(bridgeT, 0.84, 0.95) * (1 - release);
+  const smoothed = THREE.MathUtils.smoothstep(bridgeTSm, 0.84, 0.95) * (1 - release);
+  return Math.max(raw, smoothed);
 }
 function getBalanceCenter(out) {
   const rec = figureSystem?.figures?.get('balanza');
@@ -5388,10 +5470,10 @@ const exitClear = 1 - THREE.MathUtils.smoothstep(roomExitT, 0.95, 1.0);
    roomExitT) caía justo en el aterrizaje: la figura quedaba quieta, se
    oscurecía casi del todo hacia 0,96 del puente y reaparecía al despejarse
    la niebla en 1,0. */
-/* La retención sigue a un muelle (bridgeTSm): con un scroll rápido puede saltar
-   unos cuadros y la niebla de salida parpadeaba sobre la estatua. Se suaviza por
-   cuadro para que nunca dé un salto. */
-fogHoldSm += (getCameraMethodHold() - fogHoldSm) * 0.18;
+/* La retención combina el progreso real del puente y su muelle: el primero
+   evita que un scroll rápido deje un hueco de niebla; el segundo conserva la
+   transición al retroceder. Se suaviza por cuadro para evitar saltos. */
+fogHoldSm += (getFigureExitHold() - fogHoldSm) * 0.18;
 const exitHold = 1 - fogHoldSm;
 const exitFogShape = DOOR_MODE === 'doorway'
   ? THREE.MathUtils.smoothstep(roomExitT, 0.0, 0.5) * exitClear * exitHold
@@ -5517,8 +5599,8 @@ statueLiftWorld = exitLift;
    (0,25→0,85), no de golpe con el reveal. Las órbitas no reciben niebla,
    así que sin esto seguirían girando alrededor de una estatua ya oculta. */
 /* Las luces de la estatua no se apagan mientras esta sube al salir del Método
-   (la retención de cámara sigue activa); si no, la figura se oscurece. */
-const exitFade = Math.max(1 - THREE.MathUtils.smoothstep(roomExitT, 0.25, 0.85), getCameraMethodHold());
+   (la retención de la figura sigue activa); si no, la figura se oscurece. */
+const exitFade = Math.max(1 - THREE.MathUtils.smoothstep(roomExitT, 0.25, 0.85), getFigureExitHold());
 if (figureSystem) {
   /* El bbox solo es válido cuando los GLB han cargado; por eso se resuelve
      aquí (una vez por resize) y no en syncViewportAndObjects(). */
