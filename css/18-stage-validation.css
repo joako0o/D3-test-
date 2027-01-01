@@ -188,6 +188,27 @@
 .heatmap-table td.is-tonod { color: var(--color-dovish); font-weight: 700; }
 .heatmap-table td.heatmap-n { color: var(--color-text-faint); }
 
+@media (max-width: 600px) {
+  /* Sin layout fijo, el min-width del eje (190px) más las cinco columnas
+     numéricas desbordan la tarjeta y cortan la tabla a la derecha (en
+     móvil las columnas Dovish a n quedaban invisibles). Con layout fijo
+     la tabla siempre entra, con columnas a la medida de su encabezado. */
+  .heatmap-wrap { overflow-x: visible; }
+  .heatmap-table { table-layout: fixed; font-size: 12.5px; border-spacing: 2px; }
+  /* Encabezados a 10.5px: a 12.5px, "Hawkish" no entraba en su columna y
+     se encimaba con "Dovish" y "Neutral"; el reparto da más ancho a las
+     columnas cuyos encabezados son largos (Hawkish, Neutral, Tono neto). */
+  .heatmap-table th { padding: 0.35rem 0.15rem; font-size: 10.5px; }
+  .heatmap-table td { padding: 0.55rem 0.2rem; }
+  .heatmap-table th:nth-child(1) { width: 29%; }
+  .heatmap-table th:nth-child(2) { width: 15%; }
+  .heatmap-table th:nth-child(3) { width: 13%; }
+  .heatmap-table th:nth-child(4) { width: 15%; }
+  .heatmap-table th:nth-child(5) { width: 15%; }
+  .heatmap-table th:nth-child(6) { width: 13%; }
+  .heatmap-table td.heatmap-axis { min-width: 0; }
+}
+
 /* Bloque 05 — explorador por reunión */
 .meeting-controls {
   display: flex;

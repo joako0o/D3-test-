@@ -452,16 +452,22 @@ function drawTpmChart(data, onSelect) {
     .attr('stroke', '#ffd76a')
     .attr('stroke-width', 2)
     .attr('d', line);
-  /* Anillos donde el shift 3-vs-3 supera el umbral: los giros del relato. */
+  /* En pantallas angostas las posiciones fijas en px colisionan con la nota
+     del eje (arriba a la derecha) y con el tramo 2010-2011: ahí las
+     etiquetas se ubican en unidades de datos (escala y), no en px. */
+  const estrecho = innerW < 560;
+  /* Anillos donde el shift 3-vs-3 supera el umbral: los giros del relato.
+     En angosto van más chicos y tenues: con reuniones a ~2px de distancia
+     los aros de 6.5px se encimaban entre sí. */
   g.append('g').attr('class', 'tpm-shifts')
     .selectAll('circle')
     .data(reuniones.filter((d) => Math.abs(Number(d.shift3 || 0)) >= SHIFT_THRESHOLD))
     .enter().append('circle')
     .attr('cx', (d) => x(parseDate(d.fecha)))
     .attr('cy', (d) => y(d.indice))
-    .attr('r', 6.5)
+    .attr('r', estrecho ? 5.25 : 6.5)
     .attr('fill', 'none')
-    .attr('stroke', 'rgba(255,255,255,0.45)')
+    .attr('stroke', estrecho ? 'rgba(255,255,255,0.38)' : 'rgba(255,255,255,0.45)')
     .attr('stroke-dasharray', '3,3');
   /* Anotaciones de los dos giros que el relato nombra: sin ellas, el lector
      tiene que adivinar dónde cayeron 2009 y 2015. La colocación está medida
@@ -470,16 +476,12 @@ function drawTpmChart(data, onSelect) {
      crisis, que la tapaban), así que sube a la zona alta —libre en esa
      columna porque la curva solo la toca en el punto— con su guía vertical;
      la de 2015 sube por sobre el tramo 2014 para quedar en cielo libre. */
-  /* En pantallas angostas las posiciones fijas en px colisionan con la nota
-     del eje (arriba a la derecha) y con el tramo 2010-2011: ahí las
-     etiquetas se ubican en unidades de datos (escala y), no en px. */
-  const estrecho = innerW < 560;
   const anotaciones = [
     /* En móvil ambas van arriba en dos niveles: 2009 en +7,4 (bajo la nota
-       del eje, sobre la meseta 2010) y 2015 en +5,0, nivel que en su tramo
+       del eje, sobre la meseta 2010) y 2015 en +5,4, nivel que en su tramo
        2011-2015 solo encuentra la recta en 0/-2, muy por debajo. */
     { id: 'RPM-2009-02-12', texto: '2009 · crisis: giro dovish', anchor: 'start', dx: 10, yLabel: estrecho ? y(7.4) : 14 },
-    { id: 'RPM-2015-03-19', texto: '2015 · giro hawkish', anchor: 'end', dx: -12, dy: -36, yLabel: estrecho ? y(5) : undefined },
+    { id: 'RPM-2015-03-19', texto: '2015 · giro hawkish', anchor: 'end', dx: -12, dy: -36, yLabel: estrecho ? y(5.4) : undefined },
   ];
   anotaciones.forEach(({ id, texto, anchor, dx, dy = -20, yLabel }) => {
     const reunion = reuniones.find((r) => r.id === id);
@@ -581,11 +583,16 @@ function drawDispersionChart(data) {
     `(n=${d.consejo.n}) · consejeros ${formatSigned(d.consejeros.min, 2)} a ` +
     `${formatSigned(d.consejeros.max, 2)} (n=${d.consejeros.n})`);
   /* Leyenda visible dentro del gráfico: sin ella, banda y línea se confunden
-     con el fondo y entre sí hasta leer la nota al pie. */
-  const legend = g.append('g').attr('class', 'chart-legend');
+     con el fondo y entre sí hasta leer la nota al pie. Va anclada arriba a
+     la derecha —desde 2012 la banda no supera +0,3 y el cielo está libre—;
+     a la izquierda los picos 2005-2010 la tapaban. El rectángulo, más ancho
+     (el texto de la línea dorada medía ~247px y se salía del de 196px) y
+     más opaco (0,62 dejaba pasar los picos), la mantiene legible igual. */
+  const legend = g.append('g').attr('class', 'chart-legend')
+    .attr('transform', `translate(${innerW - 264}, 0)`);
   legend.append('rect')
-    .attr('x', 0).attr('y', 0).attr('width', 196).attr('height', 38)
-    .attr('rx', 6).attr('fill', 'rgba(10,14,26,0.62)');
+    .attr('x', 0).attr('y', 0).attr('width', 256).attr('height', 38)
+    .attr('rx', 6).attr('fill', 'rgba(10,14,26,0.78)');
   legend.append('rect')
     .attr('x', 10).attr('y', 6).attr('width', 22).attr('height', 8)
     .attr('fill', 'rgba(138,180,248,0.35)');
