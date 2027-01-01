@@ -311,7 +311,21 @@
 .load-phase {
   min-height: 1.2em;           /* no salta el layout al cambiar de fase */
   margin-top: -8px;            /* la fase pertenece al título, no al conjunto */
+  /* Centrado también cuando la frase salta de línea (el aviso de demora):
+     sin esto, las líneas quedan alineadas a la izquierda dentro de la caja
+     y el mensaje se ve descentrado aunque la caja esté centrada. */
+  text-align: center;
+  text-wrap: balance;
+  max-width: min(88vw, 34rem);
   animation: load-rise 0.9s cubic-bezier(0.16, 1, 0.3, 1) 0.38s backwards;
+}
+/* Frase larga = mensaje, no rótulo: fuera mayúsculas/tracking de #load span
+   (especifidad 1-0-1; por eso el selector lleva el id) y aire para leerla
+   en dos o tres líneas. La clase la pone setLoadPhase() sobre ~42 caracteres. */
+#load .load-phase.is-sentence {
+  text-transform: none;
+  letter-spacing: 0.02em;
+  line-height: 1.55;
 }
 .load-bar {
   width: 180px;

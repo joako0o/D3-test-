@@ -152,6 +152,10 @@ let curtainUp = false;
 function setLoadPhase(text) {
   const el = document.getElementById('loadPhase');
   if (el && el.textContent !== text) el.textContent = text;
+  /* Una oración larga como rótulo en mayúsculas salta de línea alineada a la
+     izquierda y se ve descentrada: .is-sentence la presenta como mensaje
+     centrado (ver .load-phase en css/19-stage-closing.css). */
+  el?.classList.toggle('is-sentence', text.length > 42);
   try { window.dispatchEvent(new CustomEvent('experience:phase', { detail: text })); } catch { /* sin CustomEvent no pasa nada */ }
 }
 let heroEntrancePlayed = false;
