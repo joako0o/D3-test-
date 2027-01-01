@@ -1,0 +1,81 @@
+/* ── Impresión ──────────────────────────────────────────────────────────
+   El papel no tiene fondo oscuro: sin esto el texto claro (pensado sobre
+   --color-bg) sale ilegible, el canvas fijo deja un fotograma huérfano y
+   los reveals de GSAP que aún no ocurrieron salen invisibles. Solo aplica
+   a @media print: en pantalla no cambia nada. */
+@media print {
+  :root {
+    --color-bg: #ffffff;
+    --color-text-primary: #141824;
+    --color-text-secondary: #2b3242;
+    --color-text-muted: rgba(20, 24, 36, 0.62);
+    --color-text-faint: rgba(20, 24, 36, 0.55);
+    --color-surface: rgba(20, 24, 36, 0.04);
+    --color-surface-border: rgba(20, 24, 36, 0.14);
+    --color-glass-solid-hi: #ffffff;
+    --color-glass-solid-lo: #f2f4f8;
+    --ambient-alpha: 0;
+  }
+  html,
+  body {
+    background: #fff !important;
+  }
+  /* Cromo de pantalla: no existe en papel. */
+  #load,
+  #canvas,
+  .skip-link,
+  #debugPanel,
+  #timelineScrubber,
+  #figureCabinet,
+  #quotePanel,
+  #sectionIndicator,
+  #progressBar,
+  .scroll-hint,
+  .wow-grain,
+  .wow-vignette,
+  .top {
+    display: none !important;
+  }
+  /* Escenarios sticky de 320vh/svh: en papel ocupan páginas enteras casi
+     vacías; se aplanan a su flujo natural. */
+  .method-demo,
+  .demo-stage,
+  .voices-pin-wrapper,
+  .timeline-pin-wrapper {
+    position: static !important;
+    height: auto !important;
+  }
+  /* La demo del método trae fondo y texto oscuros literales: a tinta plana. */
+  .demo-frame {
+    background: transparent !important;
+    box-shadow: none !important;
+    border-color: rgba(20, 24, 36, 0.3) !important;
+  }
+  .method-demo * {
+    color: #141824 !important;
+  }
+  [hidden] {
+    display: none !important;
+  }
+  /* En papel el contenido está «ya revelado»: se anulan los estados de
+     animación y los desplazamientos de pin, que dejarían huecos. */
+  *,
+  *::before,
+  *::after {
+    opacity: 1 !important;
+    visibility: visible !important;
+    transform: none !important;
+  }
+  /* Los gráficos D3 llevan fills claros en atributos: en papel, tinta oscura. */
+  svg text {
+    fill: #232838 !important;
+  }
+  svg .domain,
+  svg .tick line {
+    stroke: #9aa3b2 !important;
+  }
+  /* Tarjetas enteras en una página cuando caben. */
+  [class$="-card"] {
+    break-inside: avoid;
+  }
+}

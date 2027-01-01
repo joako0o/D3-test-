@@ -20,7 +20,8 @@
   position: sticky;
   top: 0;
   min-height: 100svh;
-  height: 100vh;
+  /* svh y no vh: en móvil la barra de URL no debe recortar el pin. */
+  height: 100svh;
   display: flex;
   align-items: center;
   align-items: safe center;
