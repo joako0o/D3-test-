@@ -222,8 +222,10 @@ function renderHeatmap(data) {
       },
       { text: Number(row.n).toLocaleString('es-CL'), className: 'heatmap-n' },
     ];
-    cells.forEach((cell) => {
-      const td = document.createElement('td');
+    cells.forEach((cell, idx) => {
+      /* La primera celda es el encabezado de fila (eje temático), no un dato. */
+      const td = idx === 0 ? document.createElement('th') : document.createElement('td');
+      if (idx === 0) td.scope = 'row';
       td.textContent = cell.text;
       if (cell.className) td.className = cell.className;
       if (cell.shade) {

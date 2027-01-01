@@ -10,6 +10,7 @@
     --color-text-secondary: #2b3242;
     --color-text-muted: rgba(20, 24, 36, 0.62);
     --color-text-faint: rgba(20, 24, 36, 0.55);
+    --color-gold: #8a6d1f;
     --color-surface: rgba(20, 24, 36, 0.04);
     --color-surface-border: rgba(20, 24, 36, 0.14);
     --color-glass-solid-hi: #ffffff;
@@ -64,6 +65,11 @@
   *::after {
     opacity: 1 !important;
     visibility: visible !important;
+  }
+  /* El reset de transform NO toca el SVG: ahí el atributo transform
+     posiciona los grupos (translate de ejes y ticks); anularlo por CSS
+     amontona todos los rótulos en el origen y desplaza el gráfico. */
+  body *:not(svg):not(svg *) {
     transform: none !important;
   }
   /* Los gráficos D3 llevan fills claros en atributos: en papel, tinta oscura. */
@@ -77,5 +83,50 @@
   /* Tarjetas enteras en una página cuando caben. */
   [class$="-card"] {
     break-inside: avoid;
+  }
+  /* ── Validación en papel ──
+     Las tarjetas traen fondo oscuro literal (rgba(10,14,26,0.55)), no por
+     token: sin esto imprimen oscuras con la tinta oscura del papel encima.
+     Y el dorado de pantalla (#ffd76a) no se lee sobre blanco. */
+  .validation-block {
+    background: #ffffff !important;
+    border-color: rgba(20, 24, 36, 0.25) !important;
+    box-shadow: none !important;
+  }
+  .validation-block-title {
+    color: #8a6d1f !important;
+  }
+  .anchor-card {
+    border-color: rgba(20, 24, 36, 0.2) !important;
+    background: transparent !important;
+  }
+  /* El halo de las anotaciones imprime como una mancha negra alrededor del
+     texto ya oscuro: en papel no hace falta, el fondo ya es claro. */
+  .chart-annotation {
+    stroke: none !important;
+  }
+  #tpmChart svg > g > line,
+  #dispersionChart svg > g > line {
+    stroke: #9aa3b2 !important;
+  }
+  .tpm-shifts circle {
+    stroke: #6b7280 !important;
+  }
+  /* Rectángulo de respaldo de la leyenda del Bloque 04: oscuro en pantalla,
+     con texto oscuro forzado quedaría ilegible. */
+  .chart-legend > rect:first-of-type {
+    fill: #ffffff !important;
+    stroke: #9aa3b2;
+  }
+  /* Líneas doradas, puntos del consejo y media punteada: tinta legible. */
+  #tpmChart path[stroke="#ffd76a"],
+  #dispersionChart path[stroke="#ffd76a"] {
+    stroke: #8a6d1f !important;
+  }
+  #dispersionChart circle {
+    fill: #8a6d1f !important;
+  }
+  #dispersionChart path[stroke-dasharray="4,3"] {
+    stroke: #4a6fa5 !important;
   }
 }
