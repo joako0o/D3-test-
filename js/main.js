@@ -149,7 +149,13 @@ let curtainUp = false;
 /* Fase de la cortina "archivo": un solo punto de verdad para el texto de
    estado (loadPhase) y el evento experience:phase, para que cualquier
    instrumento externo pueda seguir el arranque real. */
+/* Sin WebGL (renderer=null) el aviso de la versión simplificada es el único
+   texto de fase que debe leerse: se anuncia una vez y este flag impide que
+   el «Listo para explorar» del levantamiento (o el aviso de carga lenta) lo
+   pise antes de que el lector lo vea. La cortina se levanta igual. */
+let webglFallbackPhase = false;
 function setLoadPhase(text) {
+  if (webglFallbackPhase) return;
   const el = document.getElementById('loadPhase');
   if (el && el.textContent !== text) el.textContent = text;
   /* Una oración larga como rótulo en mayúsculas salta de línea alineada a la
@@ -380,6 +386,7 @@ if (!renderer) {
   /* Solo la fase: la estructura de la cortina (moneda, título, barra) se queda. */
   if (document.getElementById('loadPhase')) setLoadPhase('Tu dispositivo no soporta WebGL. Se muestra una versión simplificada.');
   else loadEl.innerHTML = '<span style="opacity:.9">Tu dispositivo no soporta WebGL. Se muestra una versi&oacute;n simplificada.</span>';
+  webglFallbackPhase = true;
 }
 
 // WebGL context loss handler
