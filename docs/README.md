@@ -14,6 +14,7 @@ la que la documentación de muchos proyectos no sirve para nada.
 | saber qué se midió, cuándo y con qué | explicación | [`rendimiento/linea-base.md`](rendimiento/linea-base.md) |
 | entender el relato que cuenta la pieza | explicación | [`NARRATIVA.md`](NARRATIVA.md) |
 | saber qué falta para el "nivel premium" | hoja de ruta | [`PLAN_NIVEL_PREMIUM.md`](PLAN_NIVEL_PREMIUM.md) |
+| validar la curva de resultados contra la TPM (Fase 3) | explicación | [`FASE3_RESULTADOS.md`](FASE3_RESULTADOS.md) |
 | ver la investigación que originó las verificaciones | explicación | [`INVESTIGACION_CALIDAD_Y_RENDIMIENTO.md`](INVESTIGACION_CALIDAD_Y_RENDIMIENTO.md) |
 
 ## Reglas de la casa

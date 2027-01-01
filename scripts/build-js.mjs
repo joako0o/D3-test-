@@ -63,6 +63,10 @@ const QUOTES_SRC = path.join(ROOT, 'js', 'data', 'quotes.js');
 const QUOTES_OUT = path.join(ROOT, 'js', 'data', 'quotes.min.js');
 const CORPUS_SRC = path.join(ROOT, 'js', 'data', 'corpus.js');
 const CORPUS_OUT = path.join(ROOT, 'js', 'data', 'corpus.min.js');
+const FASE3_SRC = path.join(ROOT, 'js', 'data', 'fase3.js');
+const FASE3_OUT = path.join(ROOT, 'js', 'data', 'fase3.min.js');
+const FASE3_CITAS_SRC = path.join(ROOT, 'js', 'data', 'fase3-citas.js');
+const FASE3_CITAS_OUT = path.join(ROOT, 'js', 'data', 'fase3-citas.min.js');
 
 const APP_HEADER =
   '/* app.js — GENERADO por scripts/build-js.mjs. No editar: se pisa al correr\n' +
@@ -78,6 +82,19 @@ const CORPUS_HEADER =
   '/* corpus.min.js — GENERADO por scripts/build-js.mjs. No editar: se pisa al\n' +
   '   correr `npm run build:js`. Fuente: js/data/corpus.js (a su vez generado\n' +
   '   por scripts/build-web-corpus.py desde data/fase-2/). */\n';
+
+const FASE3_HEADER =
+  '/* fase3.min.js — GENERADO por scripts/build-js.mjs. No editar: se pisa al\n' +
+  '   correr `npm run build:js`. Fuente: js/data/fase3.js (a su vez generado\n' +
+  '   por scripts/build-fase3-data.py desde data/fase-2/). Se pide a pedido\n' +
+  '   al acercarse a la sección de resultados, como d3 (ver validation.js). */\n';
+
+const FASE3_CITAS_HEADER =
+  '/* fase3-citas.min.js — GENERADO por scripts/build-js.mjs. No editar: se\n' +
+  '   pisa al correr `npm run build:js`. Fuente: js/data/fase3-citas.js\n' +
+  '   (window.FASE3_CITAS; a su vez generado por scripts/build-fase3-data.py).\n' +
+  '   Se pide recién al acercarse al explorador por reunión: es el payload\n' +
+  '   pesado y los gráficos no lo necesitan (ver validation.js). */\n';
 
 /* El especifier EXACTO 'three' se re-apunta al fuente modular. 'three/addons/*'
    NO se toca: lo resuelve el export map de npm (examples/jsm/*), idéntico a lo
@@ -122,6 +139,18 @@ async function minifyCorpus() {
   return CORPUS_HEADER + code;
 }
 
+async function minifyFase3() {
+  const src = fs.readFileSync(FASE3_SRC, 'utf8');
+  const { code } = await transform(src, { loader: 'js', format: 'esm', target: 'es2022', minify: true });
+  return FASE3_HEADER + code;
+}
+
+async function minifyFase3Citas() {
+  const src = fs.readFileSync(FASE3_CITAS_SRC, 'utf8');
+  const { code } = await transform(src, { loader: 'js', format: 'esm', target: 'es2022', minify: true });
+  return FASE3_CITAS_HEADER + code;
+}
+
 /* index.html debe servir js/app.js (no js/main.js ni js/main.min.js) y el
    importmap ya no debe existir (el bundle es autónomo). */
 function wiringCheck() {
@@ -163,7 +192,13 @@ function bumpAppVersion(appChanged) {
 }
 
 const CHECK = process.argv.includes('--check');
-const [app, quotes, corpus] = await Promise.all([bundleApp(), minifyQuotes(), minifyCorpus()]);
+const [app, quotes, corpus, fase3, fase3citas] = await Promise.all([
+  bundleApp(),
+  minifyQuotes(),
+  minifyCorpus(),
+  minifyFase3(),
+  minifyFase3Citas(),
+]);
 
 if (CHECK) {
   const stale = [];
@@ -172,6 +207,10 @@ if (CHECK) {
     stale.push(path.relative(ROOT, QUOTES_OUT));
   if (!fs.existsSync(CORPUS_OUT) || fs.readFileSync(CORPUS_OUT, 'utf8') !== corpus)
     stale.push(path.relative(ROOT, CORPUS_OUT));
+  if (!fs.existsSync(FASE3_OUT) || fs.readFileSync(FASE3_OUT, 'utf8') !== fase3)
+    stale.push(path.relative(ROOT, FASE3_OUT));
+  if (!fs.existsSync(FASE3_CITAS_OUT) || fs.readFileSync(FASE3_CITAS_OUT, 'utf8') !== fase3citas)
+    stale.push(path.relative(ROOT, FASE3_CITAS_OUT));
   const wiring = wiringCheck();
   if (!stale.length && !wiring.length) {
     console.log('  ok   js/app.js, quotes.min.js y corpus.min.js al día · index.html apunta al bundle');
@@ -192,10 +231,13 @@ const appChanged = !fs.existsSync(OUT) || fs.readFileSync(OUT, 'utf8') !== app;
 fs.writeFileSync(OUT, app);
 fs.writeFileSync(QUOTES_OUT, quotes);
 fs.writeFileSync(CORPUS_OUT, corpus);
+fs.writeFileSync(FASE3_OUT, fase3);
+fs.writeFileSync(FASE3_CITAS_OUT, fase3citas);
 const version = bumpAppVersion(appChanged);
 console.log(
-  `  js/app.js + quotes.min.js + corpus.min.js · ${((app.length + quotes.length + corpus.length) / 1024).toFixed(1)} KiB` +
+  `  js/app.js + quotes.min.js + corpus.min.js + fase3.min.js + fase3-citas.min.js · ${((app.length + quotes.length + corpus.length + fase3.length + fase3citas.length) / 1024).toFixed(1)} KiB` +
     ` (app.js ${(app.length / 1024).toFixed(1)} KiB → gzip ${(gzipSync(app).length / 1024).toFixed(1)} KiB` +
-    ` · quotes.min.js ${(quotes.length / 1024).toFixed(1)} KiB · corpus.min.js ${(corpus.length / 1024).toFixed(1)} KiB)` +
+    ` · quotes.min.js ${(quotes.length / 1024).toFixed(1)} KiB · corpus.min.js ${(corpus.length / 1024).toFixed(1)} KiB` +
+    ` · fase3.min.js ${(fase3.length / 1024).toFixed(1)} KiB · fase3-citas.min.js ${(fase3citas.length / 1024).toFixed(1)} KiB)` +
     (version ? ` · caché ?v=${version}` : ' · sin cambios')
 );

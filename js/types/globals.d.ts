@@ -36,6 +36,14 @@ declare global {
     /* Datos. Los publican js/data/quotes.min.js y corpus.min.js. */
     QUOTES?: any[];
     CORPUS?: any;
+    /* Fase 3: lo publica js/data/fase3.min.js, pedido a demanda al acercarse
+       a #stageValidation (ver js/sections/validation.js). */
+    FASE3?: any;
+    /* Fase 3, segundo payload diferido: js/data/fase3-citas.min.js trae las
+       citas literales por reunión (window.FASE3_CITAS) y se pide recién al
+       acercarse al explorador o al tocar un marcador, porque los gráficos
+       no lo necesitan. El núcleo FASE3 no lleva citas por reunión. */
+    FASE3_CITAS?: any;
     /* Vendor que main.js comprueba antes de usar (arranque defensivo). */
     gsap?: any;
     ScrollTrigger?: any;

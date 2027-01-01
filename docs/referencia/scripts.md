@@ -2,7 +2,7 @@
 
 <!-- GENERADO por scripts/build-docs.mjs. No editar a mano: `npm run docs`. -->
 
-Hay 42 scripts en `package.json`. La columna "qué hace" sale de la
+Hay 43 scripts en `package.json`. La columna "qué hace" sale de la
 cabecera del archivo que ejecuta cada uno; si aparece "—" es que el comando no
 apunta a un archivo propio (una herramienta externa) y conviene documentarlo aquí.
 
@@ -23,6 +23,7 @@ apunta a un archivo propio (una herramienta externa) y conviene documentarlo aqu
 | `health` | `node scripts/check-code-health.mjs` | el tamaño de las funciones, con trinquete. |
 | `docs` | `node scripts/build-docs.mjs` | la referencia que no se escribe a mano. |
 | `size` | `node scripts/check-size.mjs` | el peso de lo que se publica, con techo y código de salida. |
+| `data:fase3` | `python3 scripts/build-fase3-data.py && npm run build:js` | Create js/data/fase3.js + fase3-citas.js for the Fase 3 results section. |
 | `test:data` | `python3 -m unittest discover -s tests -p 'test_*.py'` | — |
 | `test` | `npm run test:data && node --test tests/*.test.mjs` | datos (unittest) + unidad (node:test). |
 | `test:browser` | `node --test tests/*.browser.mjs` | pruebas que necesitan navegador real (Puppeteer). |

@@ -16,6 +16,7 @@ Exploración interactiva de once años de reuniones de política monetaria en Ch
 npm start            # servidor estático en http://localhost:8000 (regenera CSS y JS)
 npm run build:css    # rehace css/bundle.css a partir de css/*.css (lo corre npm start)
 npm run build:js     # bundlea js/main.js + three.js en js/app.js (lo corre npm start)
+npm run data:fase3   # regenera js/data/fase3.js + fase3-citas.js desde data/fase-2/ y los minifica
 npm run check        # arranca el sitio fuera del navegador y avisa si algo revienta
 npm run shots        # capturas reales de cada sección (necesita npm start)
 npm run hero:check   # mide la portada en 12 viewports y falla si la moneda pisa el título
