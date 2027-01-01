@@ -501,6 +501,10 @@ let warmUpRuns = 0;
    recorre sus estados (se restaura en el `finally`). */
 let coinLightsWas = null;
 let warmUpChain = null;
+/* true mientras el precalentado espera a que los programas enlacen en
+   segundo plano: `renderScene` no dibuja en ese intervalo (ver
+   `warmUpLightStates`). */
+let warmUpRenderHold = false;
 /* Pase completo (escena entera) encolado y raíces encoladas para pases
    acotados a un subárbol (puerta, figuras). Un pase completo satisface
    también las raíces encoladas: al correr, las limpia. */
@@ -643,15 +647,29 @@ async function warmUpLightStates(programs, root) {
              estado 4 directional / 3 point / 1 spot que usan las figuras. */
           { door: false, coin: false, figuresOnly: true },
         ];
+  const pendingCompiles = [];
   try {
+    /* Los renders se pausan mientras los programas enlazan en segundo plano:
+       dibujar con un programa a medio enlazar bloquea el hilo en el primer
+       draw (patrón three#36169) y competiría con la compilación. En el pase
+       de la cortina no se dibuja de todos modos (`curtainUp`); en los pases
+       acotados posteriores la pausa congela solo el canvas —el hilo sigue
+       libre para el scroll—, frente al bloqueo total del compile síncrono. */
+    warmUpRenderHold = true;
     /* Una pasada por estado de luces del relato; el último se limita a las
-       figuras porque es el único subárbol que estrena esa variante. */
+       figuras porque es el único subárbol que estrena esa variante.
+       compileAsync y no compile: con KHR_parallel_shader_compile los enlaces
+       siguen en el driver en paralelo mientras se originan los demás estados
+       (en r160 el LINK_STATUS no se consulta hasta el primer uso, en
+       `onFirstUse`); sin la extensión degrada al compile síncrono de siempre.
+       Sin ceder entre estados: originar es trabajo síncrono barato (recorrer
+       y registrar); lo caro ya no bloquea aquí. */
     for (const state of lightStates) {
       if (root && state.figuresOnly && root !== figureSystem.group) continue;
       if (doorLightGroup) doorLightGroup.visible = state.door;
       for (let i = 0; i < coinLights.length; i++) coinLights[i].visible = state.coin;
       const compileRoot = state.figuresOnly ? figureSystem.group : (root || scene);
-      renderer.compile(compileRoot, camera, scene);
+      pendingCompiles.push(renderer.compileAsync(compileRoot, camera, scene));
       /* compile() deja el programa en el material, pero la INTROSPECCIÓN de
          uniforms (getProgramParameter + getActiveUniform, que es lo que
          bloquea el hilo principal) solo la hace la primera pinta. Se provoca
@@ -671,12 +689,25 @@ async function warmUpLightStates(programs, root) {
           if (program) programs.add(program);
         }
       });
-      /* Ceder entre pasadas: cada `renderer.compile` compila un juego entero de
-         programas y dejarlo seguido del siguiente convierte dos tareas grandes
-         en una enorme. */
-      await breathe();
+    }
+    await Promise.allSettled(pendingCompiles);
+    /* La promesa de compileAsync NO es prueba suficiente: sondea el
+       `currentProgram` de cada material (three.module.js:29445) y al alternar
+       estados ese programa cambia a mitad de espera, así que puede resolver
+       con variantes todavía enlazando (three#36169). Se verifica la lista
+       real de programas: al terminar el pase ninguno puede seguir sin estar
+       listo. Sin la extensión, `isReady()` es siempre verdadero y este bucle
+       no espera nada. El tope es solo un seguro: los enlaces reales terminan
+       muy por debajo. */
+    const livePrograms = renderer.info?.programs;
+    if (Array.isArray(livePrograms)) {
+      let guard = 0;
+      while (guard++ < 500 && !livePrograms.every((p) => typeof p.isReady !== 'function' || p.isReady())) {
+        await breathe();
+      }
     }
   } finally {
+    warmUpRenderHold = false;
     if (doorLightGroup) doorLightGroup.visible = doorWas;
     for (let i = 0; i < coinLightsWas.length; i++) coinLightsWas[i][0].visible = coinLightsWas[i][1];
   }
@@ -5753,7 +5784,7 @@ if (figureSystem) {
 
 
 function renderScene(now) {
-if (renderer && curtainUp) {
+if (renderer && curtainUp && !warmUpRenderHold) {
   renderer.render(scene, camera);
   updateBalanceTilt();
   /* Decisión cada ~90 frames, sobre el tiempo de frame REAL (se muestrea
