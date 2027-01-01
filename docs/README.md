@@ -12,6 +12,7 @@ la que la documentación de muchos proyectos no sirve para nada.
 | saber qué hace un script o un parámetro | referencia | [`referencia/scripts.md`](referencia/scripts.md) |
 | entender **por qué** algo está así | explicación | [`decisiones/`](decisiones/) |
 | saber qué se midió, cuándo y con qué | explicación | [`rendimiento/linea-base.md`](rendimiento/linea-base.md) |
+| saber qué técnicas de rendimiento se evaluaron y por qué se descartaron | explicación | [`rendimiento/tecnicas-evaluadas-2027.md`](rendimiento/tecnicas-evaluadas-2027.md) |
 | entender el relato que cuenta la pieza | explicación | [`NARRATIVA.md`](NARRATIVA.md) |
 | saber qué falta para el "nivel premium" | hoja de ruta | [`PLAN_NIVEL_PREMIUM.md`](PLAN_NIVEL_PREMIUM.md) |
 | validar la curva de resultados contra la TPM (Fase 3) | explicación | [`FASE3_RESULTADOS.md`](FASE3_RESULTADOS.md) |
@@ -44,6 +45,11 @@ la que la documentación de muchos proyectos no sirve para nada.
 | [0008](decisiones/0008-d3-al-acercarse.md) | d3 se pide al acercarse a los resultados, no al arrancar |
 | [0009](decisiones/0009-texturas-de-los-glb.md) | Las texturas de los GLB se ajustan al tamaño en que se ven |
 | [0010](decisiones/0010-el-coste-es-compilar-shaders.md) | Los tres presupuestos rojos son compilación de shaders |
+| [0011](decisiones/0011-precalentar-solo-la-puerta-visible.md) | No precalentar el respaldo procedural cuando el GLB existe |
+| [0012](decisiones/0012-calentar-estado-de-luces-de-las-figuras.md) | Calentar el estado de luces de las figuras de La Sala |
+| [0013](decisiones/0013-fase3-dos-payloads-diferidos.md) | Fase 3 parte su payload en dos diferidos: núcleo y citas |
+| [0014](decisiones/0014-cortina-sin-esperar-secciones.md) | La cortina se levanta tras un solo precalentado con el elenco completo |
+| [0015](decisiones/0015-compileasync-en-el-precalentado.md) | El precalentado origina compilaciones con compileAsync y verifica la lista real de programas |
 
 ## Estado de cada tipo (honesto)
 

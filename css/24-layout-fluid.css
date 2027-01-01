@@ -38,10 +38,6 @@ html, body {
   gap: 16px;
 }
 
-.top > .brand:last-child {
-  text-align: right;
-}
-
 .hero-title {
   width: 100%;
   padding: 0 clamp(20px, 6vw, 96px) clamp(72px, 14vh, 150px);
@@ -128,11 +124,6 @@ html, body {
   .hero-title p {
     font-size: clamp(17px, 1.05vw, 20px);
   }
-
-  .brand {
-    font-size: clamp(14px, 0.8vw, 20px);
-    letter-spacing: 5px;
-  }
 }
 
 /* En móvil el encabezado vuelve a ser una línea: apilarlo hacía crecer la
@@ -147,12 +138,6 @@ html, body {
     padding-top: max(12px, env(safe-area-inset-top));
     padding-right: max(14px, env(safe-area-inset-right));
     padding-left: max(14px, env(safe-area-inset-left));
-  }
-
-  .brand {
-    font-size: clamp(11px, 2.7vw, 14px);
-    letter-spacing: clamp(2px, 0.8vw, 4px);
-    line-height: 1.2;
   }
 
   .hero-title {
@@ -183,11 +168,6 @@ html, body {
 @media (max-width: 380px) {
   .top {
     gap: 8px;
-  }
-
-  .brand {
-    font-size: 10px;
-    letter-spacing: 1.8px;
   }
 
   .hero-title h1 {

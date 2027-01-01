@@ -85,36 +85,28 @@
   font-size: clamp(15px, 1.6vw, 19px);
   line-height: 1.55;
   text-wrap: pretty;
-}
-.stage-results-stats,
-.closing-figure {
+}.stage-results-stats {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: clamp(14px, 2.4vw, 34px);
   width: 100%;
   max-width: 780px;
   margin: clamp(26px, 4.4vh, 44px) auto 0;
-}
-.stage-results-stat,
-.closing-figure-item {
+}.stage-results-stat {
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 6px;
   padding-top: 12px;
   border-top: 1px solid rgba(255, 215, 106, 0.28);
-}
-.stage-results-stat strong,
-.closing-figure-item strong {
+}.stage-results-stat strong {
   color: var(--color-gold);
   font-family: var(--font-display);
   font-size: clamp(26px, 3.2vw, 40px);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   line-height: 1;
-}
-.stage-results-stat span,
-.closing-figure-item span {
+}.stage-results-stat span {
   color: var(--color-text-muted);
   font-size: var(--fs-micro);
   letter-spacing: 1.4px;
@@ -181,59 +173,6 @@
 }
 .voice-detail-corpus[hidden] { display: none; }
 .voice-detail-corpus strong { color: var(--color-text-secondary); font-weight: 500; }
-/* Retrato de un consejero en el perfil temático (Acto V). */
-.voice-profile-portrait {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 6px 12px;
-  margin: 2px 0 12px;
-  padding: 10px 12px;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 10px;
-  background: rgba(255, 255, 255, 0.02);
-  color: var(--color-text-secondary);
-  font-size: 12px;
-  line-height: 1.5;
-}
-.voice-profile-portrait[hidden] { display: none; }
-.voice-profile-portrait strong { color: var(--color-text-primary); font-weight: 600; }
-.voice-profile-portrait > .voice-profile-portrait-name { font-size: 13px; }
-.voice-profile-portrait > .voice-profile-portrait-role,
-.voice-profile-portrait > .voice-profile-portrait-meta {
-  flex: 1 1 100%;
-  color: var(--color-text-muted);
-  font-size: 11.5px;
-}
-.voice-profile-portrait .is-institutional { color: var(--color-text-muted); }
-.voice-profile-bar {
-  display: flex;
-  width: 100%;
-  height: 6px;
-  overflow: hidden;
-  border-radius: 99px;
-  background: rgba(255, 255, 255, 0.08);
-}
-.voice-profile-bar i { display: block; height: 100%; }
-.voice-profile-bar .hawkish { background: var(--color-gold); }
-.voice-profile-bar .dovish { background: var(--color-dovish); }
-.voice-profile-bar .neutral { background: rgba(207, 214, 228, 0.72); }
-.voice-profile-legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 14px;
-  width: 100%;
-  color: var(--color-text-faint);
-  font-size: 10px;
-  letter-spacing: 0.6px;
-  text-transform: uppercase;
-}
-.voice-profile-legend b { font-weight: 600; }
-.voice-profile-legend .hawkish { color: var(--color-gold); }
-.voice-profile-legend .dovish { color: var(--color-dovish); }
-.voice-profile-legend .neutral { color: #cfd6e4; }
-.closing-figure { max-width: 720px; }
-.stage-closing .closing-figure { margin-bottom: 34px; }
 .closing-source {
   max-width: 620px;
   margin: -18px auto 34px;
@@ -257,7 +196,6 @@
   justify-content: center;
   gap: 6px 10px;
 }
-.footer-sep { color: var(--color-gold-dim); }
 
 /* ── Móvil ──────────────────────────────────────────────────────────── */
 @media (max-width: 768px) {
@@ -265,19 +203,13 @@
   .stage-results { min-height: 0; padding: 56px 18px 0; }
   .results-timeline { margin-top: 20px; }
   .timeline-next { margin: 12px auto 0; padding-inline: 12px; }
-  .stage-results-lead { font-size: 15px; }
-  .stage-results-stats,
-  .closing-figure { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 18px; }
-  .stage-results-stat span,
-  .closing-figure-item span { font-size: 10px; letter-spacing: 1px; }
+  .stage-results-lead { font-size: 15px; }.stage-results-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 18px; }.stage-results-stat span { font-size: 10px; letter-spacing: 1px; }
   .closing-source { margin: 0 auto 26px; font-size: 11px; }
 }
 
 @media (max-width: 430px) {
   .stage-results { padding: 48px 16px 0; }
-  .stage-results-title { font-size: clamp(26px, 8vw, 34px); }
-  .stage-results-stat strong,
-  .closing-figure-item strong { font-size: 26px; }
+  .stage-results-title { font-size: clamp(26px, 8vw, 34px); }.stage-results-stat strong { font-size: 26px; }
 }
 
 /* ── Corrección de encabezados solapados en móvil ──────────────────────

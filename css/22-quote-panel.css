@@ -76,7 +76,6 @@
 
 body.mode-classic #stageRoom { display: none; }
 #canvas { cursor: grab; }
-#canvas.particle-hover { cursor: pointer; }
 
 @media (hover: none) and (pointer: coarse), (prefers-reduced-transparency: reduce) {
   #quotePanel { background: linear-gradient(135deg, rgba(15, 21, 37, 0.98), rgba(7, 11, 23, 0.98)); backdrop-filter: none; -webkit-backdrop-filter: none; }

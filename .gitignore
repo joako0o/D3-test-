@@ -17,3 +17,8 @@ Thumbs.db
 .shots/
 .cache/
 .smoke-tmp/
+
+# Fuentes de autor (Blender de la puerta): se conservan en local; no viajan
+# al repo ni al deploy. Puerta_bcch_v3.glb es la referencia de mediciones.
+Puerta_particulas/
+Puerta_bcch_v3.glb
