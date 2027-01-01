@@ -2,7 +2,7 @@
 
 <!-- GENERADO por scripts/build-docs.mjs. No editar a mano: `npm run docs`. -->
 
-Hay 43 scripts en `package.json`. La columna "qué hace" sale de la
+Hay 44 scripts en `package.json`. La columna "qué hace" sale de la
 cabecera del archivo que ejecuta cada uno; si aparece "—" es que el comando no
 apunta a un archivo propio (una herramienta externa) y conviene documentarlo aquí.
 
@@ -33,6 +33,7 @@ apunta a un archivo propio (una herramienta externa) y conviene documentarlo aqu
 | `startup` | `node scripts/perf/startup.mjs` | ¿qué bloquea el hilo principal mientras la página ARRANCA? |
 | `perf:early` | `node scripts/perf/early-scroll.mjs` | ¿por qué se arrastra el PRINCIPIO de la página? |
 | `perf:ambient` | `node scripts/perf/ambient-parity.mjs` | ¿el halo dorado se ve IGUAL después del cambio? |
+| `perf:ambient-shot` | `node scripts/perf/ambient-shot.mjs` | una foto del halo en el hero, para mirarlo con los ojos. |
 | `perf:willchange` | `node scripts/perf/ambient-willchange.mjs` | ¿la clase `is-fading` se queda pegada? |
 | `perf:mint` | `node scripts/perf/mint-curtain.mjs` | ¿GIRA la acuñación mientras la cortina está arriba? |
 | `lh` | `node scripts/perf/lighthouse.mjs` | el puntaje de Lighthouse, medido aquí y con nombre y apellido. |

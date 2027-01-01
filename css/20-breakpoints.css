@@ -64,8 +64,6 @@
      a cada lado. El viewport reserva bandas para la cabecera y el riel. */
   .stage-timeline .timeline-pin-wrapper { min-height: 100vh; padding: 2vh 2%; }
   .top { flex-direction: column; align-items: center; gap: 10px; text-align: center; }
-  .top-meta { flex-direction: column; gap: 8px; }
-  .prototype-badge { font-size: 9px; letter-spacing: 1px; }
   /* Quote panel: full width en móvil con frosted glass y animación elástica */
   #quotePanel {
     right: 12px;
@@ -100,9 +98,6 @@
     justify-content: center;
     font-size: 18px;
   }
-  /* Timeline: stack labels vertically */
-  .timeline-event { font-size: var(--fs-micro); }
-
   /* ── Piso tipográfico ──
      Etiquetas de contenido real que quedaban en 9 px en teléfono (las
      mide el recorrido móvil, no un supuesto): metadatos del navegador de
@@ -112,10 +107,6 @@
   #quotePanel .score-label { font-size: 11px; }
   .voice-card-index, .voice-card-years, .voice-card-meta { font-size: 11px; }
   .timeline-direction { font-size: 10px; }
-}
-
-/* ─── Teléfonos: 600px ─── */
-@media (max-width: 600px) {
 }
 
 /* Teléfonos pequeños y cortos (360×560 con barras del navegador, iPhone SE
@@ -129,7 +120,6 @@
 /* ─── Small mobile: 430px ─── */
 @media (max-width: 430px) {
   .top { padding: 12px 12px 8px; }
-  .brand { font-size: var(--fs-micro); letter-spacing: 3px; }
   .hero-title h1 { font-size: clamp(1.125rem, 5vw, 1.75rem); }
 }
 

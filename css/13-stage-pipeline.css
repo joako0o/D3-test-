@@ -56,8 +56,6 @@
   line-height: 1.65;
   color: var(--color-text-secondary);
 }
-.pipe-header .signal-list { margin-top: 28px; }
-.pipe-header .hook-footnote { margin-top: 26px; }
 
 /* ── Pasos ───────────────────────────────────────────────────────────── */
 .pipe-steps {
@@ -231,7 +229,6 @@
   .pipe-step { padding-top: 18px; }
   .pipe-step h3 { font-size: clamp(20px, 5.4vw, 26px); }
   .pipe-step .pipe-p { font-size: 14px; line-height: 1.6; }
-  .hook-footnote { font-size: 13px; line-height: 1.55; }
   .method-class-grid { grid-template-columns: 1fr; }
   .method-flow > div,
   .method-class-grid > div,
@@ -261,10 +258,7 @@
 @media (max-width: 430px) {
   .stage-pipeline { padding: 56px 16px 40px; }
   .pipe-header h2 { font-size: clamp(23px, 6.4vw, 28px); line-height: 1.18; }
-  .pipe-header .signal-list { margin-top: 22px; }
   .signal-card { grid-template-columns: 26px 1fr; gap: 10px; padding: 16px; }
-  .signal-result { flex-direction: row; align-items: center; gap: 10px; margin-top: 4px; }
-  .signal-phrase { font-size: 17px; }
   .method-flow { gap: 8px; }
   .method-flow strong,
   .method-eval-grid strong { font-size: 23px; }
