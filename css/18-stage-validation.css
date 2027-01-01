@@ -93,6 +93,12 @@
 .chart-annotation {
   fill: var(--color-text-primary);
   font: 700 12px var(--font-body);
+  /* Halo oscuro: la etiqueta puede cruzar la línea al crecer el gráfico en
+     pantallas angostas; sin halo se pierde contra el trazo dorado. */
+  paint-order: stroke;
+  stroke: rgba(10, 14, 26, 0.9);
+  stroke-width: 3.5px;
+  stroke-linejoin: round;
 }
 .chart-annotation-line {
   stroke: rgba(255, 255, 255, 0.4);

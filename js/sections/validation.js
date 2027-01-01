@@ -371,7 +371,11 @@ function drawTpmMarkers(g, reuniones, x, y, onSelect) {
   grupos.each(function marker(d) {
     const sel = d3.select(this);
     const mag = Math.abs(Number(d.magPb || 0));
-    const radius = 3 + Math.min(6, mag / 50);
+    /* Escala acotada + keyline oscuro (abajo): con recortes seguidos de
+       150-250 pb los triángulos se encimaban y se fundían en una masa azul
+       (racimo 2013-2014); el contorno los separa sin cambiar el tamaño
+       relativo que codifica la magnitud. */
+    const radius = 3 + Math.min(5, mag / 60);
     /* Área táctil de 20 px de diámetro (r=10 en unidades del gráfico): el
        glifo visible es chico y los dedos no lo atinan. El círculo_hit es
        transparente pero captura el puntero; el glifo no, para que el hit
@@ -386,7 +390,9 @@ function drawTpmMarkers(g, reuniones, x, y, onSelect) {
     else sel.append('rect').attr('x', -5).attr('y', -1.4).attr('width', 10).attr('height', 2.8);
     sel.selectAll('path, rect')
       .attr('fill', ACCION_FILL[d.accion])
-      .attr('fill-opacity', 0.9)
+      .attr('fill-opacity', 0.92)
+      .attr('stroke', '#0a0e1a')
+      .attr('stroke-width', 1.3)
       .style('pointer-events', 'none');
     sel.append('title').text(meetingTitle(d));
   });
@@ -453,29 +459,42 @@ function drawTpmChart(data, onSelect) {
     .enter().append('circle')
     .attr('cx', (d) => x(parseDate(d.fecha)))
     .attr('cy', (d) => y(d.indice))
-    .attr('r', 8)
+    .attr('r', 6.5)
     .attr('fill', 'none')
-    .attr('stroke', 'rgba(255,255,255,0.55)')
+    .attr('stroke', 'rgba(255,255,255,0.45)')
     .attr('stroke-dasharray', '3,3');
   /* Anotaciones de los dos giros que el relato nombra: sin ellas, el lector
-     tiene que adivinar dónde cayeron 2009 y 2015. */
+     tiene que adivinar dónde cayeron 2009 y 2015. La colocación está medida
+     contra el gráfico real: la de 2009 NO puede vivir sobre su punto (es el
+     valle más profundo y ahí aterrizan el rebote y los triángulos de la
+     crisis, que la tapaban), así que sube a la zona alta —libre en esa
+     columna porque la curva solo la toca en el punto— con su guía vertical;
+     la de 2015 sube por sobre el tramo 2014 para quedar en cielo libre. */
+  /* En pantallas angostas las posiciones fijas en px colisionan con la nota
+     del eje (arriba a la derecha) y con el tramo 2010-2011: ahí las
+     etiquetas se ubican en unidades de datos (escala y), no en px. */
+  const estrecho = innerW < 560;
   const anotaciones = [
-    { id: 'RPM-2009-02-12', texto: '2009 · crisis: giro dovish', anchor: 'start', dx: 10 },
-    { id: 'RPM-2015-03-19', texto: '2015 · giro hawkish', anchor: 'end', dx: -10 },
+    /* En móvil ambas van arriba en dos niveles: 2009 en +7,4 (bajo la nota
+       del eje, sobre la meseta 2010) y 2015 en +5,0, nivel que en su tramo
+       2011-2015 solo encuentra la recta en 0/-2, muy por debajo. */
+    { id: 'RPM-2009-02-12', texto: '2009 · crisis: giro dovish', anchor: 'start', dx: 10, yLabel: estrecho ? y(7.4) : 14 },
+    { id: 'RPM-2015-03-19', texto: '2015 · giro hawkish', anchor: 'end', dx: -12, dy: -36, yLabel: estrecho ? y(5) : undefined },
   ];
-  anotaciones.forEach(({ id, texto, anchor, dx }) => {
+  anotaciones.forEach(({ id, texto, anchor, dx, dy = -20, yLabel }) => {
     const reunion = reuniones.find((r) => r.id === id);
     if (!reunion) return;
     const px = x(parseDate(reunion.fecha));
     const py = y(reunion.indice);
+    const labelY = yLabel ?? Math.max(12, py + dy);
     g.append('line')
       .attr('class', 'chart-annotation-line')
       .attr('x1', px).attr('x2', px)
-      .attr('y1', py).attr('y2', Math.max(8, py - 16));
+      .attr('y1', py).attr('y2', labelY + 4);
     g.append('text')
       .attr('class', 'chart-annotation')
       .attr('x', px + dx)
-      .attr('y', Math.max(12, py - 20))
+      .attr('y', labelY)
       .attr('text-anchor', anchor)
       .text(texto);
   });
