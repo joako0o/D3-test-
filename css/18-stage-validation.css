@@ -1,0 +1,324 @@
+/* 18-stage-validation.css
+   Fase 3: la curva anual anclada a la TPM acordada. Bloques 01-06 dentro de
+   #stageResults, después de la línea de tiempo (que no se toca). Datos
+   diferidos: los bloques nacen vacíos y validation.js los llena al acercarse;
+   Sin pins nuevos. Nada de atenuar el contenedor con opacity < 1 antes de
+   entrar en pantalla: Lighthouse marcaba los 15 textos de la sección como
+   contraste insuficiente (la opacidad del ancestro se mezcla con el fondo
+   y degrada todos los ratios, incluso los del título dorado). */
+
+.stage-validation {
+  position: relative;
+  z-index: 4;
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 6vh 5% 8vh;
+}
+.stage-validation.is-inview { opacity: 1; }
+.stage-validation.is-loaded { opacity: 1; }
+
+.validation-head { max-width: 760px; margin: 0 auto 2rem; text-align: center; }
+.validation-title {
+  font-family: var(--font-display);
+  font-size: var(--fs-h2);
+  font-weight: 700;
+  background: linear-gradient(120deg, var(--color-gold), var(--color-text-primary));
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  margin: 14px 0 12px;
+}
+.validation-lead {
+  font-family: var(--font-display);
+  font-size: var(--fs-body);
+  line-height: var(--lh-normal);
+  color: var(--color-text-secondary);
+}
+.validation-fallback {
+  max-width: 760px;
+  margin: 0 auto 2rem;
+  padding: 1rem 1.25rem;
+  border: 1px solid rgba(255, 215, 106, 0.35);
+  border-radius: 12px;
+  color: var(--color-text-secondary);
+  font-size: var(--fs-small);
+  line-height: 1.55;
+}
+
+.validation-block {
+  margin: 3.2rem auto;
+  padding: 1.6rem 1.4rem 1.4rem;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 16px;
+  background: rgba(10, 14, 26, 0.55);
+}
+.validation-block-title {
+  font-family: var(--font-body);
+  font-size: var(--fs-h3);
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  color: var(--color-gold);
+  margin: 0 0 0.8rem;
+}
+.validation-caption {
+  font-size: var(--fs-body);
+  line-height: var(--lh-normal);
+  color: var(--color-text-primary);
+  margin: 0 0 1.1rem;
+  max-width: 880px;
+}
+.validation-note {
+  font-size: var(--fs-small);
+  line-height: 1.5;
+  color: var(--color-text-faint);
+  margin: 1rem 0 0;
+  max-width: 880px;
+}
+.validation-chart { width: 100%; }
+/* Reserva de alto mientras llegan datos+D3: el gráfico entra en un hueco ya
+   medido y no empuja el contenido siguiente (CLS). El alto reservado es el
+   que validation.js dibuja (340/320; 260/240 en pantallas bajas): un
+   aspect-ratio fijo no sirve porque el viewBox se achica con el viewport
+   y el SVG terminaría desbordando el contenedor en móvil. */
+#tpmChart { min-height: 340px; }
+#dispersionChart { min-height: 320px; }
+@media (max-height: 620px) {
+  #tpmChart { min-height: 260px; }
+  #dispersionChart { min-height: 240px; }
+}
+.chart-note-text {
+  fill: rgba(232, 236, 245, 0.62);
+  font: 600 11px var(--font-body);
+}
+.chart-annotation {
+  fill: var(--color-text-primary);
+  font: 700 12px var(--font-body);
+}
+.chart-annotation-line {
+  stroke: rgba(255, 255, 255, 0.4);
+  stroke-width: 1;
+  stroke-dasharray: 2,3;
+}
+.chart-legend-text {
+  fill: var(--color-text-primary);
+  font: 600 11.5px var(--font-body);
+}
+.tpm-marker { outline: none; }
+.tpm-marker:focus .tpm-marker-hit,
+.tpm-marker:focus-visible .tpm-marker-hit {
+  stroke: #fff;
+  stroke-width: 1.6;
+  stroke-dasharray: 3,2;
+}
+.tpm-marker.is-selected path,
+.tpm-marker.is-selected rect {
+  stroke: #fff;
+  stroke-width: 1.6;
+}
+
+/* Bloque 02 — citas ancla */
+.anchor-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
+  gap: 1rem;
+  min-height: 170px;
+}
+.anchor-card {
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-left: 3px solid var(--color-text-faint);
+  border-radius: 12px;
+  padding: 1rem 1.1rem;
+  background: rgba(255, 255, 255, 0.03);
+}
+.anchor-card--h { border-left-color: var(--color-gold); }
+.anchor-card--d { border-left-color: var(--color-dovish); }
+.anchor-tag {
+  display: inline-block;
+  font-family: var(--font-body);
+  font-size: var(--fs-micro);
+  font-weight: 700;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  color: var(--color-gold);
+  margin-bottom: 0.6rem;
+}
+.anchor-card--d .anchor-tag { color: var(--color-dovish); }
+.anchor-card--n .anchor-tag { color: var(--color-text-secondary); }
+.anchor-card blockquote {
+  font-family: var(--font-display);
+  font-size: var(--fs-body);
+  line-height: 1.5;
+  color: var(--color-text-primary);
+  margin: 0 0 0.8rem;
+}
+.anchor-card footer { font-size: var(--fs-small); color: var(--color-text-faint); line-height: 1.5; }
+.anchor-card footer a { color: var(--color-gold); }
+
+/* Bloque 03 — heatmap */
+.heatmap-wrap { overflow-x: auto; min-height: 210px; }
+.heatmap-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 3px;
+  font-family: var(--font-body);
+  font-size: var(--fs-small);
+  color: var(--color-text-primary);
+}
+.heatmap-table th {
+  text-align: left;
+  font-weight: 700;
+  color: var(--color-text-secondary);
+  padding: 0.35rem 0.5rem;
+}
+.heatmap-table td {
+  padding: 0.65rem 0.5rem;
+  border-radius: 8px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  background: rgba(255, 255, 255, 0.04);
+}
+.heatmap-table td.heatmap-axis { text-align: left; font-weight: 600; min-width: 190px; }
+.heatmap-table td.is-tonoh { color: var(--color-gold); font-weight: 700; }
+.heatmap-table td.is-tonod { color: var(--color-dovish); font-weight: 700; }
+.heatmap-table td.heatmap-n { color: var(--color-text-faint); }
+
+/* Bloque 05 — explorador por reunión */
+.meeting-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+  margin-bottom: 1rem;
+}
+.meeting-controls label {
+  font-family: var(--font-body);
+  font-size: var(--fs-small);
+  font-weight: 700;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: var(--color-text-secondary);
+}
+.meeting-controls select {
+  flex: 1 1 280px;
+  min-height: 44px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 215, 106, 0.35);
+  background: #0a0e1a;
+  color: var(--color-text-primary);
+  font-family: var(--font-body);
+  font-size: var(--fs-small);
+  padding: 0.45rem 0.6rem;
+}
+.meeting-controls button {
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--color-gold);
+  font-size: 1.1rem;
+  cursor: pointer;
+}
+.meeting-summary {
+  font-size: var(--fs-body);
+  line-height: 1.55;
+  color: var(--color-text-primary);
+  margin: 0 0 1rem;
+}
+.meeting-quotes { display: grid; gap: 0.9rem; min-height: 96px; }
+.meeting-quotes-loading {
+  font-size: var(--fs-small);
+  color: var(--color-text-faint);
+  font-style: italic;
+  margin: 0;
+}
+.meeting-quote {
+  border-left: 3px solid var(--color-text-faint);
+  padding: 0.35rem 0 0.35rem 1rem;
+}
+.meeting-quote--h { border-left-color: var(--color-gold); }
+.meeting-quote--d { border-left-color: var(--color-dovish); }
+.meeting-quote blockquote {
+  font-family: var(--font-display);
+  font-size: var(--fs-body);
+  line-height: 1.5;
+  margin: 0 0 0.4rem;
+  color: var(--color-text-primary);
+}
+.meeting-quote footer { font-size: var(--fs-small); color: var(--color-text-faint); }
+.meeting-flag {
+  margin: 1rem 0 0;
+  padding: 0.8rem 1rem;
+  border-radius: 10px;
+  font-size: var(--fs-small);
+  line-height: 1.5;
+  color: var(--color-text-secondary);
+  background: rgba(138, 180, 248, 0.08);
+  border: 1px solid rgba(138, 180, 248, 0.25);
+}
+.meeting-flag.is-uncertain {
+  background: rgba(255, 215, 106, 0.08);
+  border-color: rgba(255, 215, 106, 0.4);
+  color: var(--color-text-primary);
+}
+
+/* Bloque 06 — prevalencia */
+.prevalence-row {
+  display: grid;
+  grid-template-columns: 170px 1fr 150px;
+  align-items: center;
+  gap: 0.8rem;
+  margin-bottom: 0.7rem;
+  font-family: var(--font-body);
+}
+.prevalence-name { font-size: var(--fs-small); font-weight: 700; color: var(--color-text-primary); }
+.prevalence-track {
+  position: relative;
+  height: 26px;
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.05);
+  overflow: hidden;
+}
+.prevalence-bar { position: absolute; left: 0; display: block; height: 100%; }
+.prevalence-bar--gold { top: 0; height: 55%; background: rgba(255, 215, 106, 0.85); }
+.prevalence-bar--natural { bottom: 0; height: 55%; background: rgba(138, 180, 248, 0.9); }
+.prevalence-values {
+  font-size: var(--fs-small);
+  color: var(--color-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+.prevalence-chips {
+  font-size: var(--fs-small);
+  line-height: 1.6;
+  color: var(--color-text-secondary);
+  margin: 1rem 0 0;
+}
+.prevalence-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1.4rem;
+  margin: 0 0 0.9rem;
+  font-family: var(--font-body);
+  font-size: var(--fs-small);
+  color: var(--color-text-secondary);
+}
+.prevalence-legend-item { display: inline-flex; align-items: center; gap: 0.45rem; }
+.legend-swatch {
+  display: inline-block;
+  width: 18px;
+  height: 11px;
+  border-radius: 3px;
+  flex: none;
+}
+.legend-swatch--gold { background: rgba(255, 215, 106, 0.85); }
+.legend-swatch--natural { background: rgba(138, 180, 248, 0.9); }
+
+@media (max-width: 640px) {
+  .prevalence-row { grid-template-columns: 1fr; gap: 0.25rem; }
+  .stage-validation { padding-left: 4%; padding-right: 4%; }
+  .validation-block { padding: 1.2rem 0.9rem; }
+  .meeting-quotes { min-height: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .stage-validation { transition: none; }
+}

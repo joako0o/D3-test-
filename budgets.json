@@ -7,7 +7,14 @@
     "más, la discusión es qué se saca, no cuánto se sube el número.",
     "El modo 'gzip' comprime al vuelo (lo que viaja por la red); 'raw' es el",
     "tamaño en disco (ya comprimido: woff2, glb, jpg).",
-    "Puerta_particulas/ queda fuera: son fuentes de Blender/OBJ que no se publican."
+    "Puerta_particulas/ queda fuera: son fuentes de Blender/OBJ que no se publican.",
+    "Fase 3 suma dos recursos NUEVOS y diferidos: js/data/fase3.min.js",
+    "(núcleo sin citas por reunión; 6,9 KiB gzip medido, techo 8) se pide al",
+    "acercarse a la sección de resultados, y js/data/fase3-citas.min.js",
+    "(17,6 KiB gzip medido, techo 19) recién al acercarse al explorador o al",
+    "tocar un marcador, porque solo él necesita las citas literales. La suma",
+    "de techos (27) es MENOR que la del payload único original (29): partirlo",
+    "bajó el techo total, no lo subió. La portada no paga ninguno."
   ],
   "entries": [
     {
@@ -38,6 +45,18 @@
       "name": "JS datos: corpus",
       "files": ["js/data/corpus.min.js"],
       "budgetKiB": 21,
+      "mode": "gzip"
+    },
+    {
+      "name": "JS datos: fase 3 núcleo (diferido)",
+      "files": ["js/data/fase3.min.js"],
+      "budgetKiB": 8,
+      "mode": "gzip"
+    },
+    {
+      "name": "JS datos: fase 3 citas (diferido)",
+      "files": ["js/data/fase3-citas.min.js"],
+      "budgetKiB": 19,
       "mode": "gzip"
     },
     {

@@ -88,7 +88,7 @@
        y `npm run check` avisa si quedó viejo. Ver scripts/build-css.mjs y
        css/README.md. Las fuentes siguen siendo self-hosted: sin Google Fonts,
        el render no cambia entre local, CI y producción y funciona offline. -->
-  <link rel="stylesheet" href="css/bundle.css?v=189" />
+  <link rel="stylesheet" href="css/bundle.css?v=193" />
 
   <!-- UNA SOLA ENTRADA DE JS: js/app.js es el bundle de main.js + three.js
        (tree-shaken desde el fuente modular) + addons + core/scene/sections,
@@ -104,7 +104,7 @@
        El <script type=module> real vive al final del <body> (el bundle
        depende de los vendor con `defer`, que se ejecutan en orden de
        documento); aquí solo se ADELANTA la descarga. -->
-  <link rel="modulepreload" href="js/app.js?v=365" />
+  <link rel="modulepreload" href="js/app.js?v=370" />
 
   <!-- Los dos GLB que siempre se usan (moneda y puerta): se empiezan a bajar
        mientras el JS aún se está parseando, no después. La URL (query
@@ -573,6 +573,67 @@
         <p class="timeline-next">La curva es una señal textual agregada, no la decisión efectiva ni una preferencia individual. Usa los puntos con clic o flechas para revisar la composición anual; después puedes bajar a una voz.</p>
       </div>
     </div>
+
+    <!-- Fase 3 — de la descripción a la medición. La curva anual no se toca:
+         estos bloques la anclan a la TPM acordada, la descomponen por tema,
+         muestran la dispersión y bajan a una reunión. Datos diferidos en
+         window.FASE3 (js/data/fase3.min.js); sin JS queda el resumen. -->
+    <div class="stage-validation" id="stageValidation" aria-labelledby="validationTitle">
+      <header class="validation-head">
+        <span class="story-connector">Ahora, comprobar la curva</span>
+        <h3 class="validation-title" id="validationTitle">La curva, anclada a la decisión.</h3>
+        <p class="validation-lead">Un índice textual solo describe. Aquí se comprueba contra la tasa que el Consejo efectivamente acordó, se descompone por tema y se declara su incertidumbre.</p>
+      </header>
+      <p class="validation-fallback" id="validationFallback">El índice por reunión correlaciona 0,484 con la magnitud firmada de la TPM acordada (131 reuniones). Solo la inflación es direccional (tono +0,139; el resto ≈ 0). En prevalencia natural la precisión cae: hawkish 0,696&rarr;0,416 y dovish 0,516&rarr;0,347. Activa JavaScript para ver los gráficos y el explorador por reunión.</p>
+
+      <section class="validation-block" aria-labelledby="tpmBlockTitle">
+        <h4 class="validation-block-title" id="tpmBlockTitle">01 &middot; El tono contra la TPM acordada</h4>
+        <p class="validation-caption" id="tpmCaption"></p>
+        <div class="validation-chart" id="tpmChart"></div>
+        <p class="validation-note">&Iacute;ndice = tono neto por reuni&oacute;n &times; 40, en escala &minus;10/+10 (el tono real va de &minus;0,214 a +0,245). Toca un marcador para abrir esa reuni&oacute;n en el explorador.</p>
+      </section>
+
+      <section class="validation-block" aria-labelledby="anchorBlockTitle">
+        <h4 class="validation-block-title" id="anchorBlockTitle">02 &middot; La voz concreta, literal</h4>
+        <p class="validation-caption">Tres oraciones reales con keyword de pol&iacute;tica (subir, bajar, mantener, inflaci&oacute;n), actor y probabilidad no calibrada. Extractos literales de las actas reconstruidas, no transcripci&oacute;n estenogr&aacute;fica.</p>
+        <div class="anchor-grid" id="anchorQuotes"></div>
+      </section>
+
+      <section class="validation-block" aria-labelledby="heatmapBlockTitle">
+        <h4 class="validation-block-title" id="heatmapBlockTitle">03 &middot; Solo la inflaci&oacute;n mueve la postura</h4>
+        <p class="validation-caption" id="heatmapCaption"></p>
+        <div class="heatmap-wrap" id="heatmapGrid"></div>
+        <p class="validation-note">Cada intervenci&oacute;n se asigna al eje de su t&oacute;pico NMF dominante (seis ejes del radar); la etiqueta es la can&oacute;nica H/D/N de la tabla maestra. &laquo;Tono neto&raquo; = (H&minus;D)/total del eje.</p>
+      </section>
+
+      <section class="validation-block" aria-labelledby="dispersionBlockTitle">
+        <h4 class="validation-block-title" id="dispersionBlockTitle">04 &middot; El Consejo es una voz entre varias</h4>
+        <div class="validation-chart" id="dispersionChart"></div>
+        <p class="validation-note" id="dispersionNote"></p>
+      </section>
+
+      <section class="validation-block" aria-labelledby="explorerBlockTitle">
+        <h4 class="validation-block-title" id="explorerBlockTitle">05 &middot; Una reuni&oacute;n, por dentro</h4>
+        <div class="meeting-explorer" id="meetingExplorer">
+          <div class="meeting-controls">
+            <label for="meetingSelect">Reuni&oacute;n</label>
+            <select id="meetingSelect" aria-label="Seleccionar reunión para ver su ficha"></select>
+            <button type="button" id="meetingPrev" aria-label="Reunión anterior">&larr;</button>
+            <button type="button" id="meetingNext" aria-label="Reunión siguiente">&rarr;</button>
+          </div>
+          <p class="meeting-summary" id="meetingSummary" aria-live="polite"></p>
+          <div class="meeting-quotes" id="meetingQuotes"></div>
+          <p class="meeting-flag" id="meetingFlag" aria-live="polite"></p>
+        </div>
+        <p class="validation-note">Las citas son las lecturas m&aacute;s hawkish y m&aacute;s dovish de la reuni&oacute;n con oraci&oacute;n de pol&iacute;tica identificable; la probabilidad mostrada es la de esa direcci&oacute;n y no est&aacute; calibrada.</p>
+      </section>
+
+      <section class="validation-block" aria-labelledby="prevalenceBlockTitle">
+        <h4 class="validation-block-title" id="prevalenceBlockTitle">06 &middot; Lo que el gold no dice</h4>
+        <div class="prevalence-banner" id="prevalenceBanner"></div>
+        <p class="validation-note">La precisi&oacute;n &laquo;natural&raquo; repondera la matriz de confusi&oacute;n del gold con la prevalencia real del corpus. Los &iacute;ndices son descriptivos: no miden preferencias privadas, influencia ni habilidad, y nada aqu&iacute; sugiere causalidad entre el texto y la decisi&oacute;n.</p>
+      </section>
+    </div>
   </section>
 
   <!-- ═══════ Stage — Las voces (Acto V) ═══════ -->
@@ -685,7 +746,7 @@
   <!-- quotes.min.js es DERIVADO de js/data/quotes.js (script clásico, define
        window.QUOTES): lo regenera `npm run build:js` y `npm run check` avisa
        si quedó viejo. En el repo se edita siempre el .js. -->
-  <script type="module" src="js/app.js?v=365"></script>
+  <script type="module" src="js/app.js?v=370"></script>
 
 
 </body>

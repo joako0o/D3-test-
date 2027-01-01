@@ -6581,6 +6581,15 @@ deferBoot(async () => {
   initTimeline();
 });
 
+/* Fase 3 — validación de los resultados. Va DESPUÉS de la línea de tiempo
+   en la cola diferida y no crea pins ni ScrollTriggers (se carga por
+   IntersectionObserver al acercarse a #stageValidation), así que el orden
+   de creación de triggers documentado arriba no se altera. */
+deferBoot(async () => {
+  const { initValidation } = await import('./sections/validation.js');
+  initValidation();
+});
+
 /* ────────────────────────────────
    Fragmentos de cierre — hydration desde el corpus
 ──────────────────────────────── */

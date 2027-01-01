@@ -19,6 +19,7 @@
     "health": "node scripts/check-code-health.mjs",
     "docs": "node scripts/build-docs.mjs",
     "size": "node scripts/check-size.mjs",
+    "data:fase3": "python3 scripts/build-fase3-data.py && npm run build:js",
     "test:data": "python3 -m unittest discover -s tests -p 'test_*.py'",
     "test": "npm run test:data && node --test tests/*.test.mjs",
     "test:browser": "node --test tests/*.browser.mjs",
