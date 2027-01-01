@@ -501,7 +501,21 @@ let warmUpRuns = 0;
    recorre sus estados (se restaura en el `finally`). */
 let coinLightsWas = null;
 let warmUpChain = null;
-let warmUpQueued = false;
+/* Pase completo (escena entera) encolado y raíces encoladas para pases
+   acotados a un subárbol (puerta, figuras). Un pase completo satisface
+   también las raíces encoladas: al correr, las limpia. */
+let warmUpQueuedFull = false;
+/** @type {Set<object>} */
+const warmUpPendingRoots = new Set();
+/* Escena lista para el pase completo (markStagePrimed, desde manager.onLoad
+   cuando la puerta ya se construyó). Antes de esto, un aviso de
+   precalentado NO corre un pase: compilar sobre el elenco a medio montar
+   desperdicia el pase entero (medido: 8,2 s sobre placeholders + 1,9 s tras
+   la puerta). Los avisos tempranos esperan en stageWaiters; las raíces que
+   llegan tarde (figuras reales) se calientan con pases acotados. */
+let stagePrimed = false;
+/** @type {Array<() => void>} */
+let stageWaiters = [];
 
 /* Ceder el hilo principal entre fases. Antes el precalentado era UNA sola
    tarea: la sonda del arranque midió 2 631 ms de bloqueo continuo con la
@@ -513,8 +527,20 @@ let warmUpQueued = false;
    mismo presupuesto y no garantiza un paint entre medias. */
 const breathe = () => new Promise((resolve) => setTimeout(resolve, 0));
 
-function warmUpScene() {
+/* opts.root: pase acotado a ese subárbol (puerta, figuras) en vez de la
+   escena entera. Los avisos de contenido que llega tarde piden su raíz; el
+   pase de la cortina pide la escena completa. */
+function warmUpScene(opts) {
   if (!renderer) return Promise.resolve();
+  const root = opts?.root || null;
+  if (!stagePrimed) {
+    /* Antes del pase completo el aviso no corre ningún pase: queda en espera
+       (markStagePrimed lo resuelve con el drenaje posterior). Correrlo ahora
+       calentaría placeholders y, cuando llegara el contenido, tocaría repetir
+       el pase entero — el coste que este gate elimina. */
+    if (root) warmUpPendingRoots.add(root); else warmUpQueuedFull = true;
+    return new Promise((resolve) => { stageWaiters.push(resolve); });
+  }
   /* Las figuras y la moneda/puerta avisan por separado y pueden caer a la vez.
      Siendo síncrono el precalentado no se solapaba; ahora sí podría.
 
@@ -531,18 +557,49 @@ function warmUpScene() {
 
      La promesa devuelta se resuelve cuando la cola queda vacía, no al terminar
      el primer pase: quien la espera (la cortina) no debe destaparse con un
-     precalentado todavía en marcha. */
-  if (warmUpChain) { warmUpQueued = true; return warmUpChain; }
+     precalentado todavía en marcha. Un aviso con raíz no repite lo que un
+     pase completo ya encolado va a cubrir: al correr, el pase completo
+     limpia las raíces pendientes. */
+  if (root) warmUpPendingRoots.add(root); else warmUpQueuedFull = true;
+  if (warmUpChain) return warmUpChain;
   warmUpChain = drainWarmUps();
   return warmUpChain;
 }
 
 async function drainWarmUps() {
   do {
-    warmUpQueued = false;
-    try { await runWarmUp(); } catch (e) { console.warn('Precalentado de la escena incompleto:', e); }
-  } while (warmUpQueued);
+    const full = warmUpQueuedFull;
+    warmUpQueuedFull = false;
+    const roots = full ? [] : [...warmUpPendingRoots];
+    warmUpPendingRoots.clear();
+    try { await runWarmUpRoots(full ? [null] : roots); } catch (e) { console.warn('Precalentado de la escena incompleto:', e); }
+  } while (warmUpQueuedFull || warmUpPendingRoots.size);
   warmUpChain = null;
+}
+
+/* Raíces en secuencia (null = escena entera), cediendo entre pases: dos
+   subárboles que avisan a la vez no deben fundirse en una sola tarea. */
+async function runWarmUpRoots(roots) {
+  for (const root of roots) {
+    await runWarmUpPass(root);
+    await breathe();
+  }
+}
+
+/* manager.onLoad, cuando la construcción de la puerta ya terminó: corre EL
+   pase completo sobre el elenco entero y resuelve los avisos tempranos que
+   esperaban en stageWaiters. */
+function markStagePrimed() {
+  if (stagePrimed) return warmUpChain || Promise.resolve();
+  stagePrimed = true;
+  /* El pase completo que sigue satisface avisos y raíces encolados. */
+  warmUpQueuedFull = true;
+  warmUpPendingRoots.clear();
+  if (!warmUpChain) warmUpChain = drainWarmUps();
+  const waiters = stageWaiters;
+  stageWaiters = [];
+  warmUpChain.then(() => waiters.forEach((resolve) => resolve()));
+  return warmUpChain;
 }
 
 /* Una pasada por estado de luces del relato. El número de luces visibles
@@ -566,7 +623,12 @@ async function drainWarmUps() {
    ocurrieron durante el scroll y dejaban programas fríos.
 
    Devuelve los programas a los que hay que introspeccionar los uniforms. */
-async function warmUpLightStates(programs) {
+/* root: pase acotado a un subárbol (puerta, figuras). Los estados son los
+   mismos —la clave del programa incluye las luces de la ESCENA, no del
+   subárbol— pero compile() recorre solo la raíz pedida. El estado (c) solo
+   compila si la raíz son las figuras (o la escena entera): la puerta nunca
+   se dibuja con las luces apagadas, y repetir su compilación ahí es tirado. */
+async function warmUpLightStates(programs, root) {
   const coinLights = coin.children.filter((o) => o.isLight);
   coinLightsWas = coinLights.map((l) => [l, l.visible]);
   const doorWas = doorLightGroup ? doorLightGroup.visible : null;
@@ -585,9 +647,10 @@ async function warmUpLightStates(programs) {
     /* Una pasada por estado de luces del relato; el último se limita a las
        figuras porque es el único subárbol que estrena esa variante. */
     for (const state of lightStates) {
+      if (root && state.figuresOnly && root !== figureSystem.group) continue;
       if (doorLightGroup) doorLightGroup.visible = state.door;
       for (let i = 0; i < coinLights.length; i++) coinLights[i].visible = state.coin;
-      const compileRoot = state.figuresOnly ? figureSystem.group : scene;
+      const compileRoot = state.figuresOnly ? figureSystem.group : (root || scene);
       renderer.compile(compileRoot, camera, scene);
       /* compile() deja el programa en el material, pero la INTROSPECCIÓN de
          uniforms (getProgramParameter + getActiveUniform, que es lo que
@@ -619,7 +682,10 @@ async function warmUpLightStates(programs) {
   }
 }
 
-async function runWarmUp() {
+/* Un pase: completo (root=null) o acotado a un subárbol. Los pases acotados
+   de puerta/figuras llegan tarde (su contenido se construye tras el pase
+   completo) y no merecen recompilar la escena entera. */
+async function runWarmUpPass(root) {
   /* User Timing, no console.log: deja el coste del precalentado registrado en
      la línea de tiempo del navegador, que es donde `npm run perf` lo lee. Si
      un precalentado cae en mitad del scroll se ve ahí, no hay que adivinarlo.
@@ -650,7 +716,7 @@ async function runWarmUp() {
 
     await breathe();
 
-    await warmUpLightStates(programs);
+    await warmUpLightStates(programs, root);
 
     /* La introspección de uniforms es lo segundo más caro del arranque
        (1 595 ms medidos dentro de WebGLUniforms) y va programa por programa,
@@ -673,7 +739,7 @@ async function runWarmUp() {
        `traverse` no se puede ceder; `texSubImage2D` costó 287 ms en el
        arranque medido y repartido en lotes no bloquea ningún frame entero. */
     const pendingTextures = [];
-    scene.traverse((obj) => {
+    (root || scene).traverse((obj) => {
       const mats = Array.isArray(obj.material) ? obj.material : (obj.material ? [obj.material] : []);
       for (let i = 0; i < mats.length; i++) {
         const m = mats[i];
@@ -772,7 +838,7 @@ preloadDraco('js/vendor/draco/').catch(() => {
 const figureSystem = initFigureSystem(scene, {
   dracoLoader,
   debug: DEBUG_MODE,
-  onReady: () => setTimeout(warmUpScene, 0),
+  onReady: () => setTimeout(() => warmUpScene({ root: figureSystem.group }), 0),
 });
 
 /* ────────────────────────────────
@@ -1019,26 +1085,37 @@ const manager = new THREE.LoadingManager();
 manager.onLoad = () => {
   /* GLBs descargados: empieza la compilación/precalentado de shaders. */
   setLoadPhase('Preparando la visualización…');
-  /* Las secciones de datos se construyen en huecos (js/core/deferred-boot.js):
-     en un equipo lento pueden ir por la mitad cuando los GLB terminan. A partir
-     de aquí dejan de esperar huecos —flushDeferredBoot() las saca de una vez—,
-     porque levantar la cortina con una sección a medio construir es peor que
-     tardar un poco más: el lector bajaría hasta una sección que no existe. */
-  flushDeferredBoot();
-  /* Se ESPERA al precalentado Y a la cola antes de levantar la cortina: si se
-     levanta antes, el trabajo sucio de la primera pinta ocurre a la vista del
-     lector. Ahora que el precalentado cede el hilo, esperar no congela nada: la
-     moneda sigue girando mientras tanto, que es justo lo contrario de antes.
-     `finally` y no `then` para que un fallo no deje la cortina puesta. */
-  Promise.all([warmUpScene(), deferredBootDone(), doorBuildDone]).finally(() => {
-    setTimeout(() => {
-      /* Sin WebGL no hay escena que esperar, pero el DOM diferido sí debe
-         terminar antes de mostrar el relato simplificado. */
-      liftCurtain();
-      armAdaptive(); // el arranque ya no contamina la muestra de fps
-    }, renderer ? 300 : 1200);
-  });
+  /* La cortina se levanta tras UN pase de precalentado con el elenco completo
+     en escena: markStagePrimed espera a que la construcción de la puerta
+     termine y recién ahí compila todo de una vez. Solapar el pase con la
+     construcción de la puerta se probó y midió peor (11,8 s → 13,0 s en el
+     arnés): ambos trabajos saturan el mismo hilo y se estorban. `finally` y
+     no `then` para que un fallo no deje la cortina puesta. */
+  doorBuildDone
+    .catch(() => {})
+    .then(() => markStagePrimed())
+    .finally(() => {
+      setTimeout(() => {
+        liftCurtain();
+        armAdaptive(); // el arranque ya no contamina la muestra de fps
+      }, renderer ? 300 : 1200);
+    });
 };
+
+/* Las secciones diferidas ya NO bloquean la cortina (ADR 0014): siguen su
+   ritmo en huecos por detrás mientras el lector está en la portada, y
+   refreshLayout() corre cuando la cola se vacía (onDeferredBootDone). Seguro
+   contra el scroll impaciente: el primer intento de bajar —scroll o tecla—
+   pasa la cola a modo apuro y las secciones se construyen ya, igual que
+   antes, pero sin retener la portada en todos los casos. Los listeners se
+   retiran cuando la cola termina. */
+const flushOnIntent = () => flushDeferredBoot();
+window.addEventListener('scroll', flushOnIntent, { passive: true });
+window.addEventListener('keydown', flushOnIntent);
+deferredBootDone().then(() => {
+  window.removeEventListener('scroll', flushOnIntent);
+  window.removeEventListener('keydown', flushOnIntent);
+});
 manager.onError = (url) => console.warn('Error cargando recurso:', url);
 
 // Loading timeout - show helpful message if loading takes too long
@@ -2483,7 +2560,11 @@ function useProceduralDoorFallback() {
   doorMatCache.scatter = -1;
   doorMatCache.exitT = -1;
   doorMatCache.fade = -1;
-  return warmUpScene();
+  /* Si el escenario ya está listo, pase acotado a la puerta procedural. Si
+     no, resolver ya: este fallback es lo que doorBuildDone espera para
+     disparar markStagePrimed, y el pase completo calienta la puerta
+     procedural en la misma pasada (esperar aquí sería circular). */
+  return stagePrimed ? warmUpScene({ root: doorModelGroup }) : Promise.resolve();
 }
 
 loader.load(doorGlbUrl, (gltf) => {
@@ -2506,6 +2587,8 @@ loader.load(doorGlbUrl, (gltf) => {
     doorMatCache.exitT = -1;
     doorMatCache.fade = -1;
     if (HERO_DOOR_LOCKUP) doorGroup.visible = true;
+    /* Sin aviso propio: el pase único de la cortina (markStagePrimed) espera
+       a esta construcción y compila la puerta en la misma pasada. */
   }).catch((err) => {
     console.warn('No se pudo construir ' + doorGlbUrl + '; se usa la puerta procedural:', err);
     return useProceduralDoorFallback();

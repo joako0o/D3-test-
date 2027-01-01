@@ -29,9 +29,11 @@
  *     rato (compilando shaders, decodificando Draco) y las secciones tienen
  *     que existir antes de que el lector llegue a ellas: si el hueco no
  *     llega, se construyen igual.
- *   · MODO APURO: cuando los GLB terminan, `flushDeferredBoot()` deja de
- *     esperar huecos y `deferredBootDone()` avisa de que la cola quedó vacía.
- *     Es la condición para levantar la cortina de carga.
+ *   · MODO APURO: `flushDeferredBoot()` deja de esperar huecos y construye la
+ *     cola de inmediato. OJO: desde el ADR 0014 la cortina ya NO espera a que
+ *     la cola se vacíe — se levanta con el precalentado del 3D y las secciones
+ *     siguen en huecos por detrás; el modo apuro se dispara si el lector
+ *     intenta bajar antes de que la cola termine.
  *
  * USO
  *   import {
@@ -45,9 +47,8 @@
  *
  *   onDeferredBootDone(() => ScrollTrigger.refresh());  // una sola vez
  *
- *   // cuando el arranque del 3D termina:
- *   flushDeferredBoot();
- *   Promise.all([warmUpScene(), deferredBootDone()]).finally(levantarCortina);
+ *   // si el lector intenta bajar antes de que la cola termine:
+ *   window.addEventListener('scroll', () => flushDeferredBoot(), { once: true });
  */
 
 const queue = [];
@@ -137,9 +138,9 @@ async function drain() {
 }
 
 /* Deja de esperar huecos y arranca la cola si no había arrancado. Lo llama
-   main.js cuando los GLB terminaron: a partir de ese instante la cortina está a
-   punto de levantarse y el lector no puede encontrar una sección a medio
-   construir. */
+   main.js ante el primer intento de scroll/tecla del lector (ADR 0014):
+   bajar sin la sección construida es lo que hay que evitar, no levantar una
+   cortina con la cola todavía en curso. */
 export function flushDeferredBoot() {
   flushing = true;
   if (!started) {
@@ -148,9 +149,9 @@ export function flushDeferredBoot() {
   }
 }
 
-/* Promesa que se resuelve cuando la cola queda vacía (o ya lo estaba). Es la
-   otra mitad de flushDeferredBoot(): `Promise.all([warmUpScene(),
-   deferredBootDone()])` es la condición para levantar la cortina. */
+/* Promesa que se resuelve cuando la cola queda vacía (o ya lo estaba). Ya no
+   es condición de la cortina (ADR 0014): main.js la usa para retirar el
+   seguro de scroll que dispara flushDeferredBoot(). */
 export function deferredBootDone() {
   if (finished) return Promise.resolve();
   return new Promise((resolve) => doneResolvers.push(resolve));
