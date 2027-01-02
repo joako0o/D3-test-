@@ -67,7 +67,14 @@ applyStaticTranslations();
 let pageReady = false;
 let queuedLanguageToggle = false;
 let languageSwitching = false;
+/* Constantes de la barra de herramientas (initShareTools, más abajo):
+   van ANTES de la llamada porque el módulo las lee al ejecutarse el
+   arranque — declaradas después llegarían undefined (sin TDZ en el bundle). */
+const GITHUB_URL = '';
+const SHARE_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>';
+const CHECK_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>';
 initLangToggle(() => { switchLanguageHot(); });
+initShareTools();
 
 /* Los timelines de la escena se crean durante la inicialización de los
    gráficos. Registrar los plugins antes de construir cualquiera de ellos
@@ -4027,6 +4034,9 @@ function openQuote(i, anchor) {
   tag.textContent = (q.label || 'neutral').charAt(0).toUpperCase() + (q.label || 'neutral').slice(1);
   tag.className = 'tag ' + (q.label || 'neutral');
   document.getElementById('qpWhen').textContent = quoteDateLabel(q) || tr('Fecha no especificada');
+  /* La cita va literal en español en ambos idiomas: lang="es" para que el
+     lector de pantalla use voz en español (WCAG 3.1.2). */
+  document.getElementById('qpText').setAttribute('lang', 'es');
   document.getElementById('qpText').textContent = wrapQuote(q.text || tr('Sin texto disponible'));
   document.getElementById('qpYear').textContent = q.year ? `${tr('Año')} ${q.year}` : tr('Año no especificado');
   /* Puntuación continua del clasificador real, conservada como señal
@@ -6793,7 +6803,10 @@ quoteEls.forEach((el) => {
   const tagEl = el.querySelector('.quote-tag');
   /* El comunicado oficial de 2009 ya viene entrecomillado en el corpus. */
   const comunicado = isComunicado(q);
-  if (textEl) textEl.textContent = comunicado ? q.text : wrapQuote(q.text);
+  if (textEl) {
+    textEl.setAttribute('lang', 'es');
+    textEl.textContent = comunicado ? q.text : wrapQuote(q.text);
+  }
   if (authorEl) {
     authorEl.textContent = `\u2014 ${q.participant}, ${quoteDateLabel(q)}${comunicado ? tr(' (comunicado oficial)') : ''}`;
   }
@@ -7389,6 +7402,102 @@ async function switchLanguageHot() {
     io.observe(els[0].closest('.method-eval-grid') || els[0]);
   });
 })();
+
+/* ── Barra de herramientas: GitHub (preparado) + Compartir ───────────────
+   Vive junto al toggle de idioma, con el mismo lenguaje visual. Compartir
+   usa la hoja nativa (navigator.share) cuando existe y si no copia la URL
+   del idioma vigente al portapapeles — sin terceros ni píxeles de redes.
+   El botón de GitHub queda PREPARADO pero inerte: todavía no hay URL
+   pública que mostrar, así que nace desactivado (aria-disabled, sin
+   navegación). Activarlo más adelante es fijar GITHUB_URL y nada más;
+   el texto «próximamente» del aria-label se ajusta en ese mismo cambio. */
+function initShareTools() {
+  const toggle = document.getElementById('langToggle');
+  if (!toggle || document.getElementById('shareTools')) return;
+  const bar = document.createElement('div');
+  bar.id = 'shareTools';
+  bar.className = 'share-tools';
+
+  const github = document.createElement('a');
+  github.className = 'tool-btn' + (GITHUB_URL ? '' : ' is-disabled');
+  github.href = GITHUB_URL || '#';
+  github.textContent = 'GitHub';
+  if (!GITHUB_URL) {
+    github.setAttribute('aria-disabled', 'true');
+    github.addEventListener('click', (event) => event.preventDefault());
+  }
+
+  const share = document.createElement('button');
+  share.type = 'button';
+  share.className = 'tool-btn';
+  share.innerHTML = SHARE_ICON + '<span class="tool-label"></span>';
+  const shareLabel = share.querySelector('.tool-label');
+
+  let copied = false;
+  let copiedTimer = 0;
+  const paintShare = () => {
+    share.setAttribute('aria-label', tr('Compartir esta página'));
+    if (shareLabel) shareLabel.textContent = copied ? tr('Enlace copiado') : tr('Compartir');
+  };
+  const setShareIcon = (/** @type {string} */ icon) => {
+    const svg = share.querySelector('svg');
+    if (svg) svg.outerHTML = icon;
+  };
+  const markCopied = () => {
+    copied = true;
+    share.classList.add('is-copied');
+    setShareIcon(CHECK_ICON);
+    paintShare();
+    clearTimeout(copiedTimer);
+    copiedTimer = setTimeout(() => {
+      copied = false;
+      share.classList.remove('is-copied');
+      setShareIcon(SHARE_ICON);
+      paintShare();
+    }, 1800);
+  };
+
+  share.addEventListener('click', async () => {
+    const url = new URL(location.href);
+    url.searchParams.set('lang', isEN ? 'en' : 'es');
+    const target = url.href;
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: document.title, url: target });
+      } catch { /* el usuario canceló la hoja nativa */ }
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(target);
+      markCopied();
+    } catch {
+      /* Portapapeles no disponible (p. ej. contexto no seguro): respaldo
+         clásico con selección de un textarea efímero. */
+      const ta = document.createElement('textarea');
+      ta.value = target;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        if (document.execCommand('copy')) markCopied();
+      } catch { /* sin portapapeles: no hay nada más que hacer */ }
+      ta.remove();
+    }
+  });
+
+  const paintGithub = () => {
+    const label = tr('Código en GitHub (próximamente)');
+    github.setAttribute('aria-label', label);
+    github.title = label;
+  };
+
+  bar.append(github, share, toggle);
+  document.body.appendChild(bar);
+  paintShare();
+  paintGithub();
+  onLanguageChange(() => { paintShare(); paintGithub(); });
+}
 
 /* El módulo terminó de construirse: la página acepta el intercambio en
    caliente (un clic en el toggle durante el arranque se aplica una vez). */

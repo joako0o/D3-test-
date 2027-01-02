@@ -12,10 +12,14 @@
   <meta property="og:description" content="Exploración interactiva de once años de reuniones de política monetaria en Chile (2005–2015)." />
   <meta property="og:type" content="website" />
   <meta property="og:locale" content="es_CL" />
+  <meta property="og:locale:alternate" content="en_US" />
   <meta property="og:site_name" content="En la sala donde ocurre la política monetaria" />
-  <!-- URL canónica y tarjeta social: og-image.jpg (1200×630) ya vive en la
-       raíz del deploy; sin estas etiquetas las vistas previas salen sin imagen. -->
+  <!-- Canónica y tarjeta social (og-image.jpg 1200×630 en la raíz del deploy). -->
   <link rel="canonical" href="https://joako0o.github.io/D3-test-/" />
+  <!-- Alternates de idioma (ADR 0017): la versión EN vive en ?lang=en. -->
+  <link rel="alternate" hreflang="es" href="https://joako0o.github.io/D3-test-/" />
+  <link rel="alternate" hreflang="en" href="https://joako0o.github.io/D3-test-/?lang=en" />
+  <link rel="alternate" hreflang="x-default" href="https://joako0o.github.io/D3-test-/" />
   <meta property="og:url" content="https://joako0o.github.io/D3-test-/" />
   <meta property="og:image" content="https://joako0o.github.io/D3-test-/og-image.jpg" />
   <meta property="og:image:width" content="1200" />
@@ -88,7 +92,7 @@
        y `npm run check` avisa si quedó viejo. Ver scripts/build-css.mjs y
        css/README.md. Las fuentes siguen siendo self-hosted: sin Google Fonts,
        el render no cambia entre local, CI y producción y funciona offline. -->
-  <link rel="stylesheet" href="css/bundle.css?v=207" />
+  <link rel="stylesheet" href="css/bundle.css?v=208" />
 
   <!-- UNA SOLA ENTRADA DE JS: js/app.js es el bundle de main.js + three.js
        (tree-shaken desde el fuente modular) + addons + core/scene/sections,
@@ -104,7 +108,7 @@
        El <script type=module> real vive al final del <body> (el bundle
        depende de los vendor con `defer`, que se ejecutan en orden de
        documento); aquí solo se ADELANTA la descarga. -->
-  <link rel="modulepreload" href="js/app.js?v=390" />
+  <link rel="modulepreload" href="js/app.js?v=393" />
 
   <!-- Los dos GLB que siempre se usan (moneda y puerta): se empiezan a bajar
        mientras el JS aún se está parseando, no después. La URL (query
@@ -429,7 +433,7 @@
             <div class="demo-grid">
               <article class="demo-quote">
                 <p class="demo-quote-label">Fragmento de acta</p>
-                <p class="demo-text">El Gerente de la Divisi&oacute;n Estudios se&ntilde;or Alberto Naudon destaca que, independiente de la mayor o menor estabilidad de las distintas medidas, el mensaje a transmitir es que <mark class="demo-mark demo-mark--hawk">las holguras se han estrechado respecto de dos a&ntilde;os atr&aacute;s</mark> debido a un crecimiento del PIB bajo su potencial, y que el tama&ntilde;o de dichas holguras <mark class="demo-mark demo-mark--dove">no es lo suficientemente grande para generar futuras presiones inflacionarias de importancia</mark>.</p>
+                <p class="demo-text" lang="es">El Gerente de la Divisi&oacute;n Estudios se&ntilde;or Alberto Naudon destaca que, independiente de la mayor o menor estabilidad de las distintas medidas, el mensaje a transmitir es que <mark class="demo-mark demo-mark--hawk">las holguras se han estrechado respecto de dos a&ntilde;os atr&aacute;s</mark> debido a un crecimiento del PIB bajo su potencial, y que el tama&ntilde;o de dichas holguras <mark class="demo-mark demo-mark--dove">no es lo suficientemente grande para generar futuras presiones inflacionarias de importancia</mark>.</p>
                 <p class="demo-quote-note">Intervenci&oacute;n real &middot; Acta RPM-2015-11-12 &middot; score &minus;0,002 &middot; neutral &middot; <a href="https://www.bcentral.cl/areas/politica-monetaria/reunion-de-politica-monetaria-rpm#RPM-2015-11-12" target="_blank" rel="noopener noreferrer">ver acta en bcentral.cl <span aria-hidden="true">&nearr;</span></a></p>
               </article>
 
@@ -696,12 +700,12 @@
            main.js (data-quote-id). El marcado queda de respaldo sin JS. -->
       <div class="quote-card hawkish" data-quote data-quote-id="RPM-2007-06-14:1306:1" tabindex="0" role="button" aria-label="Abrir cita hawkish de Jorge Desormeaux Jim&eacute;nez, 14 de junio de 2007.">
         <div class="quote-tag">Hawkish</div>
-        <div class="quote-text">&ldquo;Las mayores presiones inflacionarias futuras &hellip; conducir&aacute;n a una modificaci&oacute;n de la trayectoria &oacute;ptima de la tasa de pol&iacute;tica monetaria.&rdquo;</div>
+        <div class="quote-text" lang="es">&ldquo;Las mayores presiones inflacionarias futuras &hellip; conducir&aacute;n a una modificaci&oacute;n de la trayectoria &oacute;ptima de la tasa de pol&iacute;tica monetaria.&rdquo;</div>
         <div class="quote-author">&mdash; Jorge Desormeaux Jim&eacute;nez, 14 de junio, 2007</div>
       </div>
       <div class="quote-card dovish" data-quote data-quote-id="RPM-2009-03-12:2438:2" tabindex="0" role="button" aria-label="Abrir cita del comunicado oficial del Consejo del Banco Central de Chile, 12 de marzo de 2009.">
         <div class="quote-tag">Dovish</div>
-        <div class="quote-text">El Consejo del Banco Central de Chile acord&oacute; reducir la tasa de inter&eacute;s de pol&iacute;tica monetaria en 250 puntos base, hasta 2,25% anual.</div>
+        <div class="quote-text" lang="es">El Consejo del Banco Central de Chile acord&oacute; reducir la tasa de inter&eacute;s de pol&iacute;tica monetaria en 250 puntos base, hasta 2,25% anual.</div>
         <div class="quote-author">&mdash; Consejo del Banco Central de Chile, 12 de marzo, 2009 <span class="quote-kind">(comunicado)</span></div>
       </div>
     </div>
@@ -746,7 +750,7 @@
   <!-- quotes.min.js es DERIVADO de js/data/quotes.js (script clásico, define
        window.QUOTES): lo regenera `npm run build:js` y `npm run check` avisa
        si quedó viejo. En el repo se edita siempre el .js. -->
-  <script type="module" src="js/app.js?v=390"></script>
+  <script type="module" src="js/app.js?v=393"></script>
 
 
 </body>

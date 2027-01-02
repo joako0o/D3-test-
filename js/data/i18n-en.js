@@ -195,6 +195,10 @@ window.__I18N_EN = {
 
   texts: {
     /* main.js */
+    'Compartir esta página': 'Share this page',
+    'Compartir': 'Share',
+    'Enlace copiado': 'Link copied',
+    'Código en GitHub (próximamente)': 'Code on GitHub (coming soon)',
     'Listo para explorar': 'Ready to explore',
     'Tu dispositivo no soporta WebGL. Se muestra una versión simplificada.': 'Your device does not support WebGL. A simplified version is shown.',
     'Conexión WebGL perdida. Recargue la página.': 'WebGL connection lost. Please reload the page.',
