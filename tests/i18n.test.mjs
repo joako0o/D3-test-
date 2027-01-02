@@ -8,7 +8,7 @@
  *     (si mañana se reescribe una frase y la traducción vieja queda huérfana,
  *     el diccionario miente en silencio). Y al revés no se exige: una frase
  *     sin traducción cae al español, que es el degradado correcto.
- * El comportamiento en el navegador (recarga, toggle, HTML aplicado) lo
+ * El comportamiento en el navegador (intercambio en caliente, toggle, HTML aplicado) lo
  * cubre tests/i18n.browser.mjs.
  */
 import test from 'node:test';

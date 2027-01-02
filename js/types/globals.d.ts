@@ -56,6 +56,8 @@ declare global {
     d3?: any;
     /* Limpieza del listener de resize de la línea de tiempo. */
     __timelineResizeCleanup?: () => void;
+    /* Marca de arranque completo de main.js (la usan las pruebas de navegador). */
+    __rpmReady?: boolean;
   }
 }
 

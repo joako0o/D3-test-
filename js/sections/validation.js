@@ -25,7 +25,7 @@
  * cargar y revelar, y el orden de pins de main.js no se mueve.
  */
 import { loadD3 } from '../core/d3-loader.js';
-import { tr, fmtInt, DEC_SEP, formatDateLong } from '../core/i18n.js';
+import { tr, fmtInt, DEC_SEP, formatDateLong, onLanguageChange } from '../core/i18n.js';
 
 /** Factor del índice unificado: tono x40 lleva -0,214..+0,245 a -8,6..+9,8. */
 export const INDEX_FACTOR = 40;
@@ -161,6 +161,7 @@ const loadFase3Citas = deferredDataLoader(
 function renderAnchorQuotes(data) {
   const container = document.getElementById('anchorQuotes');
   if (!container) return;
+  container.replaceChildren();
   const etiquetas = { h: 'Hawkish', d: 'Dovish', n: 'Neutral' };
   (data.citasAncla || []).forEach((cita) => {
     const card = document.createElement('article');
@@ -302,6 +303,7 @@ function renderPrevalenceLegend(container) {
 function renderPrevalence(data) {
   const container = document.getElementById('prevalenceBanner');
   if (!container) return;
+  container.replaceChildren();
   const prev = data.prevalencia || {};
   renderPrevalenceLegend(container);
   prevalenceRow(container, tr('Precisión hawkish'), prev.hGold, prev.hNatural);
@@ -755,6 +757,21 @@ function initMeetingExplorer(data, onSelect, onNeedCitas) {
       citasFailed = true;
       pintar(reuniones[current]);
     },
+    /* Re-pinta textos del explorador con el idioma vigente (intercambio en
+       caliente) sin volver a registrar listeners. */
+    rerender: () => {
+      reuniones.forEach((reunion, index) => {
+        const option = select.options[index];
+        if (option) {
+          option.textContent = tr('{fecha} · índice {indice} · {accion}', {
+            fecha: reunion.fecha,
+            indice: formatSigned(reunion.indice, 1),
+            accion: accionTexto(reunion),
+          });
+        }
+      });
+      pintar(reuniones[current]);
+    },
   };
 }
 
@@ -765,12 +782,37 @@ function markSelectedMeeting(id) {
   marker?.classList.add('is-selected');
 }
 
+/** Redibuja los bloques ya montados con el idioma vigente (intercambio en
+ *  caliente). Vive fuera de initValidation para no inflar su tamaño: solo
+ *  re-renderiza contenido, sin registrar listeners nuevos. */
+function refreshValidationBlocks(/** @type {{ data: any, explorer: any, hasD3: boolean }} */ state) {
+  if (!state.data) return;
+  renderAnchorQuotes(state.data);
+  renderHeatmap(state.data);
+  renderPrevalence(state.data);
+  if (state.hasD3) {
+    drawTpmChart(state.data, (id) => state.explorer?.selectById(id));
+    drawDispersionChart(state.data);
+  } else {
+    ['tpmChart', 'dispersionChart'].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) {
+        el.textContent = tr('Gráfico no disponible: no se pudo cargar D3. El resto de la sección sigue visible.');
+      }
+    });
+  }
+  state.explorer?.rerender?.();
+  const currentSelect = /** @type {HTMLSelectElement|null} */ (document.getElementById('meetingSelect'));
+  markSelectedMeeting(currentSelect?.value);
+}
+
 /* ── Arranque: datos + d3 a pedido, una vez ────────────────────────────── */
 
 export function initValidation() {
   const root = document.getElementById('stageValidation');
   if (!root) return;
   let started = false;
+  let hasD3 = false;
   let explorer = null;
   let data = null;
 
@@ -795,8 +837,9 @@ export function initValidation() {
     }
   };
 
-  const renderAll = (payload, hasD3) => {
+  const renderAll = (payload, loadedD3) => {
     data = payload;
+    hasD3 = loadedD3;
     renderAnchorQuotes(payload);
     renderHeatmap(payload);
     renderPrevalence(payload);
@@ -837,6 +880,9 @@ export function initValidation() {
       }, 200);
     });
   };
+
+  /* Intercambio de idioma en caliente (ver refreshValidationBlocks). */
+  onLanguageChange(() => refreshValidationBlocks({ data, explorer, hasD3 }));
 
   const start = () => {
     if (started) return;

@@ -12,7 +12,7 @@ import { voiceFocus, pinQuote } from '../core/interaction-state.js';
 import { normalizeTopicText, topicHasTerm } from '../data/topics.js';
 import { PERIOD_START, PERIOD_END } from '../core/period.js';
 import { wrapQuote, corpusActor } from '../core/utils.js';
-import { tr, fmtInt, dec, isEN, quoteDateLabel } from '../core/i18n.js';
+import { tr, fmtInt, dec, isEN, quoteDateLabel, onLanguageChange } from '../core/i18n.js';
 
 
 export function initVoiceExplorer({ quotes, openQuote, closeQuotePanel }) {
@@ -234,6 +234,7 @@ export function initVoiceExplorer({ quotes, openQuote, closeQuotePanel }) {
   };
 
   let profileCloseTimer = null;
+  let profileVoiceName = null;
   let profileReturnFocus = null;
   function setProfileEvidence(voice, rows, topicLabel = null, allowFallback = true) {
     const sample = getVoiceSample(rows) || (allowFallback ? getVoiceSample(voice.rows) : null);
@@ -289,6 +290,7 @@ export function initVoiceExplorer({ quotes, openQuote, closeQuotePanel }) {
   function openVoiceProfile(voice) {
     if (!voice) return;
     renderVoiceProfile(voice);
+    profileVoiceName = voice.name;
     profileReturnFocus = document.activeElement;
     profilePanel.hidden = false;
     profilePanel.setAttribute('aria-hidden', 'false');
@@ -495,5 +497,41 @@ export function initVoiceExplorer({ quotes, openQuote, closeQuotePanel }) {
     if (voiceFocus.quoteIndex < 0) return;
     pinQuote(voiceFocus.quoteIndex);
     openQuote(voiceFocus.quoteIndex, { x: window.innerWidth * 0.54, y: window.innerHeight * 0.62 });
+  });
+
+  /* Intercambio de idioma en caliente: se repintan meta, tarjetas, detalle y
+     el perfil si está abierto, conservando la voz y el eje seleccionados. */
+  onLanguageChange(() => {
+    toneLabels.hawkish = tr('hawkish (restrictiva)');
+    toneLabels.dovish = tr('dovish (expansiva)');
+    toneLabels.neutral = 'neutral';
+    meta.textContent = tr('{voices} consejeros con citas · {comparable} con muestra apta para comparación · {curated} citas curadas', {
+      voices: voices.length,
+      comparable: comparableMembers,
+      curated: curatedCount,
+    });
+    cards.forEach(({ card, voice }) => {
+      card.setAttribute('aria-label', tr('Seleccionar {name}: {count} {frag} entre {min} y {max}.', {
+        name: voice.name,
+        count: voice.count,
+        frag: fragWord(voice.count),
+        min: voice.minYear,
+        max: voice.maxYear,
+      }));
+      const metaEl = card.querySelector('.voice-card-meta');
+      if (metaEl) metaEl.textContent = `${voice.count} ${fragWord(voice.count)}`;
+    });
+    updateDetail(activeName ? voices.find((voice) => voice.name === activeName) : null);
+    if (!profilePanel.hidden && profileVoiceName) {
+      const voice = voices.find((item) => item.name === profileVoiceName);
+      if (voice) {
+        const activeIndex = [...topicList.querySelectorAll('.voice-topic-row')]
+          .findIndex((row) => row.classList.contains('is-active'));
+        const activeTopicId = activeIndex >= 0
+          ? getTopicProfile(voice)[activeIndex]?.definition.id
+          : null;
+        renderVoiceProfile(voice, activeTopicId);
+      }
+    }
   });
 }

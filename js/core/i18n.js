@@ -18,12 +18,16 @@
  *   nadie tiene que mantener un catálogo de IDs en dos sitios, y el diff de
  *   una frase nueva se ve en el mismo commit que su traducción.
  *
- * EL CAMBIO DE IDIOMA ES UNA RECARGA
- *   Nada de intercambio en caliente: el hero se anima palabra a palabra con
- *   SplitText y las secciones fijadas (pinned) miden alturas al construirse;
- *   cambiar el texto en caliente rompería ambas cosas. El toggle guarda la
- *   elección en localStorage, fija ?lang= y recarga; al volver, este módulo
- *   aplica el diccionario HTML antes de que main.js construya nada.
+ * EL CAMBIO DE IDIOMA ES EN CALIENTE (sin recargar)
+ *   La primera versión recargaba la página, y el lector pagaba de nuevo el
+ *   calentamiento de la escena WebGL. El intercambio en vivo conserva la
+ *   escena intacta: main.js revierte los únicos splits de texto (los del
+ *   cierre), este módulo aplica el diccionario o restaura la foto del HTML
+ *   en español, las secciones se re-renderizan vía los refreshers
+ *   registrados con onLanguageChange(), y ScrollTrigger se refresca con
+ *   restauración del scroll por sección. El estado de idioma es mutable
+ *   (LANG/isEN/DEC_SEP son `let` exportados: los importadores ven el valor
+ *   vigente en cada lectura). Ver ADR 0016, actualización.
  *
  * SIN DOM AL IMPORTAR
  *   Los tests de Node importan los módulos de sección sin ventana: todo
@@ -59,20 +63,34 @@ const readStoredLang = () => {
   }
 };
 
-/** Idioma resuelto para esta carga de la página. */
-const LANG =
+/** Idioma vigente de la página (lo cambia setLang en el intercambio). */
+let LANG =
   typeof location !== 'undefined'
     ? detectLang(location.search, readStoredLang())
     : 'es';
 
 /** Atajo booleano para los sitios que eligen entre dos formas (plurales…). */
-export const isEN = LANG === 'en';
+export let isEN = LANG === 'en';
 
 /** Etiqueta de locale para Intl y toLocaleString: es-CL o en-US. */
-const LOCALE = isEN ? 'en-US' : 'es-CL';
+let LOCALE = isEN ? 'en-US' : 'es-CL';
 
 /** Separador decimal visible: coma en español, punto en inglés. */
-export const DEC_SEP = isEN ? '.' : ',';
+export let DEC_SEP = isEN ? '.' : ',';
+
+/**
+ * Cambia el idioma vigente sin recargar. A partir de aquí tr(), fmtInt(),
+ * dec() y quoteDateLabel() resuelven en el idioma nuevo, y los módulos que
+ * importan LANG/isEN/DEC_SEP leen el valor actualizado (live bindings).
+ * @param {string} next 'en' o 'es' (otros valores caen a español)
+ * @returns {void}
+ */
+export const setLang = (next) => {
+  LANG = normalizeLang(next);
+  isEN = LANG === 'en';
+  LOCALE = isEN ? 'en-US' : 'es-CL';
+  DEC_SEP = isEN ? '.' : ',';
+};
 
 /**
  * Traducción pura con plantilla: la frase española (o su versión inglesa si
@@ -146,6 +164,106 @@ export const quoteDateLabel = (q) => {
   if (!q) return '';
   if (!isEN) return q.formatted_date || q.date || '';
   return dateLongFor('en', q.date) || q.formatted_date || q.date || '';
+};
+
+/* ── Refreshers de idioma ────────────────────────────────────────────────
+   Cada sección que pinta textos al construirse registra aquí su función de
+   re-render (timeline y validación reconstruyen sus gráficos, voces
+   reconstruye tarjetas y detalle…). main.js los corre tras aplicar el
+   diccionario o restaurar la foto en español. Un refresher que falla no
+   puede dejar la página a medias: se captura y se sigue. */
+const languageRefreshers = [];
+
+/**
+ * Registra el re-render de una sección para el intercambio de idioma.
+ * @param {() => void} fn
+ * @returns {void}
+ */
+export const onLanguageChange = (fn) => {
+  if (typeof fn === 'function' && !languageRefreshers.includes(fn)) {
+    languageRefreshers.push(fn);
+  }
+};
+
+/** Corre todos los refreshers registrados, en orden de registro. */
+export const runLanguageRefreshers = () => {
+  languageRefreshers.forEach((fn) => {
+    try {
+      fn();
+    } catch (error) {
+      console.warn('i18n: una sección no pudo re-renderizarse al cambiar de idioma.', error);
+    }
+  });
+};
+
+/* ── Foto del HTML en español ────────────────────────────────────────────
+   Para volver de EN a ES sin recargar hacen falta los innerHTML y atributos
+   ORIGINALES de los contenedores del diccionario. Se capturan tal cual
+   están la primera vez, antes de aplicar el inglés (en el arranque EN o en
+   el primer intercambio). Ojo: quien intercambie debe revertir antes los
+   SplitText del cierre, o la foto guarda los spans de las palabras. */
+let staticSnapshot = null;
+
+const snapshotAttrs = (/** @type {Element} */ el, /** @type {Record<string,string>} */ attrs) =>
+  Object.fromEntries(
+    Object.keys(attrs).map((name) => [name, el.getAttribute(name)]),
+  );
+
+const restoreAttrs = (/** @type {Element} */ el, /** @type {Record<string,string|null>} */ attrs) => {
+  for (const [name, value] of Object.entries(attrs)) {
+    if (value == null) el.removeAttribute(name);
+    else el.setAttribute(name, value);
+  }
+};
+
+/** Guarda el HTML/attrs vigentes (español) de todo lo que el diccionario toca. */
+export const snapshotStatic = () => {
+  if (staticSnapshot || typeof document === 'undefined') return;
+  const dict = enDict();
+  if (!dict) return;
+  const snap = { title: document.title, html: {}, htmlAll: {}, attrs: {}, attrsAll: {} };
+  for (const selector of Object.keys(dict.html || {})) {
+    const el = document.querySelector(selector);
+    if (el) snap.html[selector] = el.innerHTML;
+  }
+  for (const selector of Object.keys(dict.htmlAll || {})) {
+    snap.htmlAll[selector] = [...document.querySelectorAll(selector)].map((el) => el.innerHTML);
+  }
+  for (const [selector, attrs] of Object.entries(dict.attrs || {})) {
+    const el = document.querySelector(selector);
+    if (el) snap.attrs[selector] = snapshotAttrs(el, attrs);
+  }
+  for (const [selector, attrList] of Object.entries(dict.attrsAll || {})) {
+    snap.attrsAll[selector] = [...document.querySelectorAll(selector)].map((el, index) =>
+      attrList[index] ? snapshotAttrs(el, attrList[index]) : null);
+  }
+  staticSnapshot = snap;
+};
+
+/** Restaura la foto en español (inverso de applyStaticTranslations). */
+export const restoreStatic = () => {
+  if (!staticSnapshot || typeof document === 'undefined') return;
+  const snap = staticSnapshot;
+  document.documentElement.lang = 'es';
+  document.title = snap.title;
+  for (const [selector, html] of Object.entries(snap.html)) {
+    const el = document.querySelector(selector);
+    if (el) el.innerHTML = html;
+  }
+  for (const [selector, htmls] of Object.entries(snap.htmlAll)) {
+    document.querySelectorAll(selector).forEach((el, index) => {
+      if (htmls[index] != null) el.innerHTML = htmls[index];
+    });
+  }
+  for (const [selector, attrs] of Object.entries(snap.attrs)) {
+    const el = document.querySelector(selector);
+    if (el) restoreAttrs(el, attrs);
+  }
+  for (const [selector, attrList] of Object.entries(snap.attrsAll)) {
+    document.querySelectorAll(selector).forEach((el, index) => {
+      if (attrList[index]) restoreAttrs(el, attrList[index]);
+    });
+  }
 };
 
 /** @type {Promise<void>|null} */
@@ -227,21 +345,25 @@ export const applyStaticTranslations = () => {
 /**
  * Botón ES/EN fijo arriba a la derecha (la página no tiene header estático:
  * el chrome es fijo y escaso —progressBar, indicador de sección—). Muestra el
- * idioma destino y al pulsarlo guarda la elección, fija ?lang= conservando
- * el ancla y recarga. Va por encima de la cortina de carga (#load, z-100)
- * para poder cambiar de idioma incluso durante el arranque.
+ * idioma destino. Al pulsarlo invoca `onSwitch` si main.js lo pasó (el
+ * intercambio en caliente); sin callback conserva el comportamiento de
+ * recarga de la primera versión, útil fuera de la app completa. Va por
+ * encima de la cortina de carga (#load, z-100): si se pulsa durante el
+ * arranque, el callback espera a que la página esté lista.
+ * @param {() => void} [onSwitch]
  * @returns {void}
  */
-export const initLangToggle = () => {
+export const initLangToggle = (onSwitch) => {
   if (typeof document === 'undefined' || document.getElementById('langToggle')) return;
   const button = document.createElement('button');
   button.id = 'langToggle';
   button.type = 'button';
   button.className = 'lang-toggle';
-  button.textContent = isEN ? 'ES' : 'EN';
-  button.title = isEN ? 'Ver la página en español' : 'View page in English';
-  button.setAttribute('aria-label', isEN ? 'Ver la página en español' : 'View page in English');
   button.addEventListener('click', () => {
+    if (typeof onSwitch === 'function') {
+      onSwitch();
+      return;
+    }
     const next = isEN ? 'es' : 'en';
     try {
       localStorage.setItem('rpm-lang', next);
@@ -253,4 +375,25 @@ export const initLangToggle = () => {
     location.href = url.href;
   });
   document.body.appendChild(button);
+  updateLangToggle();
+};
+
+/** Pinta en el toggle el idioma destino según el idioma vigente. */
+export const updateLangToggle = () => {
+  if (typeof document === 'undefined') return;
+  const button = document.getElementById('langToggle');
+  if (!button) return;
+  const label = isEN ? 'Ver la página en español' : 'View page in English';
+  button.textContent = isEN ? 'ES' : 'EN';
+  button.title = label;
+  button.setAttribute('aria-label', label);
+};
+
+/** Bloquea el toggle mientras dura un intercambio (evita doble clic). */
+export const setLangToggleBusy = (/** @type {boolean} */ busy) => {
+  if (typeof document === 'undefined') return;
+  const button = /** @type {HTMLButtonElement|null} */ (document.getElementById('langToggle'));
+  if (!button) return;
+  button.disabled = busy;
+  button.classList.toggle('is-busy', busy);
 };

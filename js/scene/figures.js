@@ -16,7 +16,7 @@ import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
    navegador instancia DOS módulos config.js con valores distintos. La z de
    la pieza central sale de aquí para no tenerla escrita en dos sitios. */
 import { ROOM_FIGURE_Z } from '../core/config.js';
-import { tr } from '../core/i18n.js';
+import { tr, onLanguageChange } from '../core/i18n.js';
 
 const FIGURE_DEFS = [
   {
@@ -382,6 +382,24 @@ export function initFigureSystem(scene, { onReady = null, debug = false, dracoLo
       }
     }
   }
+
+  /* Intercambio de idioma en caliente: el gabinete repinta nombre y estado
+     con el idioma vigente (la escena 3D no se toca). */
+  onLanguageChange(() => {
+    const cabinet = findCabinet();
+    if (!cabinet) return;
+    FIGURE_DEFS.forEach((def) => {
+      const row = cabinet.querySelector(`[data-figure="${def.id}"]`);
+      if (!row) return;
+      const nameEl = row.querySelector('.figure-row-name');
+      if (nameEl) nameEl.textContent = tr(def.label);
+      const statusEl = row.querySelector('.figure-row-status');
+      if (!statusEl) return;
+      if (row.classList.contains('is-ready')) statusEl.textContent = tr('listo');
+      else if (row.classList.contains('is-pending')) statusEl.textContent = tr('por modelar');
+      else statusEl.textContent = tr('buscando…');
+    });
+  });
 
   return { group, figures, defs: FIGURE_DEFS, restack };
 }

@@ -43,7 +43,10 @@ import { getBridgeReveal, getCameraOrbitOffset, getCompanionOffset, getCompanion
 import { PERIOD_START, PERIOD_END, PERIOD_YEARS, PERIOD_SPAN } from './core/period.js';
 import {
   awaitLangDict, applyStaticTranslations, initLangToggle,
-  tr, fmtInt, DEC_SEP, quoteDateLabel,
+  setLang, snapshotStatic, restoreStatic,
+  onLanguageChange, runLanguageRefreshers,
+  updateLangToggle, setLangToggleBusy,
+  tr, fmtInt, DEC_SEP, quoteDateLabel, isEN,
 } from './core/i18n.js';
 
 /* Idioma de la página (es/en; ver js/core/i18n.js y el ADR 0016): si toca
@@ -53,8 +56,18 @@ import {
    En español esto no pide nada ni cambia nada. Las citas quedan literales
    en español en ambos idiomas. */
 await awaitLangDict();
+/* La foto del HTML en español se toma ANTES de aplicar el inglés (o en el
+   primer intercambio desde español): es lo que permite volver sin recargar. */
+snapshotStatic();
 applyStaticTranslations();
-initLangToggle();
+
+/* Estado del intercambio en caliente (switchLanguageHot, más abajo): un clic
+   en el toggle durante el arranque queda en cola y se aplica en cuanto el
+   módulo termina de construirse. */
+let pageReady = false;
+let queuedLanguageToggle = false;
+let languageSwitching = false;
+initLangToggle(() => { switchLanguageHot(); });
 
 /* Los timelines de la escena se crean durante la inicialización de los
    gráficos. Registrar los plugins antes de construir cualquiera de ellos
@@ -2825,9 +2838,11 @@ for (let i = 0; i < PCOUNT; i++) {
    porcentajes H/D/N usan las 9.724 filas analizables: la fila no decidible no
    entra en esas series. Las cifras se escriben desde el dato oficial y no desde
    el marcado; sin CORPUS queda el respaldo del HTML. */
-const corpusMeta = corpusSummary();
-if (corpusMeta) {
-  const analyzableTotal = corpusAnalyzableTotal();
+/* Función y no bloque suelto: el intercambio de idioma en caliente la
+   re-ejecuta con el separador decimal vigente (DEC_SEP es binding en vivo). */
+function renderCorpusStats() {
+  const corpusMeta = corpusSummary();
+  if (!corpusMeta) return;  const analyzableTotal = corpusAnalyzableTotal();
   const neutralPct = analyzableTotal ? ((corpusMeta.neutral / analyzableTotal) * 100).toFixed(1).replace('.', DEC_SEP) : null;
   const statValues = {
     filas: fmtInt(corpusMeta.filas),
@@ -2844,6 +2859,8 @@ if (corpusMeta) {
     if (value) el.textContent = value;
   });
 }
+renderCorpusStats();
+onLanguageChange(renderCorpusStats);
 
 function createParticleTexture() {
   const canvas = document.createElement('canvas');
@@ -3845,6 +3862,24 @@ function setRoomVoiceNavActive(on) {
 }
 
 initRoomVoiceNav();
+
+/* Intercambio de idioma en caliente: las fechas y los aria-labels de la lista
+   de voces se repintan con el idioma vigente (mismos datos, otra etiqueta). */
+function refreshRoomVoiceNavStrings() {
+  if (!roomVoiceNavList) return;
+  roomVoiceNavList.querySelectorAll('.room-voice-btn').forEach((btn) => {
+    const q = quotes[Number(btn.dataset.quoteIndex)];
+    if (!q) return;
+    const who = q.participant || tr('Participante anónimo');
+    const when = quoteDateLabel(q) || (q.year ? `${tr('Año')} ${q.year}` : tr('fecha no especificada'));
+    const tone = q.label || 'neutral';
+    if (btn.firstChild) btn.firstChild.textContent = who;
+    const meta = btn.querySelector('.room-voice-meta');
+    if (meta) meta.textContent = `${when} · ${tone}`;
+    btn.setAttribute('aria-label', `${who}, ${when}, ${tr('tono')} ${tone}. ${tr('Abrir la cita.')}`);
+  });
+}
+onLanguageChange(refreshRoomVoiceNavStrings);
 
 /* Devuelve el índice del orbitador cuya cita está activa (hover o fijada),
    para que el shader la resalte. -1 = ninguno. */
@@ -6605,7 +6640,7 @@ objTimeline
   const caption = document.getElementById('demoCaption');
   const steps = [...document.querySelectorAll('#demoSteps button')];
 
-  const captions = [
+  let captions = [
     tr('El mismo fragmento puede contener señales que empujan la decisión en direcciones distintas.'),
     tr('«Las holguras se han estrechado»: menos capacidad ociosa empuja al lado restrictivo. Una señal hawkish.'),
     tr('El riesgo inflacionario queda contenido: la lectura se inclina al lado expansivo. Una señal dovish.'),
@@ -6613,6 +6648,19 @@ objTimeline
   ];
 
   let current = -1;
+
+  /* Intercambio de idioma en caliente: los captions se recrean con el idioma
+     vigente y se repinta el estado actual del demo. */
+  onLanguageChange(() => {
+    captions = [
+      tr('El mismo fragmento puede contener señales que empujan la decisión en direcciones distintas.'),
+      tr('«Las holguras se han estrechado»: menos capacidad ociosa empuja al lado restrictivo. Una señal hawkish.'),
+      tr('El riesgo inflacionario queda contenido: la lectura se inclina al lado expansivo. Una señal dovish.'),
+      tr('Las dos señales conviven en una misma intervención. Aquí se compensan: el modelo devuelve neutral, con un score de {score}.', { score: `−0${DEC_SEP}002` }),
+    ];
+    caption.textContent = captions[Math.max(0, current)];
+  });
+
   function render(state) {
     if (state === current) return;
     current = state;
@@ -6735,6 +6783,7 @@ deferBoot(async () => {
    por `id` (intervencion_id). La hidratación toma texto, etiqueta y autoría
    de quotes.js; el marcado del HTML queda como respaldo sin JS. */
 const quoteEls = document.querySelectorAll('[data-quote]');
+function renderQuoteCardTexts() {
 quoteEls.forEach((el) => {
   const id = el.dataset.quoteId;
   const q = id ? quotes.find((item) => item.id === id) : null;
@@ -6753,6 +6802,9 @@ quoteEls.forEach((el) => {
     label: q.label, who: q.participant, when: quoteDateLabel(q),
   }));
 });
+}
+renderQuoteCardTexts();
+onLanguageChange(renderQuoteCardTexts);
 
 quoteEls.forEach((el) => {
   gsap.fromTo(el,
@@ -6789,50 +6841,76 @@ quoteEls.forEach((el) => {
 /* ────────────────────────────────
    Stage 7 — Closing
 ──────────────────────────────── */
-document.querySelectorAll('[data-closing]').forEach((el) => {
-  /* Reveal del cierre, versión sobria. La primera versión animaba
-     CARACTERES con rotationX (letras que giran en 3D): gesto de plantilla
-     que en un archivo se siente barato. Ahora el texto asienta por
-     PALABRAS — fade + 12 px de subida, sin rotación — como tinta que se
-     posa; y el CTA entra como pieza entera (un botón cuyas letras llegan
-     por separado no es premium, es ruido).
+/* Reveal del cierre, versión sobria. La primera versión animaba CARACTERES
+   con rotationX (letras que giran en 3D): gesto de plantilla que en un archivo
+   se siente barato. Ahora el texto asienta por PALABRAS — fade + 12 px de
+   subida, sin rotación — como tinta que se posa; y el CTA entra como pieza
+   entera (un botón cuyas letras llegan por separado no es premium, es ruido).
 
-     Accesibilidad a mano: SplitText (aria:'auto') resume el texto en un
-     aria-label sobre el propio elemento; en un <p> ese atributo está
-     prohibido (Lighthouse: aria-prohibited-attr) y los lectores de
-     pantalla lo ignoran. Los fragmentos animados quedan aria-hidden y
-     una copia íntegra, solo para tecnología asistiva, conserva la
-     lectura corrida. */
-  if (el.matches('a, button')) {
-    gsap.fromTo(el,
-      { opacity: 0, y: 16 },
+   Accesibilidad a mano: SplitText (aria:'auto') resume el texto en un
+   aria-label sobre el propio elemento; en un <p> ese atributo está prohibido
+   (Lighthouse: aria-prohibited-attr) y los lectores de pantalla lo ignoran.
+   Los fragmentos animados quedan aria-hidden y una copia íntegra, solo para
+   tecnología asistiva, conserva la lectura corrida.
+
+   El montaje vive en funciones porque el intercambio de idioma en caliente
+   las necesita: revierte los splits (sin esto, el texto traducido quedaría
+   con los spans de palabra y la copia sr-only duplicada), cambia el HTML y
+   vuelve a partir. Los tweens de enlaces/botones se crean una sola vez. */
+const closingWordSplits = [];
+let closingLinksBound = false;
+
+function buildClosingSplits() {
+  document.querySelectorAll('[data-closing]').forEach((el) => {
+    if (el.matches('a, button')) {
+      if (closingLinksBound) return;
+      gsap.fromTo(el,
+        { opacity: 0, y: 16 },
+        {
+          opacity: 1, y: 0,
+          duration: 0.9,
+          ease: 'cinematicOut',
+          scrollTrigger: { trigger: el, start: 'top 92%', toggleActions: 'play none none reverse' }
+        }
+      );
+      return;
+    }
+    const plainText = el.textContent.replace(/\s+/g, ' ').trim();
+    const split = new SplitText(el, { type: 'words', wordsClass: 'word-reveal', aria: 'none' });
+    split.words.forEach((w) => w.setAttribute('aria-hidden', 'true'));
+    const srOnly = document.createElement('span');
+    srOnly.className = 'sr-only';
+    srOnly.textContent = plainText;
+    el.appendChild(srOnly);
+    const tween = gsap.fromTo(split.words,
+      { opacity: 0, y: 12 },
       {
         opacity: 1, y: 0,
-        duration: 0.9,
+        duration: 0.7,
+        stagger: 0.028,
         ease: 'cinematicOut',
-        scrollTrigger: { trigger: el, start: 'top 92%', toggleActions: 'play none none reverse' }
+        scrollTrigger: { trigger: el, start: 'top 85%', toggleActions: 'play none none reverse' }
       }
     );
-    return;
-  }
-  const plainText = el.textContent.replace(/\s+/g, ' ').trim();
-  const split = new SplitText(el, { type: 'words', wordsClass: 'word-reveal', aria: 'none' });
-  split.words.forEach((w) => w.setAttribute('aria-hidden', 'true'));
-  const sr = document.createElement('span');
-  sr.className = 'sr-only';
-  sr.textContent = plainText;
-  el.appendChild(sr);
-  gsap.fromTo(split.words,
-    { opacity: 0, y: 12 },
-    {
-      opacity: 1, y: 0,
-      duration: 0.7,
-      stagger: 0.028,
-      ease: 'cinematicOut',
-      scrollTrigger: { trigger: el, start: 'top 85%', toggleActions: 'play none none reverse' }
+    closingWordSplits.push({ split, tween, srOnly });
+  });
+  closingLinksBound = true;
+}
+
+function revertClosingSplits() {
+  while (closingWordSplits.length) {
+    const { split, tween, srOnly } = closingWordSplits.pop();
+    if (tween) {
+      tween.scrollTrigger?.kill();
+      tween.kill();
     }
-  );
-});
+    srOnly?.remove();
+    split.revert();
+  }
+}
+
+buildClosingSplits();
+
 
 /* ══════════════════════════════════════════════════════════════════════════
    TÉCNICAS PREMIUM — Background Color Transitions + Parallax + Velocity
@@ -7021,6 +7099,83 @@ manager.onLoad = (() => {
    de todos los triggers se recalculan UNA vez, contra el documento final. */
 onDeferredBootDone(scheduleRefreshLayout);
 
+/* ── Intercambio de idioma en caliente ───────────────────────────────────
+   El toggle ya no recarga: la escena WebGL queda intacta y solo se repinta
+   el texto. El orden importa: primero se revierten los SplitText del cierre
+   (si no, la foto en español guardaría los spans de palabra), se ancla el
+   scroll por sección, se aplica/restaura el HTML estático, se reconstruyen
+   los splits y corren los refreshers de las secciones (timeline, validación,
+   voces, tarjetas, demo…), y al final el layout se refresca entero y el
+   scroll se restaura en la misma sección. Dentro de un pin la restauración
+   es por desplazamiento absoluto: misma escena, no el mismo píxel del tramo.
+────────────────────────────────────────────────────────────────────────── */
+function captureScrollAnchor() {
+  /** @type {{ el: Element, offset: number } | null} */
+  let best = null;
+  document.querySelectorAll('section[id], [id^="stage"]').forEach((el) => {
+    const rect = el.getBoundingClientRect();
+    if (rect.top <= 1 && rect.bottom > 1 && (!best || rect.top > best.top)) {
+      best = { el, offset: -rect.top };
+    }
+  });
+  return best || { el: null, y: window.scrollY };
+}
+
+/**
+ * @param {{ el: Element | null, y?: number, offset?: number }} anchor
+ * @returns {void}
+ */
+function restoreScrollAnchor(anchor) {
+  if (anchor.el) {
+    const top = anchor.el.getBoundingClientRect().top + window.scrollY;
+    lenis.scrollTo(top + (anchor.offset || 0), { immediate: true });
+  } else {
+    lenis.scrollTo(anchor.y || 0, { immediate: true });
+  }
+}
+
+async function switchLanguageHot() {
+  if (languageSwitching) return;
+  if (!pageReady) {
+    queuedLanguageToggle = !queuedLanguageToggle;
+    return;
+  }
+  languageSwitching = true;
+  setLangToggleBusy(true);
+  try {
+    const next = isEN ? 'es' : 'en';
+    /* Ojo con el orden: awaitLangDict solo baja el payload cuando el idioma
+       vigente ya es inglés, así que setLang va primero. La primera vez hacia
+       el inglés el diccionario baja ahora (~12 KB gzip); después ya está en
+       memoria y el intercambio es instantáneo. */
+    setLang(next);
+    if (next === 'en') await awaitLangDict();
+    revertClosingSplits();
+    const anchor = captureScrollAnchor();
+    if (quotePanelEl.classList.contains('visible')) closeQuotePanel();
+    try {
+      localStorage.setItem('rpm-lang', next);
+    } catch { /* sin almacenamiento: la elección dura lo que dure la sesión */ }
+    updateLangToggle();
+    const url = new URL(location.href);
+    url.searchParams.set('lang', next);
+    history.replaceState(null, '', url.href);
+    if (next === 'en') {
+      snapshotStatic();
+      applyStaticTranslations();
+    } else {
+      restoreStatic();
+    }
+    buildClosingSplits();
+    runLanguageRefreshers();
+    refreshLayout();
+    restoreScrollAnchor(anchor);
+  } finally {
+    languageSwitching = false;
+    setLangToggleBusy(false);
+  }
+}
+
 /* Sonda de diagnóstico (solo con ?probe=1 en la URL): muestra en pantalla la
    posición de la tarjeta respecto al escenario fijado, cuadro a cuadro. El
    desfase `offset` debería ser constante; si oscila, la tarjeta se desplaza
@@ -7194,6 +7349,19 @@ onDeferredBootDone(scheduleRefreshLayout);
   if (!els.length || reduceMotion || !('IntersectionObserver' in window)) return;
   const fmt = (v, decimals, suffix) =>
     v.toFixed(decimals).replace('.', DEC_SEP) + suffix.replace(/&nbsp;/g, ' ');
+  /* Intercambio de idioma en caliente: el número final se reescribe con el
+     separador decimal vigente. Si la animación aún no corrió, correrá igual
+     y terminará en el mismo texto (fmt lee DEC_SEP en vivo). */
+  onLanguageChange(() => {
+    els.forEach((el) => {
+      el.textContent = fmt(
+        parseFloat(el.dataset.count),
+        parseInt(el.dataset.decimals || '0', 10),
+        el.dataset.suffix || '',
+      );
+    });
+  });
+
   const run = (el, delay) => {
     const target = parseFloat(el.dataset.count);
     const decimals = parseInt(el.dataset.decimals || '0', 10);
@@ -7221,3 +7389,12 @@ onDeferredBootDone(scheduleRefreshLayout);
     io.observe(els[0].closest('.method-eval-grid') || els[0]);
   });
 })();
+
+/* El módulo terminó de construirse: la página acepta el intercambio en
+   caliente (un clic en el toggle durante el arranque se aplica una vez). */
+pageReady = true;
+window.__rpmReady = true;
+if (queuedLanguageToggle) {
+  queuedLanguageToggle = false;
+  void switchLanguageHot();
+}

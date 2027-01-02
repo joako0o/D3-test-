@@ -1,4 +1,4 @@
-/* 32-lang-toggle.css — botón ES/EN fijo (lo inyecta js/core/i18n.js).
+/* 32-lang-toggle.css — botón ES/EN fijo (lo inyecta js/core/i18n.js; el intercambio es en caliente, ver i18n.js).
  *
  * La página no tiene header estático: el único chrome fijo es la barra de
  * progreso (2 px arriba) y, en modo debug, el indicador de sección al
@@ -33,6 +33,12 @@
   border-color: var(--color-gold);
   color: var(--color-gold);
   background: rgba(10, 14, 26, 0.88);
+}
+
+.lang-toggle:disabled,
+.lang-toggle.is-busy {
+  opacity: 0.55;
+  cursor: wait;
 }
 
 .lang-toggle:focus-visible {

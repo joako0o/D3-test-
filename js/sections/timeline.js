@@ -22,7 +22,7 @@ import { loadD3 } from '../core/d3-loader.js';
 import { getViewportSize } from '../core/viewport.js';
 import { PERIOD_START, PERIOD_END, PERIOD_DATE_START, PERIOD_DATE_END } from '../core/period.js';
 import { corpusYears, corpusSummary, corpusAnalyzableTotal } from '../core/utils.js';
-import { tr, fmtInt, dec, DEC_SEP } from '../core/i18n.js';
+import { tr, fmtInt, dec, DEC_SEP, onLanguageChange } from '../core/i18n.js';
 
 export const renderAnnualDetail = (documentRef, row) => {
   const year = documentRef.getElementById('timelineSelectedYear');
@@ -170,7 +170,11 @@ export const getAnnualComposition = (rows) => rows.map((row) => {
 });
 
 const SERIES_COPY = {
-  aria: tr('Señal textual anual del corpus: (hawkish − dovish) sobre el total de intervenciones H/D/N clasificables de cada año'),
+  /* Getter, no valor congelado: el aria se resuelve en cada dibujo para que
+     el intercambio de idioma en caliente lo repinte sin recargar. */
+  get aria() {
+    return tr('Señal textual anual del corpus: (hawkish − dovish) sobre el total de intervenciones H/D/N clasificables de cada año');
+  },
   note: getTimelineNote,
 };
 
@@ -644,6 +648,15 @@ export function initTimeline() {
   };
 
   const requestBuild = createRequestBuild(ctx);
+
+  /* Intercambio de idioma en caliente: si el gráfico ya existe se redibuja
+     con el idioma vigente (mismo camino que el resize); si no, nace ya en el
+     idioma nuevo cuando el lector llega a la sección. */
+  onLanguageChange(() => {
+    if (ctx.state.built) buildTimeline(ctx);
+    syncTimelinePinHeight();
+  });
+
   prefetchD3OnApproach();
 
   wireTimelineScroll(ctx, requestBuild);

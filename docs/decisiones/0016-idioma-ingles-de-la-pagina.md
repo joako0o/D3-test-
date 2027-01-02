@@ -79,3 +79,47 @@ Dos límites medidos mandan en el diseño:
   lados.
 - Los HUD de debug (`?debug`) quedan fuera del alcance: sus valores ya son
   neutros (`hero`, `voices`, `closing`).
+
+## Actualización: el cambio es en caliente, sin recargar
+
+La primera versión cambiaba de idioma recargando, y el lector pagaba de nuevo
+el calentamiento completo de la escena WebGL — segundos de cortina por un
+cambio de rótulos. Antes de asumir ese costo como permanente, se midió dónde
+estaba el riesgo que lo justificaba: el único SplitText de la pieza es el del
+cierre (el hero no parte palabras) y los pins no impiden re-renderizar (la
+timeline ya se reconstruía en cada resize). Con ese mapa, el intercambio en
+caliente resultó acotado y se adoptó:
+
+- **La escena no se toca.** `switchLanguageHot` (main.js) revierte los splits
+  del cierre, cambia el estado de idioma (bindings en vivo: `isEN`/`DEC_SEP`
+  son `let` exportados) y repinta el texto; WebGL, GLB y warmup no se repiten.
+- **La vuelta EN→ES usa una foto del HTML en español** (`snapshotStatic` /
+  `restoreStatic` en i18n.js), tomada antes de aplicar el inglés — en el
+  arranque EN o en el primer intercambio desde ES. Los splits se revierten
+  antes de fotografiar o restaurar; si no, los spans de palabra de GSAP
+  quedarían dentro del HTML guardado y el texto saldría duplicado.
+- **Las secciones se re-renderizan por refreshers registrados**
+  (`onLanguageChange`): timeline y validación reconstruyen sus gráficos por
+  el mismo camino que el resize, voces repinta tarjetas, detalle y perfil
+  conservando la selección, y main.js repinta las stats del corpus, la nav de
+  voces de la Sala, las tarjetas de cita, los captions del demo de método y
+  los contadores. Los contenedores que acumulan nodos (tarjetas ancla,
+  prevalencia) ahora se limpian antes de re-renderizar; antes solo se
+  montaban una vez.
+- **El diccionario baja en el primer ES→EN** (~12 KiB gzip) si aún no está en
+  memoria; en arranque ES sigue sin pedirse nada. Un clic durante el arranque
+  queda en cola (`pageReady`) y se aplica una sola vez; el panel de cita
+  abierto se cierra al cambiar.
+- **Scroll:** se ancla por sección antes del cambio y se restaura tras
+  `refreshLayout()`. Dentro de un tramo fijado (pin) la restauración es por
+  desplazamiento absoluto dentro del pin: queda la misma escena, no el mismo
+  píxel del tramo.
+
+La recarga queda solo como respaldo del toggle cuando se usa sin callback
+(fuera de la app completa). Medición: `js/app.js` **213,7 / 214 KiB gzip**
+(check-size en verde). QA con Chromium (1350×900 y 390×844): ida y vuelta en
+hero, validación, timeline, cierre y perfil de voz abierto; cero errores,
+cero desborde horizontal y auditoría de splits (una copia sr-only por
+párrafo, palabras ≡ texto) en ambos idiomas. `tests/i18n.browser.mjs` prueba
+ahora el ida y vuelta sin navegación (marca viva en `window`), sin bloques
+duplicados al re-renderizar y con el scroll en la misma sección.

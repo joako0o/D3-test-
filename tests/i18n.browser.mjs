@@ -1,4 +1,4 @@
-/* i18n.browser.mjs — el toggle ES/EN en el navegador real (ADR 0016).
+/* i18n.browser.mjs — el toggle ES/EN en caliente en el navegador real (ADR 0016).
  *
  * Sigue el patrón de fase3.browser.mjs: Chromium de @sparticuz/chromium vía
  * scripts/lib/chromium.mjs y servidor estático propio en puerto efímero.
@@ -11,8 +11,10 @@
  *     encabezados, ficha de reunión) con separador decimal de punto;
  *   · las citas literales NO se traducen: el fragmento del método y el
  *     texto de las actas siguen en español en ambos idiomas;
- *   · pulsar el toggle guarda la elección, recarga en español y a partir
- *     de ahí el idioma recordado manda aunque la URL no traiga ?lang=.
+ *   · pulsar el toggle cambia el idioma EN EL SITIO: no hay navegación (una
+ *     marca en window sobrevive), la URL y localStorage se actualizan, los
+ *     bloques dinámicos se re-renderizan sin duplicarse y el scroll queda
+ *     en la misma sección; el segundo clic vuelve al inglés igual.
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -83,7 +85,7 @@ const waitLoaderHidden = (page) =>
     { timeout: 120000 }
   );
 
-test('?lang=en traduce la página y el toggle vuelve a español (recargando)', { timeout: 300000 }, async () => {
+test('?lang=en traduce la página y el toggle cambia en caliente, ida y vuelta', { timeout: 300000 }, async () => {
   const { server, origin } = await serveSite();
   let browser;
   try {
@@ -96,6 +98,8 @@ test('?lang=en traduce la página y el toggle vuelve a español (recargando)', {
     assert.equal(response?.status(), 200);
     await page.waitForSelector('#langToggle', { timeout: 60000 });
     await waitLoaderHidden(page);
+    /* El intercambio en caliente exige el módulo completo (pageReady). */
+    await page.waitForFunction(() => window.__rpmReady === true, { timeout: 120000 });
 
     const en = await page.evaluate(() => ({
       lang: document.documentElement.lang,
@@ -124,50 +128,108 @@ test('?lang=en traduce la página y el toggle vuelve a español (recargando)', {
     await page.waitForFunction(() => document.querySelectorAll('#meetingSelect option').length === 132, {
       timeout: 60000,
     });
-    const val = await page.evaluate(() => ({
-      anotaciones: [...document.querySelectorAll('#tpmChart .chart-annotation')].map((n) => n.textContent),
-      heatHead: document.querySelector('#heatmapGrid thead th')?.textContent,
-      heatCaption: document.getElementById('heatmapCaption')?.textContent || '',
-      opcion0: document.querySelector('#meetingSelect option')?.textContent || '',
-      summary: document.getElementById('meetingSummary')?.textContent || '',
-      chips: document.querySelector('#prevalenceBanner .prevalence-chips')?.textContent || '',
-    }));
-    assert.ok(
-      val.anotaciones.some((t) => t.includes('dovish turn')),
-      val.anotaciones.join(' | ')
-    );
-    assert.equal(val.heatHead, 'Thematic axis');
-    assert.match(val.heatCaption, /Only inflation is directional: hawkish 20\.4%/);
-    assert.match(val.opcion0, /policy rate/);
-    assert.match(val.summary, /February 12, 2009/);
-    assert.match(val.summary, /Agreed policy rate: Cut 250 bp/);
-    assert.match(val.chips, /gold standard is an enriched sample/);
+    /* Marca de documento: si el toggle recargara, esto se perdería. */
+    await page.evaluate(() => {
+      window.__noReloadMark = 42;
+    });
 
-    /* El toggle guarda la elección y recarga: la URL trae ?lang=es y el
-       idioma recordado ya no necesita que nadie lo pida. */
-    await Promise.all([
-      page.waitForNavigation({ waitUntil: 'domcontentloaded', timeout: 60000 }),
-      page.click('#langToggle'),
-    ]);
+    const readValidation = () =>
+      page.evaluate(() => ({
+        anotaciones: [...document.querySelectorAll('#tpmChart .chart-annotation')].map((n) => n.textContent),
+        heatHead: document.querySelector('#heatmapGrid thead th')?.textContent,
+        heatCaption: document.getElementById('heatmapCaption')?.textContent || '',
+        opcion0: document.querySelector('#meetingSelect option')?.textContent || '',
+        summary: document.getElementById('meetingSummary')?.textContent || '',
+        chips: document.querySelector('#prevalenceBanner .prevalence-chips')?.textContent || '',
+        tablasHeat: document.querySelectorAll('#heatmapGrid table').length,
+        chipsN: document.querySelectorAll('#prevalenceBanner .prevalence-chips').length,
+        leyendasN: document.querySelectorAll('#prevalenceBanner .prevalence-legend').length,
+        anclasN: document.querySelectorAll('#anchorQuotes .anchor-card').length,
+        seccionTop: document.getElementById('stageValidation')?.getBoundingClientRect().top ?? null,
+      }));
+
+    const valEn = await readValidation();
+    assert.ok(
+      valEn.anotaciones.some((t) => t.includes('dovish turn')),
+      valEn.anotaciones.join(' | ')
+    );
+    assert.equal(valEn.heatHead, 'Thematic axis');
+    assert.match(valEn.heatCaption, /Only inflation is directional: hawkish 20\.4%/);
+    assert.match(valEn.opcion0, /policy rate/);
+    assert.match(valEn.summary, /February 12, 2009/);
+    assert.match(valEn.summary, /Agreed policy rate: Cut 250 bp/);
+    assert.match(valEn.chips, /gold standard is an enriched sample/);
+    assert.equal(valEn.tablasHeat, 1);
+    assert.equal(valEn.chipsN, 1);
+    assert.ok(valEn.anclasN > 0, 'hay tarjetas ancla renderizadas');
+
+    /* ── Primer clic: EN → ES en el sitio, sin recargar ────────────────── */
+    await page.click('#langToggle');
     await page.waitForFunction(
       () =>
         document.documentElement.lang === 'es' &&
+        document.getElementById('langToggle')?.textContent === 'EN' &&
         document.querySelector('.hero-title h1')?.textContent.includes('En la sala'),
-      { timeout: 90000 }
+      { timeout: 60000 }
     );
     const back = await page.evaluate(() => ({
       search: location.search,
       stored: localStorage.getItem('rpm-lang'),
       toggle: document.getElementById('langToggle')?.textContent,
-      dict: typeof window.__I18N_EN,
+      mark: window.__noReloadMark,
       h1: document.querySelector('.hero-title h1')?.textContent.replace(/\s+/g, ' ').trim(),
+      demoQuote: document.querySelector('.demo-text')?.textContent || '',
     }));
+    assert.equal(back.mark, 42, 'no hubo navegación: es el mismo documento');
     assert.match(back.search, /lang=es/);
     assert.equal(back.stored, 'es');
     assert.equal(back.toggle, 'EN', 'en español el toggle ofrece el inglés');
     assert.match(back.h1, /^En la sala donde ocurre la política monetaria:/);
-    /* En español el diccionario ni siquiera se descargó (presupuesto). */
-    assert.equal(back.dict, 'undefined');
+    assert.match(back.demoQuote, /las holguras se han estrechado/, 'la cita sigue literal en español');
+
+    const valEs = await readValidation();
+    assert.notEqual(valEs.heatHead, 'Thematic axis', 'el heatmap volvió al español');
+    assert.match(valEs.heatCaption, /inflación es direccional/i);
+    assert.doesNotMatch(valEs.opcion0, /policy rate/);
+    assert.match(valEs.summary, /febrero de 2009/);
+    assert.doesNotMatch(valEs.summary, /February/);
+    assert.match(valEs.chips, /muestra enriquecida/);
+    /* Sin duplicados tras re-renderizar: los contenedores se limpian antes. */
+    assert.equal(valEs.tablasHeat, 1);
+    assert.equal(valEs.chipsN, 1);
+    assert.equal(valEs.leyendasN, 1);
+    assert.equal(valEs.anclasN, valEn.anclasN, 'las tarjetas ancla no se duplicaron');
+    /* El scroll quedó en la misma sección (Validación), no arriba de todo. */
+    assert.ok(
+      Math.abs((valEs.seccionTop ?? 99999) - (valEn.seccionTop ?? 0)) < 300,
+      `stageValidation top EN=${valEn.seccionTop} ES=${valEs.seccionTop}`
+    );
+
+    /* ── Segundo clic: ES → EN en el sitio ─────────────────────────────── */
+    await page.click('#langToggle');
+    await page.waitForFunction(
+      () =>
+        document.documentElement.lang === 'en' &&
+        document.getElementById('langToggle')?.textContent === 'ES' &&
+        /February 12, 2009/.test(document.getElementById('meetingSummary')?.textContent || ''),
+      { timeout: 60000 }
+    );
+    const again = await page.evaluate(() => ({
+      mark: window.__noReloadMark,
+      stored: localStorage.getItem('rpm-lang'),
+      search: location.search,
+    }));
+    assert.equal(again.mark, 42, 'tampoco hubo navegación al volver al inglés');
+    assert.equal(again.stored, 'en');
+    assert.match(again.search, /lang=en/);
+
+    const valEn2 = await readValidation();
+    assert.equal(valEn2.heatHead, 'Thematic axis');
+    assert.match(valEn2.summary, /February 12, 2009/);
+    assert.match(valEn2.chips, /gold standard is an enriched sample/);
+    assert.equal(valEn2.tablasHeat, 1);
+    assert.equal(valEn2.chipsN, 1);
+    assert.equal(valEn2.anclasN, valEn.anclasN);
 
     assert.deepEqual(errors, []);
   } finally {
