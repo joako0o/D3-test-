@@ -25,6 +25,7 @@
     "test:browser": "node --test tests/*.browser.mjs",
     "shots": "node scripts/screenshots/capture.mjs",
     "hero:check": "node scripts/screenshots/hero-check.mjs",
+    "impostors": "node scripts/build-impostors.mjs",
     "perf": "node scripts/perf/measure.mjs",
     "startup": "node scripts/perf/startup.mjs",
     "perf:early": "node scripts/perf/early-scroll.mjs",

@@ -9,7 +9,7 @@ esta tabla.**
 |---|---|
 | `main.js` | Punto de entrada: escena, cámara, coreografía, bucle `animate()` e inicialización de los módulos de sección. |
 | `core/` | Lógica pura y de control sin Three.js visual: `config.js` (números), `viewport.js` (tamaño del lienzo), `interaction-state.js` (estado compartido), `utils.js` (helpers puros), `i18n.js` (idioma es/en de la página; las citas quedan en español). |
-| `scene/` | Objetos 3D propios: `figures.js` (figuras/dioramas de La Sala) y `build-door.js` (puerta BCCh procedural). |
+| `scene/` | Objetos 3D propios: `figures.js` (figuras/dioramas de La Sala), `build-door.js` (puerta BCCh procedural) e `impostor.js` (escenario 2.5D pre-renderizado sin WebGL; viaja como payload diferido `js/impostor.min.js`, fuera del bundle). |
 | `data/` | Datos: `quotes.js` (script clásico, publica `window.QUOTES`; 99 citas curadas), `corpus.js` (script clásico, `window.CORPUS`; resumen y agregados H/D/N analizables generados por `scripts/build-web-corpus.py`), `topics.js` (taxonomía temática, módulo ES) e `i18n-en.js` (diccionario inglés de la página; script clásico que solo se pide en modo(en)). |
 | `lib/three/` | Three.js y sus addons (glTF, Draco, RoomEnvironment). **No se edita.** |
 | `vendor/` | GSAP, ScrollTrigger, SplitText, CustomEase, Lenis y d3. **No se edita.** |

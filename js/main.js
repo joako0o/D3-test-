@@ -596,7 +596,8 @@ let warmUpRenderHold = false;
 let warmUpQueuedFull = false;
 /** @type {Set<object>} */
 const warmUpPendingRoots = new Set();
-/* Escena lista para el pase completo (markStagePrimed, desde manager.onLoad
+/* Escena lista (markStagePrimed, desde manager.onLoad; el pase que destraba
+   la cortina es el del hero —moneda+puerta—, ADR 0021)
    cuando la puerta ya se construyó). Antes de esto, un aviso de
    precalentado NO corre un pase: compilar sobre el elenco a medio montar
    desperdicia el pase entero (medido: 8,2 s sobre placeholders + 1,9 s tras
@@ -618,7 +619,7 @@ const breathe = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 /* opts.root: pase acotado a ese subárbol (puerta, figuras) en vez de la
    escena entera. Los avisos de contenido que llega tarde piden su raíz; el
-   pase de la cortina pide la escena completa. */
+   pase de la cortina pide solo el hero (moneda+puerta); el completo corre tras levantarla (ADR 0021). */
 function warmUpScene(opts) {
   if (!renderer) return Promise.resolve();
   const root = opts?.root || null;
@@ -676,18 +677,31 @@ async function runWarmUpRoots(roots) {
 }
 
 /* manager.onLoad, cuando la construcción de la puerta ya terminó: corre EL
-   pase completo sobre el elenco entero y resuelve los avisos tempranos que
+   pase del hero (moneda y puerta) y resuelve los avisos tempranos que
    esperaban en stageWaiters. */
 function markStagePrimed() {
   if (stagePrimed) return warmUpChain || Promise.resolve();
   stagePrimed = true;
-  /* El pase completo que sigue satisface avisos y raíces encolados. */
-  warmUpQueuedFull = true;
-  warmUpPendingRoots.clear();
+  /* Warmup por fases (ADR 0021): el pase que destraba la cortina calienta
+     solo lo visible en el hero —moneda y puerta, con sus estados de luces—;
+     el pase completo de la escena se encola tras levantarla (ver el
+     `finally` de manager.onLoad). Medido con marcas del arnés de arranque:
+     el pase completo era el 57% del tiempo hasta la cortina y este
+     subconjunto ~42% de él. Las raíces ya encoladas por avisos tempranos
+     quedan en la misma tanda (drainWarmUps las corre junto a estas) y los
+     waiters se resuelven con este drenaje, como antes. */
+  warmUpPendingRoots.add(coin);
+  warmUpPendingRoots.add(doorModelGroup);
   if (!warmUpChain) warmUpChain = drainWarmUps();
   const waiters = stageWaiters;
   stageWaiters = [];
-  warmUpChain.then(() => waiters.forEach((resolve) => resolve()));
+  warmUpChain.then(() => {
+    waiters.forEach((resolve) => resolve());
+    /* Red de seguridad de los 30 s ya levantó la cortina antes del primed:
+       en ese camino el `finally` no volverá a levantarla ni a pedir el pase
+       completo; se encola aquí (ADR 0021). */
+    if (curtainUp) warmUpScene();
+  });
   return warmUpChain;
 }
 
@@ -1201,9 +1215,9 @@ const manager = new THREE.LoadingManager();
 manager.onLoad = () => {
   /* GLBs descargados: empieza la compilación/precalentado de shaders. */
   setLoadPhase(tr('Preparando la visualización…'));
-  /* La cortina se levanta tras UN pase de precalentado con el elenco completo
-     en escena: markStagePrimed espera a que la construcción de la puerta
-     termine y recién ahí compila todo de una vez. Solapar el pase con la
+  /* La cortina se levanta tras el pase del hero (moneda+puerta, ADR 0021):
+     markStagePrimed espera a que la construcción de la puerta termine y
+     calienta ese subconjunto; el pase completo corre tras levantarla. Solapar el pase con la
      construcción de la puerta se probó y midió peor (11,8 s → 13,0 s en el
      arnés): ambos trabajos saturan el mismo hilo y se estorban. `finally` y
      no `then` para que un fallo no deje la cortina puesta. */
@@ -1214,6 +1228,9 @@ manager.onLoad = () => {
       setTimeout(() => {
         liftCurtain();
         armAdaptive(); // el arranque ya no contamina la muestra de fps
+        /* Warmup por fases (ADR 0021): el pase que destrabó la cortina
+           calentó solo el hero; el completo corre ahora, tras levantarla. */
+        if (stagePrimed) warmUpScene();
       }, renderer ? 300 : 1200);
     });
 };
@@ -2678,8 +2695,7 @@ function useProceduralDoorFallback() {
   doorMatCache.fade = -1;
   /* Si el escenario ya está listo, pase acotado a la puerta procedural. Si
      no, resolver ya: este fallback es lo que doorBuildDone espera para
-     disparar markStagePrimed, y el pase completo calienta la puerta
-     procedural en la misma pasada (esperar aquí sería circular). */
+     disparar markStagePrimed, y el pase del hero la calienta en la misma pasada (esperar aquí sería circular). */
   return stagePrimed ? warmUpScene({ root: doorModelGroup }) : Promise.resolve();
 }
 
@@ -2703,8 +2719,8 @@ loader.load(doorGlbUrl, (gltf) => {
     doorMatCache.exitT = -1;
     doorMatCache.fade = -1;
     if (HERO_DOOR_LOCKUP) doorGroup.visible = true;
-    /* Sin aviso propio: el pase único de la cortina (markStagePrimed) espera
-       a esta construcción y compila la puerta en la misma pasada. */
+    /* Sin aviso propio: el pase del hero (markStagePrimed) espera a esta
+       construcción y calienta la puerta en su pasada (ADR 0021). */
   }).catch((err) => {
     console.warn('No se pudo construir ' + doorGlbUrl + '; se usa la puerta procedural:', err);
     return useProceduralDoorFallback();

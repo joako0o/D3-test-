@@ -17,6 +17,7 @@ npm start            # servidor estático en http://localhost:8000 (regenera CSS
 npm run build:css    # rehace css/bundle.css a partir de css/*.css (lo corre npm start)
 npm run build:js     # bundlea js/main.js + three.js en js/app.js (lo corre npm start)
 npm run data:fase3   # regenera js/data/fase3.js + fase3-citas.js desde data/fase-2/ y los minifica
+npm run impostors    # regenera assets/impostor/*.webp desde los GLB del hero (solo si cambió uno; ADR 0020)
 npm run check        # arranca el sitio fuera del navegador y avisa si algo revienta
 npm run shots        # capturas reales de cada sección (necesita npm start)
 npm run hero:check   # mide la portada en 12 viewports y falla si la moneda pisa el título
@@ -61,8 +62,10 @@ bundlea `js/main.js` + three.js (tree-shaken) + addons + secciones en
 los corre `npm start` automáticamente y `npm run check` falla si te olvidas de
 correrlos. La regla es la misma en los dos casos: **los fuentes (`css/*.css` y
 `js/*.js`) son la única verdad que se edita; los derivados (`css/bundle.css`,
-`js/app.js` y `js/data/quotes.min.js`) se regeneran y se publican**. HTML, GLB
-y fuentes son lo que hay en el repo: se publica tal cual.
+`js/app.js`, `js/data/quotes.min.js` y `js/impostor.min.js`) se regeneran y se
+publican**. Los sprites de `assets/impostor/` también son derivados —de los
+GLB del hero— y solo se regeneran con `npm run impostors` cuando cambia uno
+de esos GLB. HTML, GLB y fuentes son lo que hay en el repo: se publica tal cual.
 
 ### Calidad de código y SEO
 
@@ -156,7 +159,7 @@ Cinco capas. La regla es que cada una solo puede depender de las de arriba.
 | **Funciones puras** | `js/data/topics.js`, `js/core/utils.js` | Sin DOM, sin Three.js. Testables tal cual. |
 | **Entorno** | `js/core/viewport.js` | El tamaño del lienzo. Lee el DOM, nada más. |
 | **Estado compartido** | `js/core/interaction-state.js` | Lo único que las secciones y la escena 3D se dicen entre sí. |
-| **Sistemas** | `js/scene/figures.js`, `js/scene/build-door.js` | Figuras 3D (carga, apilado, placeholders) y la puerta BCCh procedural con pivotes. |
+| **Sistemas** | `js/scene/figures.js`, `js/scene/build-door.js`, `js/scene/impostor.js` | Figuras 3D (carga, apilado, placeholders), la puerta BCCh procedural con pivotes y el impostor 2.5D (escenario pre-renderizado sin WebGL; payload diferido). |
 | **Secciones** | `js/sections/*.js` | Una sección de scrollytelling cada uno. Reciben sus datos por parámetro. |
 | **Aplicación** | `js/main.js` | La escena, el bucle de render y el scrollytelling. |
 
@@ -184,7 +187,8 @@ Cinco capas. La regla es que cada una solo puede depender de las de arriba.
 │   │   └── utils.js          · particleRandom, clamp, getQuoteAxisSentiment (puros)
 │   ├── scene/
 │   │   ├── figures.js        · sistema de figuras (carga GLB, apila sobre pedestal, placeholders)
-│   │   └── build-door.js     · puerta BCCh procedural: respaldo si el GLB no carga (port del .py de Blender)
+│   │   ├── build-door.js     · puerta BCCh procedural: respaldo si el GLB no carga (port del .py de Blender)
+│   │   └── impostor.js       · degradación 2.5D: sprites pre-renderizados sin WebGL (payload js/impostor.min.js)
 │   ├── data/
 │   │   ├── quotes.js         · las 99 citas (dato, no código; <script> clásico)
 │   │   ├── corpus.js         · resumen y agregados analizables (window.CORPUS; lo genera scripts/build-web-corpus.py)
@@ -270,7 +274,7 @@ Es el archivo que hay que saber recorrer. Va en este orden:
 |---|---|
 | 1–137 | imports (incl. `PERIOD_*` de `js/core/period.js`), constantes del DOM, escena, cámara, luces, estado de módulo |
 | 138–267 | **tier de calidad 3D**: `deviceMemory`, GPU débil, techo de DPR, `window.__D3_PERF` |
-| 268–429 | tier de calidad (cont.) + modo póster: qué GPU paga el 3D completo |
+| 268–429 | tier de calidad (cont.) + modo póster e intento impostor: qué GPU paga el 3D completo |
 | 430–621 | precalentado de la escena (`warmUpScene`, texturas, introspección) |
 | 622–698 | figuras de La Sala + rig de luces de la puerta (`doorLightGroup`) |
 | 699–989 | rig de luces de la puerta (spotlights dedicados) |
@@ -279,7 +283,7 @@ Es el archivo que hay que saber recorrer. Va en este orden:
 | 2033–2263 | enjambre de partículas (memoria trazable) |
 | 2264–2979 | órbitas de La Sala + `openQuote()` + navegación por teclado |
 | 2980–3072 | coreografía de cámara (`cameraChoreography`, `cameraChoreographyStops`) |
-| 3157–3222 | **modo póster** (`enterPosterMode`) |
+| 3157–3222 | **modo póster** (`enterPosterMode`) + intento impostor previo |
 | **3223–3269** | **`animate()`** — orquestador de 19 líneas con el orden documentado |
 | 3271–4318 | las 17 fases del bucle: `updateClock` … `updateFigures`, `renderScene` |
 | 4319–4528 | panel de cita, layout/resize, objetivos de partículas, `get3DPosFromData` |
@@ -798,8 +802,8 @@ autobloqueaba:
 3. Solo se mide con la cortina ya abajo (`armAdaptive()`), no los primeros
    segundos, que no son representativos.
 
-Sobre eso, tres capas de degradación (todo en `js/main.js`, todo reversible
-hasta la última):
+Sobre eso, las capas de degradación —en orden— (todo sale de `js/main.js`;
+el impostor vive en su payload diferido; todo reversible hasta el póster):
 
 - **Tier por memoria declarada** (`deviceMemory ≤ 4`): sin MSAA y techo de
   DPR 1,0 desde la creación del contexto. Es lo único que se puede decidir
@@ -817,9 +821,20 @@ hasta la última):
   la resolución de pantalla y upscale por CSS, la técnica que recomienda la
   guía de mejores prácticas de WebGL de MDN) y <12 ms lo recupera.
 
+**Nivel impostor 2.5D (entre el adaptativo y el póster, ADR 0020).** Si no
+hay WebGL, o el adaptativo colapsa, antes de congelar la imagen se intenta
+el motor impostor: los GLB del hero→sala pre-renderizados a sprites
+(`assets/impostor/`, los regenera `npm run impostors`) compuestos con
+transforms 2D por `js/scene/impostor.js`. Sostiene 60 fps incluso en raster
+por software, donde el WebGL rinde ~3 fps (medido en el lab del ADR 0019).
+Si el payload o sus sprites críticos fallan, el módulo se retira y queda el
+póster de abajo tal cual. `?impostor=1` lo fuerza para revisión y
+`__D3_PERF.impostor` lo expone. El precalentado también va en dos fases (ADR 0021): antes de la cortina solo lo visible en el hero (moneda y puerta); el pase completo corre tras levantarla, cediendo el hilo (medido: −17% del tiempo hasta la cortina en raster por software; en GPU real lo confirma el `startup`).
+
 **Modo póster — el "truco del PNG" hecho a fondo.** Si con el DPR ya en su
 suelo el equipo sostiene menos de ~24 fps (3 ventanas malas seguidas, a más
-de 15 s de la cortina), la escena 3D pasa a ser **una imagen fija**:
+de 15 s de la cortina), la escena 3D pasa a ser **una imagen fija** (o el
+escenario impostor encima, si entró):
 
 1. último `render()`,
 2. `canvas.toDataURL('image/png')` **síncrono, en el mismo task** (con
@@ -840,7 +855,7 @@ deja de existir: la moneda deja de arrastrarse porque deja de moverse.
 
 Diagnóstico en caliente: con `?debug`, `window.__D3_PERF` expone
 `{ tier, gpu, cpuTier, lowMem, headless, armed, frames, samples, dpr, cap,
-poster, avgMs }` — para depurar un portátil concreto sin abrir consola.
+poster, impostor, avgMs }` — para depurar un portátil concreto sin abrir consola.
 
 En headless (`npm run shots/perf/hero:check`) el sistema queda **desactivado
 a propósito**: el arnés va a DPR 1 por definición y el SwiftShader va a
