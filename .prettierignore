@@ -24,6 +24,8 @@ js/main.js
 js/core/
 js/scene/
 js/data/topics.js
+# Diccionario EN: fuente de datos del toggle de idioma (ver js/core/i18n.js)
+js/data/i18n-en.js
 js/legacy/
 js/sections/
 js/*.js

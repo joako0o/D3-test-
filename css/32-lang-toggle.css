@@ -1,0 +1,61 @@
+/* 32-lang-toggle.css — botón ES/EN fijo (lo inyecta js/core/i18n.js; el intercambio es en caliente, ver i18n.js).
+ *
+ * La página no tiene header estático: el único chrome fijo es la barra de
+ * progreso (2 px arriba) y, en modo debug, el indicador de sección al
+ * centro. El toggle va arriba a la derecha, por encima de la cortina de
+ * carga (#load, z-index 100) para poder cambiar de idioma incluso durante
+ * el arranque, y por encima de la barra de progreso (z-index 9999 inline)
+ * sin taparla: son 2 px en el borde superior y el botón empieza a los 14 px.
+ */
+
+.lang-toggle {
+  position: fixed;
+  top: 14px;
+  right: 16px;
+  z-index: 10001;
+  padding: 7px 13px;
+  border: 1px solid var(--color-surface-border);
+  border-radius: 999px;
+  background: rgba(10, 14, 26, 0.72);
+  color: var(--color-text-secondary);
+  font-family: var(--font-body);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  cursor: pointer;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  transition: border-color 0.25s ease, color 0.25s ease, background 0.25s ease;
+}
+
+.lang-toggle:hover {
+  border-color: var(--color-gold);
+  color: var(--color-gold);
+  background: rgba(10, 14, 26, 0.88);
+}
+
+.lang-toggle:disabled,
+.lang-toggle.is-busy {
+  opacity: 0.55;
+  cursor: wait;
+}
+
+.lang-toggle:focus-visible {
+  outline: 2px solid var(--color-gold);
+  outline-offset: 2px;
+}
+
+@media (max-width: 600px) {
+  .lang-toggle {
+    top: 10px;
+    right: 10px;
+    padding: 6px 10px;
+  }
+}
+
+@media print {
+  .lang-toggle {
+    display: none !important;
+  }
+}

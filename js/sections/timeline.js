@@ -22,6 +22,7 @@ import { loadD3 } from '../core/d3-loader.js';
 import { getViewportSize } from '../core/viewport.js';
 import { PERIOD_START, PERIOD_END, PERIOD_DATE_START, PERIOD_DATE_END } from '../core/period.js';
 import { corpusYears, corpusSummary, corpusAnalyzableTotal } from '../core/utils.js';
+import { tr, fmtInt, dec, DEC_SEP, onLanguageChange } from '../core/i18n.js';
 
 export const renderAnnualDetail = (documentRef, row) => {
   const year = documentRef.getElementById('timelineSelectedYear');
@@ -42,11 +43,17 @@ export const renderAnnualDetail = (documentRef, row) => {
   year.textContent = String(yearValue);
   if (selector) selector.value = String(yearValue);
   const tone = Number(row.value ?? row.tono ?? 0);
-  summary.textContent = `${total.toLocaleString('es-CL')} intervenciones H/D/N · ${Number(row.reuniones || 0).toLocaleString('es-CL')} reuniones · señal textual ${tone >= 0 ? '+' : '−'}${Math.abs(tone).toFixed(3).replace('.', ',')}`;
-  composition.textContent = `Hawkish ${hawkish.toLocaleString('es-CL')} · Dovish ${dovish.toLocaleString('es-CL')} · Neutral ${neutral.toLocaleString('es-CL')}`;
+  summary.textContent = tr('{total} intervenciones H/D/N · {reuniones} reuniones · señal textual {signal}', {
+    total: fmtInt(total),
+    reuniones: fmtInt(Number(row.reuniones || 0)),
+    signal: `${tone >= 0 ? '+' : '−'}${dec(Math.abs(tone), 3)}`,
+  });
+  composition.textContent = `Hawkish ${fmtInt(hawkish)} · Dovish ${fmtInt(dovish)} · Neutral ${fmtInt(neutral)}`;
   if (shareSummary) {
-    const share = (value) => `${total ? ((value / total) * 100).toFixed(1).replace('.', ',') : '0,0'} %`;
-    shareSummary.textContent = `Participación del año · Hawkish ${share(hawkish)} · Dovish ${share(dovish)} · Neutral ${share(neutral)}`;
+    const share = (value) => `${total ? dec((value / total) * 100, 1) : `0${DEC_SEP}0`} %`;
+    shareSummary.textContent = tr('Participación del año · Hawkish {h} · Dovish {d} · Neutral {n}', {
+      h: share(hawkish), d: share(dovish), n: share(neutral),
+    });
   }
   hawkishBar.style.width = `${total ? (hawkish / total) * 100 : 0}%`;
   dovishBar.style.width = `${total ? (dovish / total) * 100 : 0}%`;
@@ -64,8 +71,16 @@ export const annualPointLabel = (row = {}) => {
   const hawkish = Number(row.h) || 0;
   const dovish = Number(row.d) || 0;
   const neutral = Number(row.n_) || 0;
-  const signal = `${tone >= 0 ? '+' : '−'}${Math.abs(tone).toFixed(3).replace('.', ',')}`;
-  return `${year}: señal textual ${signal} · ${total.toLocaleString('es-CL')} intervenciones (H ${hawkish.toLocaleString('es-CL')} / D ${dovish.toLocaleString('es-CL')} / N ${neutral.toLocaleString('es-CL')}) · ${Number(row.reuniones || 0).toLocaleString('es-CL')} reuniones`;
+  const signal = `${tone >= 0 ? '+' : '−'}${dec(Math.abs(tone), 3)}`;
+  return tr('{year}: señal textual {signal} · {total} intervenciones (H {h} / D {d} / N {n}) · {reuniones} reuniones', {
+    year,
+    signal,
+    total: fmtInt(total),
+    h: fmtInt(hawkish),
+    d: fmtInt(dovish),
+    n: fmtInt(neutral),
+    reuniones: fmtInt(Number(row.reuniones || 0)),
+  });
 };
 
 const annualSelectionHandlers = new WeakMap();
@@ -128,10 +143,13 @@ export const bindAnnualPointInteractions = (points, rows, onSelect, initialYear 
 export const getTimelineNote = (summary) => {
   const analyzableRows = corpusAnalyzableTotal(summary) || 0;
   const undecidableRows = summary?.noDecidibles ?? 0;
-  const neutralShare = analyzableRows ? ((summary.neutral / analyzableRows) * 100).toFixed(1).replace('.', ',') : '—';
-  return `Cada punto calcula <strong>(hawkish − dovish) / total H/D/N del año</strong>; incluye las intervenciones neutrales. ` +
-    `La serie suma ${analyzableRows.toLocaleString('es-CL')} intervenciones clasificables; el archivo bruto contiene ${summary?.filas?.toLocaleString('es-CL') ?? '9.725'} filas y ${undecidableRows} no decidible queda fuera. ` +
-    `Neutrales en el universo clasificable: ${neutralShare} %. H/D/N es señal textual, no una medición de la decisión efectiva; el score del modelo no está calibrado.`;
+  const neutralShare = analyzableRows ? dec((summary.neutral / analyzableRows) * 100, 1) : '—';
+  return tr('Cada punto calcula <strong>(hawkish − dovish) / total H/D/N del año</strong>; incluye las intervenciones neutrales. La serie suma {analyzable} intervenciones clasificables; el archivo bruto contiene {filas} filas y {undecidable} no decidible queda fuera. Neutrales en el universo clasificable: {neutralShare} %. H/D/N es señal textual, no una medición de la decisión efectiva; el score del modelo no está calibrado.', {
+    analyzable: fmtInt(analyzableRows),
+    filas: summary?.filas != null ? fmtInt(summary.filas) : fmtInt(9725),
+    undecidable: undecidableRows,
+    neutralShare,
+  });
 };
 
 export const getAnnualComposition = (rows) => rows.map((row) => {
@@ -152,7 +170,11 @@ export const getAnnualComposition = (rows) => rows.map((row) => {
 });
 
 const SERIES_COPY = {
-  aria: 'Señal textual anual del corpus: (hawkish − dovish) sobre el total de intervenciones H/D/N clasificables de cada año',
+  /* Getter, no valor congelado: el aria se resuelve en cada dibujo para que
+     el intercambio de idioma en caliente lo repinte sin recargar. */
+  get aria() {
+    return tr('Señal textual anual del corpus: (hawkish − dovish) sobre el total de intervenciones H/D/N clasificables de cada año');
+  },
   note: getTimelineNote,
 };
 
@@ -207,7 +229,7 @@ function drawTimelineAxes(g, x, y, width, innerH, decimals) {
     .call(d3.axisLeft(y).ticks(4).tickFormat((d) => {
       if (Math.abs(d) < 1e-9) return '0';
       const value = decimals === 2 ? d3.format('.2f')(Math.abs(d)) : d3.format('.1f')(Math.abs(d));
-      return `${d > 0 ? '+' : '−'}${value}`;
+      return `${d > 0 ? '+' : '−'}${value.replace('.', DEC_SEP)}`;
     }))
     .selectAll('text').style('fill', '#e8ecf5').style('font-size', 'clamp(13px, 1.15vw, 15px)');
   g.selectAll('.domain').style('stroke', 'none');
@@ -348,7 +370,7 @@ function drawValueLabels(g, series, x, y, decimals, width) {
     .style('font', '600 10px var(--font-body)')
     .style('font-variant-numeric', 'tabular-nums')
     .style('opacity', 0.08)
-    .text((d) => `${d.value >= 0 ? '+' : '−'}${Math.abs(d.value).toFixed(decimals).replace('.', ',')}`);
+    .text((d) => `${d.value >= 0 ? '+' : '−'}${dec(Math.abs(d.value), decimals)}`);
 }
 
 /* Rótulos de dirección, al extremo DERECHO: a la izquierda chocaban con el
@@ -357,11 +379,11 @@ function drawDirectionLabels(g, innerW, innerH) {
   g.append('text')
     .attr('class', 'timeline-direction timeline-direction--high')
     .attr('x', innerW).attr('y', 12).attr('text-anchor', 'end')
-    .text('Hawkish · señal restrictiva +');
+    .text(tr('Hawkish · señal restrictiva +'));
   g.append('text')
     .attr('class', 'timeline-direction timeline-direction--low')
     .attr('x', innerW).attr('y', innerH + 26).attr('text-anchor', 'end')
-    .text('Dovish · señal expansiva −');
+    .text(tr('Dovish · señal expansiva −'));
 }
 
 /* Año que marca la chispa: el último punto anual ALCANZADO por ella, no una
@@ -626,6 +648,15 @@ export function initTimeline() {
   };
 
   const requestBuild = createRequestBuild(ctx);
+
+  /* Intercambio de idioma en caliente: si el gráfico ya existe se redibuja
+     con el idioma vigente (mismo camino que el resize); si no, nace ya en el
+     idioma nuevo cuando el lector llega a la sección. */
+  onLanguageChange(() => {
+    if (ctx.state.built) buildTimeline(ctx);
+    syncTimelinePinHeight();
+  });
+
   prefetchD3OnApproach();
 
   wireTimelineScroll(ctx, requestBuild);
