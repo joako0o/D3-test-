@@ -63,6 +63,7 @@ la que la documentación de muchos proyectos no sirve para nada.
 | [0026](decisiones/0026-cuadros-en-el-metodo.md) | Cuadros enmarcados de la colección del BCCh acompañan los cuatro pasos del método, con placa y acercamiento por scroll; autorización de reproducción pendiente |
 | [0027](decisiones/0027-cuadros-desde-commons.md) | Los cuadros se sirven desde archivos libres de Wikimedia Commons con crédito por licencia; la autorización del BCCh deja de ser puerta (enmienda a 0026) |
 | [0028](decisiones/0028-hibrido-vertical-con-entrada-lateral.md) | El scroll 01→04 sigue vertical y aislado, con entrada lateral del cuadro y su texto (sin pin horizontal); el paso 04 fluye en portátiles bajos para no recortar (enmienda a 0024 y 0026) |
+| [0029](decisiones/0029-marco-dorado-centrado-del-borrador.md) | El marco recupera el dorado del borrador (pared, banda dorada, filete y placa sobre la pared) y el acercamiento crece centrado hasta llenar el marco, sin recortar la obra (enmienda a 0026) |
 
 ## Estado de cada tipo (honesto)
 

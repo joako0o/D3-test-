@@ -932,11 +932,14 @@
    enmarcada de la colección del Banco Central. La columna que ocupaba
    solo el número fantasma recibe el marco; el texto no se mueve de su
    columna (01 y 03 a la izquierda, 02 y 04 en zigzag a la derecha) y
-   sigue leyendo primero. El acercamiento es de la pintura, no del
-   marco: ligada a la entrada del panel (`view()`), sube a 1,12 hacia la
-   esquina superior derecha y queda ahí mientras el paso está fijo. Sin
-   motion no hay zoom ni desvanecido. En móvil el cuadro baja a un
-   tamaño menor, sobre el texto, y el panel ya está en flujo (ADR 0024).
+   sigue leyendo primero. Marco y placa recuperan el borrador del
+   autor (ADR 0029): pared oscura con luz cenital, marco dorado de
+   banda uniforme, filete oscuro junto a la pintura y placa dorada
+   sobre la pared, bajo el marco. El acercamiento es de la pintura,
+   no del marco: ligada a la entrada del panel (`view()`), crece
+   centrada (0,89 → 1) hasta llenar el marco y queda ahí. Sin motion
+   no hay zoom ni desvanecido. En móvil el cuadro baja a un tamaño
+   menor, sobre el texto, y el panel ya está en flujo (ADR 0024).
    ══════════════════════════════════════════════════════════════════════ */
 .pipe-cuadro {
   grid-column: 1;
@@ -946,15 +949,38 @@
   width: min(520px, 100%);
   margin: 0;
   justify-self: center;
-  padding: clamp(10px, 1.4vw, 16px);
+  padding: clamp(20px, 2.6vw, 28px) clamp(16px, 2.2vw, 24px)
+    clamp(14px, 1.8vw, 18px);
   overflow: hidden;
-  background: linear-gradient(145deg, #241a10, #120d08 60%, #1d1409);
-  border: 1px solid rgba(200, 167, 90, 0.45);
+  background:
+    radial-gradient(
+      ellipse 75% 60% at 50% 8%,
+      rgba(255, 226, 160, 0.16),
+      transparent 70%
+    ),
+    linear-gradient(180deg, #141b30, #0d1322);
+  border: 1px solid rgba(232, 228, 216, 0.09);
   border-radius: 4px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+}
+/* Marco dorado del borrador: banda uniforme alrededor de la pintura;
+   recorta el acercamiento para que la pintura nunca lo desborde. */
+.pipe-cuadro .marco {
+  display: block;
+  padding: clamp(9px, 1.2vw, 12px);
+  overflow: hidden;
+  border-radius: 2px;
+  background: linear-gradient(
+    135deg,
+    #f6dc8e,
+    #7d5f20 35%,
+    #e4bb55 60%,
+    #6b5019
+  );
   box-shadow:
-    0 24px 60px rgba(0, 0, 0, 0.5),
-    inset 0 0 0 5px #14100b,
-    inset 0 0 0 6px rgba(200, 167, 90, 0.35);
+    0 22px 34px rgba(0, 0, 0, 0.55),
+    inset 0 1px 0 rgba(255, 241, 205, 0.55),
+    inset 0 -1px 1px rgba(43, 28, 2, 0.6);
 }
 .pipe-cuadro::before {
   /* Luz cenital sobre el marco, sin recorte: el halo vive en el panel. */
@@ -970,20 +996,21 @@
   display: block;
   width: 100%;
   height: auto;
-  transform-origin: 88% 10%;
+  border: 3px solid #241a08;
+  transform-origin: 50% 50%;
 }
 .pipe-cuadro figcaption {
   position: relative;
   width: fit-content;
   max-width: 100%;
-  margin: 12px auto 0;
-  padding: 8px 14px 9px;
-  border-radius: 3px;
-  background: linear-gradient(180deg, #5c471e, #33270e);
+  margin: clamp(12px, 1.6vw, 16px) auto 0;
+  padding: 8px 16px 9px;
+  border-radius: 2px;
+  background: linear-gradient(180deg, #e9cd7d, #b99540);
   box-shadow:
-    inset 0 1px 0 rgba(255, 226, 160, 0.35),
-    0 3px 8px rgba(0, 0, 0, 0.45);
-  color: #e8d5a0;
+    inset 0 1px 0 rgba(255, 244, 214, 0.65),
+    0 3px 8px rgba(0, 0, 0, 0.4);
+  color: #231a06;
   text-align: center;
 }
 .pipe-cuadro figcaption strong,
@@ -1007,7 +1034,7 @@
   margin-top: 3px;
   font-size: 9px;
   letter-spacing: 0.8px;
-  color: rgba(232, 213, 160, 0.75);
+  color: rgba(35, 26, 6, 0.72);
 }
 /* Zigzag: en los pasos pares el cuadro y el fantasma cambian de columna. */
 .pipe-step:nth-child(even) .pipe-index {
@@ -1070,11 +1097,11 @@
 @keyframes cuadro-acercar {
   from {
     opacity: 0.35;
-    transform: scale(1);
+    transform: scale(0.89);
   }
   to {
     opacity: 1;
-    transform: scale(1.12);
+    transform: scale(1);
   }
 }
 @media (max-width: 900px) {
