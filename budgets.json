@@ -19,7 +19,7 @@
     "Diccionario inglés (desde ADR 0016): js/data/i18n-en.min.js solo viaja si el lector eligió inglés; en español no se pide. Su techo se mide igual que los demás diferidos.",
     "Impostor 2.5D (desde ADR 0020): js/impostor.min.js solo viaja si no hay WebGL o el adaptativo colapsa al póster; en visitas normales no se pide. Sus sprites (assets/impostor/*.webp, 60 archivos) son el escenario pre-renderizado de ese nivel: techo raw medido con el mismo margen que los GLB.",
     "Techo JS app 215→216 (ADR 0020): +0,8 KiB gzip de pegamento del nivel impostor en main.js; el motor en sí viaja en el payload diferido propio y las visitas normales no lo pagan.",
-    "Cuadros del método (desde ADR 0026): assets/cuadros/*.webp (228 KiB medidos, techo 250) viajan perezosos (loading=lazy) y solo se piden al acercarse al Acto IV. El techo del HTML no subió: las cuatro figuras se absorbieron recortando comentarios y atributos del propio index.html."
+    "Cuadros del método (desde ADR 0026; fuentes Commons desde ADR 0027): assets/cuadros/*.webp (106 KiB medidos desde ADR 0027, techo 250) viajan perezosos (loading=lazy) y solo se piden al acercarse al Acto IV. El techo del HTML no subió: las cuatro figuras se absorbieron recortando comentarios y atributos del propio index.html."
   ],
   "entries": [
     {
