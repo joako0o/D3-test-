@@ -9,6 +9,7 @@
  *
  * QUÉ CUENTA COMO "ENTRADA" (lo que sí se usa por definición)
  *   - js/main.js: el punto de entrada del sitio (lo carga index.html).
+ *   - js/scene/impostor.js: payload diferido que main.js inyecta como <script> al degradar (ADR 0020).
  *   - scripts/**, tools/**, tests/**: se ejecutan desde npm scripts o desde
  *     node --test; no los importa nadie, y eso no es un error.
  *
@@ -32,7 +33,7 @@
 process.env.KNIP_DISABLE_RAW_TRANSFER ||= '1';
 
 export default {
-  entry: ['js/main.js', 'scripts/**/*.mjs', 'tools/**/*.mjs', 'tests/**/*.mjs'],
+  entry: ['js/main.js', 'js/scene/impostor.js', 'scripts/**/*.mjs', 'tools/**/*.mjs', 'tests/**/*.mjs'],
   project: ['js/**/*.js', 'scripts/**/*.mjs', 'tools/**/*.mjs', 'tests/**/*.mjs'],
   ignore: ['js/lib/**', 'js/vendor/**', 'js/data/**', 'js/app.js', 'js/**/*.min.js', 'js/legacy/**'],
   /* three lo resuelve esbuild desde node_modules; lighthouse, puppeteer-core,

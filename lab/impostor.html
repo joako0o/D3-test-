@@ -1,0 +1,320 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Lab 2.5D — impostores nivel 2 (sin WebGL)</title>
+    <!-- Laboratorio del ADR 0019/0020 (nivel 2): puerta/moneda/pedestal
+         como sprites WebP compuestos con transforms 2D y partículas como
+         anillos pre-renderizados que rotan por CSS (cero canvas por frame).
+         Sin three.js, sin WebGL, sin GSAP. -->
+    <style>
+      html,
+      body {
+        margin: 0;
+        background: #070a14;
+        color: #e8e2d2;
+        font-family: Georgia, 'Times New Roman', serif;
+      }
+      body {
+        height: 600vh;
+      }
+      #stage {
+        position: fixed;
+        inset: 0;
+        overflow: hidden;
+        background: radial-gradient(120% 90% at 50% 38%, #16203c 0%, #0c1226 45%, #070a14 100%);
+      }
+      .layer {
+        position: absolute;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        pointer-events: none;
+      }
+      .layer img {
+        display: block;
+        user-select: none;
+        -webkit-user-drag: none;
+      }
+      #pedestal img {
+        height: 66vmin;
+        margin-top: 16vmin;
+      }
+      #room {
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        opacity: 0;
+        will-change: opacity;
+      }
+      #rings {
+        position: absolute;
+        inset: 0;
+        transform-origin: 50% 44%;
+        will-change: transform;
+      }
+      .ring {
+        position: absolute;
+        left: 50%;
+        top: 44%;
+        transform: translate(-50%, -50%);
+      }
+      .spin {
+        width: 100%;
+        height: 100%;
+        animation-name: imp-spin;
+        animation-timing-function: linear;
+        animation-iteration-count: infinite;
+        will-change: transform;
+      }
+      .spin img {
+        display: block;
+        width: 100%;
+        height: 100%;
+        user-select: none;
+        -webkit-user-drag: none;
+      }
+      @keyframes imp-spin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .spin {
+          animation: none;
+        }
+      }
+      #portal {
+        position: absolute;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        pointer-events: none;
+      }
+      #portalBox {
+        position: relative;
+        width: min(94vw, 92vh);
+        aspect-ratio: 1200 / 1050;
+        will-change: transform;
+      }
+      #portalBox img {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        user-select: none;
+        -webkit-user-drag: none;
+      }
+      #coin {
+        position: absolute;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        pointer-events: none;
+        will-change: transform, opacity;
+      }
+      #coin img {
+        position: absolute;
+        width: 38vmin;
+        height: 38vmin;
+        opacity: 0;
+        visibility: hidden;
+        user-select: none;
+        -webkit-user-drag: none;
+      }
+      #coin img.on {
+        opacity: 1;
+        visibility: visible;
+      }
+      #title {
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 9vh;
+        text-align: center;
+        font-size: clamp(20px, 3.4vmin, 40px);
+        letter-spacing: 0.01em;
+        text-shadow: 0 2px 18px rgba(0, 0, 0, 0.8);
+        pointer-events: none;
+        will-change: opacity, transform;
+      }
+      #vignette {
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        background: radial-gradient(90% 75% at 50% 45%, transparent 55%, rgba(3, 5, 10, 0.55) 100%);
+      }
+      #hud {
+        position: fixed;
+        top: 12px;
+        left: 14px;
+        z-index: 5;
+        font-family: ui-monospace, Menlo, Consolas, monospace;
+        font-size: 12px;
+        line-height: 1.5;
+        color: #cdbd8f;
+        background: rgba(8, 11, 22, 0.72);
+        border: 1px solid rgba(205, 189, 143, 0.35);
+        border-radius: 8px;
+        padding: 8px 11px;
+        pointer-events: none;
+      }
+      #hud b {
+        color: #f2e7c8;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="stage">
+      <div class="layer" id="pedestal"><img src="../assets/impostor/pedestal.webp" alt="" /></div>
+      <div id="room"><div id="rings"></div></div>
+      <div id="portal">
+        <div id="portalBox">
+          <img src="../assets/impostor/door-frame.webp" alt="" />
+        </div>
+      </div>
+      <div id="coin"></div>
+      <div id="title">En la sala donde ocurre la política monetaria</div>
+      <div id="vignette"></div>
+    </div>
+    <div id="hud">
+      <div>LAB 2.5D · nivel 2 · <b>sin WebGL</b></div>
+      <div>fps <b id="hFps">–</b> · frame p50 <b id="hP50">–</b> ms · progreso <b id="hProg">0%</b></div>
+      <div>scroll para cruzar la puerta ↓</div>
+    </div>
+
+    <script type="module">
+      const BASE = '../assets/impostor/';
+      const ANGLES = Array.from({ length: 14 }, (_, i) => i * 6); // 0..78 cada 6°
+      const COIN_FRAMES = 24;
+      const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+      /* ── Construir capas desde los sprites ── */
+      const coinBox = document.getElementById('coin');
+      const coinImgs = [];
+      for (let i = 0; i < COIN_FRAMES; i++) {
+        const img = document.createElement('img');
+        img.src = `${BASE}coin-${String(i).padStart(2, '0')}.webp`;
+        img.alt = '';
+        coinBox.appendChild(img);
+        coinImgs.push(img);
+      }
+      coinImgs[0].classList.add('on');
+
+      const portalBox = document.getElementById('portalBox');
+      const leafImgs = { L: [], R: [] };
+      for (const side of ['L', 'R']) {
+        for (const a of ANGLES) {
+          const img = document.createElement('img');
+          img.src = `${BASE}door-${side}${a}.webp`;
+          img.alt = '';
+          img.style.opacity = '0';
+          portalBox.appendChild(img);
+          leafImgs[side].push({ a, img });
+        }
+      }
+
+      /* ── Partículas nivel 2: anillos pre-renderizados que rotan ──
+         Cada anillo es un WebP con sus puntos ya dibujados; la animación
+         es un transform CSS del contenedor (compositor), cero canvas. */
+      const RINGS = [
+        { rf: 0.18, dur: 150 },
+        { rf: 0.34, dur: 118 },
+        { rf: 0.52, dur: 92 },
+        { rf: 0.7, dur: 70 },
+        { rf: 0.86, dur: 54 },
+        { rf: 1, dur: 42 },
+      ];
+      const ringsBox = document.getElementById('rings');
+      RINGS.forEach((ring, k) => {
+        const wrap = document.createElement('div');
+        wrap.className = 'ring';
+        const size = 120 * ring.rf;
+        wrap.style.width = wrap.style.height = `${size}vmin`;
+        const spin = document.createElement('div');
+        spin.className = 'spin';
+        spin.style.animationDuration = `${ring.dur}s`;
+        const img = document.createElement('img');
+        img.src = `${BASE}ring-${k}.webp`;
+        img.alt = '';
+        spin.appendChild(img);
+        wrap.appendChild(spin);
+        ringsBox.appendChild(wrap);
+      });
+
+      const smooth = (x, a, b) => {
+        const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+        return t * t * (3 - 2 * t);
+      };
+      const pedestalEl = document.getElementById('pedestal');
+      const roomEl = document.getElementById('room');
+      const ringsEl = document.getElementById('rings');
+      const titleEl = document.getElementById('title');
+      const hudFps = document.getElementById('hFps');
+      const hudP50 = document.getElementById('hP50');
+      const hudProg = document.getElementById('hProg');
+
+      const docH = () => document.documentElement.scrollHeight - innerHeight;
+      let p = 0;
+      let last = performance.now();
+      let coinIdx = -1;
+      const dts = [];
+      let frames = 0;
+      let hudAt = 0;
+
+      function tick(now) {
+        const dt = Math.min(100, now - last);
+        last = now;
+        frames++;
+        dts.push(dt);
+        if (dts.length > 240) dts.shift();
+
+        const raw = docH() > 0 ? scrollY / docH() : 0;
+        p = reduced ? raw : p + (raw - p) * (1 - Math.exp(-dt / 130));
+
+        /* Moneda: turntable por frames (0,45 rad/s como en la pieza). */
+        const t = now / 1000;
+        const idx = reduced ? 0 : Math.floor((((t * 0.45) % (Math.PI * 2)) / (Math.PI * 2)) * COIN_FRAMES);
+        if (idx !== coinIdx) {
+          coinImgs[coinIdx]?.classList.remove('on');
+          coinImgs[idx].classList.add('on');
+          coinIdx = idx;
+        }
+
+        /* Puerta: apertura y dolly por capas. */
+        const open = smooth(p, 0.3, 0.54);
+        const angle = open * 78;
+        for (const side of ['L', 'R']) {
+          for (const { a, img } of leafImgs[side]) {
+            img.style.opacity = String(Math.max(0, 1 - Math.abs(angle - a) / 6));
+          }
+        }
+        const dolly = smooth(p, 0.38, 0.8);
+        portalBox.style.transform = `scale(${1 + dolly * 1.15})`;
+        pedestalEl.style.transform = `scale(${1 + dolly * 0.3}) translateY(${-dolly * 3}vmin)`;
+        coinBox.style.transform = `translateX(${-dolly * 26}vmin) scale(${1 - dolly * 0.45})`;
+        coinBox.style.opacity = String(1 - smooth(p, 0.34, 0.52));
+        titleEl.style.opacity = String(1 - smooth(p, 0.16, 0.34));
+        titleEl.style.transform = `translateY(${smooth(p, 0.16, 0.34) * -4}vmin)`;
+
+        /* Partículas: fundido de entrada + morph de anillos por dolly. */
+        const room = smooth(p, 0.52, 0.72);
+        roomEl.style.opacity = String(room);
+        const morphS = (1.7 - dolly * 0.7) / 1.7; // lejos → anillo cercano
+        ringsEl.style.transform = `scale(${morphS}, ${morphS * 0.62})`;
+
+        if (now - hudAt > 500) {
+          hudAt = now;
+          const sorted = [...dts].sort((a, b) => a - b);
+          const p50 = sorted[Math.floor(sorted.length / 2)] || 0;
+          hudFps.textContent = String(Math.round(1000 / Math.max(1, p50)));
+          hudP50.textContent = p50.toFixed(1);
+          hudProg.textContent = `${Math.round(p * 100)}%`;
+        }
+        requestAnimationFrame(tick);
+      }
+      requestAnimationFrame(tick);
+    </script>
+  </body>
+</html>

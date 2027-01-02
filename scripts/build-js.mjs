@@ -69,6 +69,8 @@ const FASE3_CITAS_SRC = path.join(ROOT, 'js', 'data', 'fase3-citas.js');
 const FASE3_CITAS_OUT = path.join(ROOT, 'js', 'data', 'fase3-citas.min.js');
 const I18N_EN_SRC = path.join(ROOT, 'js', 'data', 'i18n-en.js');
 const I18N_EN_OUT = path.join(ROOT, 'js', 'data', 'i18n-en.min.js');
+const IMPOSTOR_SRC = path.join(ROOT, 'js', 'scene', 'impostor.js');
+const IMPOSTOR_OUT = path.join(ROOT, 'js', 'impostor.min.js');
 
 const APP_HEADER =
   '/* app.js — GENERADO por scripts/build-js.mjs. No editar: se pisa al correr\n' +
@@ -95,6 +97,12 @@ const I18N_EN_HEADER =
   '/* i18n-en.min.js — GENERADO por scripts/build-js.mjs. No editar: se pisa al\n' +
   '   correr `npm run build:js`. Fuente: js/data/i18n-en.js (diccionario inglés\n' +
   '   de la página; solo se pide en modo(en) — ver js/core/i18n.js y ADR 0016). */\n';
+
+const IMPOSTOR_HEADER =
+  '/* impostor.min.js — GENERADO por scripts/build-js.mjs. No editar: se pisa al\n' +
+  '   correr `npm run build:js`. Fuente: js/scene/impostor.js (motor 2.5D de\n' +
+  '   degradación intermedia; solo se pide sin WebGL o al colapsar al póster\n' +
+  '   — ver js/main.js y ADR 0020). */\n';
 
 const FASE3_CITAS_HEADER =
   '/* fase3-citas.min.js — GENERADO por scripts/build-js.mjs. No editar: se\n' +
@@ -158,6 +166,12 @@ async function minifyI18nEn() {
   return I18N_EN_HEADER + code;
 }
 
+async function minifyImpostor() {
+  const src = fs.readFileSync(IMPOSTOR_SRC, 'utf8');
+  const { code } = await transform(src, { loader: 'js', format: 'esm', target: 'es2022', minify: true });
+  return IMPOSTOR_HEADER + code;
+}
+
 async function minifyFase3Citas() {
   const src = fs.readFileSync(FASE3_CITAS_SRC, 'utf8');
   const { code } = await transform(src, { loader: 'js', format: 'esm', target: 'es2022', minify: true });
@@ -205,13 +219,14 @@ function bumpAppVersion(appChanged) {
 }
 
 const CHECK = process.argv.includes('--check');
-const [app, quotes, corpus, fase3, fase3citas, i18nEn] = await Promise.all([
+const [app, quotes, corpus, fase3, fase3citas, i18nEn, impostor] = await Promise.all([
   bundleApp(),
   minifyQuotes(),
   minifyCorpus(),
   minifyFase3(),
   minifyFase3Citas(),
   minifyI18nEn(),
+  minifyImpostor(),
 ]);
 
 if (CHECK) {
@@ -227,6 +242,8 @@ if (CHECK) {
     stale.push(path.relative(ROOT, FASE3_CITAS_OUT));
   if (!fs.existsSync(I18N_EN_OUT) || fs.readFileSync(I18N_EN_OUT, 'utf8') !== i18nEn)
     stale.push(path.relative(ROOT, I18N_EN_OUT));
+  if (!fs.existsSync(IMPOSTOR_OUT) || fs.readFileSync(IMPOSTOR_OUT, 'utf8') !== impostor)
+    stale.push(path.relative(ROOT, IMPOSTOR_OUT));
   const wiring = wiringCheck();
   if (!stale.length && !wiring.length) {
     console.log('  ok   js/app.js, quotes.min.js y corpus.min.js al día · index.html apunta al bundle');
@@ -250,12 +267,14 @@ fs.writeFileSync(CORPUS_OUT, corpus);
 fs.writeFileSync(FASE3_OUT, fase3);
 fs.writeFileSync(FASE3_CITAS_OUT, fase3citas);
 fs.writeFileSync(I18N_EN_OUT, i18nEn);
+fs.writeFileSync(IMPOSTOR_OUT, impostor);
 const version = bumpAppVersion(appChanged);
 console.log(
-  `  js/app.js + quotes.min.js + corpus.min.js + fase3.min.js + fase3-citas.min.js + i18n-en.min.js · ${((app.length + quotes.length + corpus.length + fase3.length + fase3citas.length + i18nEn.length) / 1024).toFixed(1)} KiB` +
+  `  js/app.js + quotes.min.js + corpus.min.js + fase3.min.js + fase3-citas.min.js + i18n-en.min.js + impostor.min.js · ${((app.length + quotes.length + corpus.length + fase3.length + fase3citas.length + i18nEn.length) / 1024).toFixed(1)} KiB` +
     ` (app.js ${(app.length / 1024).toFixed(1)} KiB → gzip ${(gzipSync(app).length / 1024).toFixed(1)} KiB` +
     ` · quotes.min.js ${(quotes.length / 1024).toFixed(1)} KiB · corpus.min.js ${(corpus.length / 1024).toFixed(1)} KiB` +
     ` · fase3.min.js ${(fase3.length / 1024).toFixed(1)} KiB · fase3-citas.min.js ${(fase3citas.length / 1024).toFixed(1)} KiB` +
-    ` · i18n-en.min.js ${(i18nEn.length / 1024).toFixed(1)} KiB → gzip ${(gzipSync(i18nEn).length / 1024).toFixed(1)} KiB)` +
+    ` · i18n-en.min.js ${(i18nEn.length / 1024).toFixed(1)} KiB → gzip ${(gzipSync(i18nEn).length / 1024).toFixed(1)} KiB` +
+    ` · impostor.min.js ${(impostor.length / 1024).toFixed(1)} KiB → gzip ${(gzipSync(impostor).length / 1024).toFixed(1)} KiB)` +
     (version ? ` · caché ?v=${version}` : ' · sin cambios')
 );

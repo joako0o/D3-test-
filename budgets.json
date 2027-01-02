@@ -15,7 +15,9 @@
     "tocar un marcador, porque solo él necesita las citas literales. La suma",
     "de techos (27) es MENOR que la del payload único original (29): partirlo",
     "bajó el techo total, no lo subió. La portada no paga ninguno.",
-    "Diccionario inglés (desde ADR 0016): js/data/i18n-en.min.js solo viaja si el lector eligió inglés; en español no se pide. Su techo se mide igual que los demás diferidos."
+    "Diccionario inglés (desde ADR 0016): js/data/i18n-en.min.js solo viaja si el lector eligió inglés; en español no se pide. Su techo se mide igual que los demás diferidos.",
+    "Impostor 2.5D (desde ADR 0020): js/impostor.min.js solo viaja si no hay WebGL o el adaptativo colapsa al póster; en visitas normales no se pide. Sus sprites (assets/impostor/*.webp, 60 archivos) son el escenario pre-renderizado de ese nivel: techo raw medido con el mismo margen que los GLB.",
+    "Techo JS app 215→216 (ADR 0020): +0,8 KiB gzip de pegamento del nivel impostor en main.js; el motor en sí viaja en el payload diferido propio y las visitas normales no lo pagan."
   ],
   "entries": [
     {
@@ -33,7 +35,7 @@
     {
       "name": "JS app",
       "files": ["js/app.js"],
-      "budgetKiB": 215,
+      "budgetKiB": 216,
       "mode": "gzip"
     },
     {
@@ -88,6 +90,18 @@
       "name": "Imagen social",
       "files": ["og-image.jpg"],
       "budgetKiB": 96,
+      "mode": "raw"
+    },
+    {
+      "name": "JS impostor (diferido, solo degradación)",
+      "files": ["js/impostor.min.js"],
+      "budgetKiB": 3.3,
+      "mode": "gzip"
+    },
+    {
+      "name": "Sprites impostor (2.5D)",
+      "files": ["assets/impostor/*.webp"],
+      "budgetKiB": 1950,
       "mode": "raw"
     }
   ]
