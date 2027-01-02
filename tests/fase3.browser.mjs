@@ -8,7 +8,9 @@
  *   · el payload núcleo carga al acercarse y pinta los 6 bloques;
  *   · el payload de citas NO se pide hasta acercarse al explorador (es el
  *     contrato del split núcleo/citas) y entonces pobla las citas;
- *   · los marcadores TPM tienen área táctil de 20 px y operan por teclado;
+ *   · el bloque 01 es un canvas de partículas estilo Hamilton (ADR 0031):
+ *     chips operables por teclado y cursor que identifica un conjunto y
+ *     abre su reunión en el explorador;
  *   · si el payload núcleo se bloquea, queda el resumen estático del HTML;
  *   · si D3 se bloquea, citas/heatmap/explorador se pintan igual (sin gráficos);
  *   · sin JavaScript, el resumen estático es legible.
@@ -105,13 +107,18 @@ test('Fase 3 pinta los 6 bloques, difiere las citas y opera por teclado', { time
     await gotoValidation(page, origin);
 
     /* Núcleo cargado: fallback fuera, gráficos y bloques no-D3 pintados. */
-    await page.waitForFunction(() => document.querySelector('#tpmChart svg'), { timeout: 30000 });
+    await page.waitForFunction(() => document.querySelector('#tpmChart canvas.dispersion-canvas'), {
+      timeout: 30000,
+    });
     await page.waitForFunction(() => !document.getElementById('validationFallback'), { timeout: 10000 });
     const estado = await page.evaluate(() => ({
-      markers: document.querySelectorAll('#tpmChart .tpm-marker').length,
-      hits: document.querySelectorAll('#tpmChart .tpm-marker-hit').length,
-      hitRadio: document.querySelector('#tpmChart .tpm-marker-hit')?.getAttribute('r'),
-      anotaciones: [...document.querySelectorAll('#tpmChart .chart-annotation')].map((n) => n.textContent),
+      /* Bloque 01 en partículas (ADR 0031): canvas oculto a AT, chips de
+         formación y alternativa textual en el contenedor. */
+      tpmCanvas: !!document.querySelector('#tpmChart canvas.dispersion-canvas'),
+      tpmCanvasAria: document.querySelector('#tpmChart canvas.dispersion-canvas')?.getAttribute('aria-hidden') || '',
+      tpmChips: [...document.querySelectorAll('#tpmChart .dispersion-chip')].map((b) => b.textContent),
+      tpmAria: document.getElementById('tpmChart')?.getAttribute('aria-label') || '',
+      tpmCaptionMotor: document.querySelector('#tpmChart .dispersion-caption')?.textContent || '',
       anclas: [...document.querySelectorAll('#anchorQuotes .anchor-card')].map((c) => c.textContent),
       heatRows: document.querySelectorAll('#heatmapGrid tbody tr').length,
       dispersionCanvas: !!document.querySelector('#dispersionChart canvas.dispersion-canvas'),
@@ -125,17 +132,14 @@ test('Fase 3 pinta los 6 bloques, difiere las citas y opera por teclado', { time
       caption: document.getElementById('tpmCaption')?.textContent || '',
       citasPayload: typeof window.FASE3_CITAS,
     }));
-    assert.equal(estado.markers, 132);
-    assert.equal(estado.hits, 132);
-    assert.equal(estado.hitRadio, '10', 'el área táctil debe ser un círculo de 20 px de diámetro');
-    assert.ok(
-      estado.anotaciones.some((t) => t.includes('2009')),
-      estado.anotaciones.join(' | ')
+    assert.equal(estado.tpmCanvas, true);
+    assert.equal(estado.tpmCanvasAria, 'true');
+    assert.deepEqual(
+      estado.tpmChips.map((t) => t.trim()),
+      ['El fondo', 'En el tiempo', 'Por decisión', 'Tono × TPM', 'Reproducir el recorrido']
     );
-    assert.ok(
-      estado.anotaciones.some((t) => t.includes('2015')),
-      estado.anotaciones.join(' | ')
-    );
+    assert.match(estado.tpmAria, /Gráfico de tono contra TPM formado por intervenciones/);
+    assert.ok(estado.tpmCaptionMotor.length > 20, 'leyenda de la formación visible');
     assert.equal(estado.anclas.length, 3);
     assert.ok(
       estado.anclas.some((t) => t.includes('mantener la TPM')),
@@ -153,6 +157,8 @@ test('Fase 3 pinta los 6 bloques, difiere las citas y opera por teclado', { time
     assert.match(estado.chips, /no recalculada en esta entrega/);
     assert.equal(estado.opciones, 132);
     assert.match(estado.caption, /131 de 132 reuniones/);
+    assert.match(estado.caption, /2009/);
+    assert.match(estado.caption, /2015/);
     /* El split: con los gráficos ya pintados, las citas todavía no se piden. */
     assert.equal(estado.citasPayload, 'undefined');
 
@@ -186,15 +192,60 @@ test('Fase 3 pinta los 6 bloques, difiere las citas y opera por teclado', { time
       { timeout: 10000 }
     );
 
-    /* Teclado: enfocar un marcador y pulsar Enter abre esa reunión. */
+    /* Teclado: el chip «Tono × TPM» es un botón real; Enter lo activa. */
     await page.evaluate(() => {
       document.querySelector('#stageValidation')?.scrollIntoView({ block: 'start' });
-      document.querySelector('.tpm-marker[data-meeting="RPM-2009-03-12"]')?.focus();
+      document.querySelectorAll('#tpmChart .dispersion-chip')[3]?.focus();
     });
     await page.keyboard.press('Enter');
-    await page.waitForFunction(() => document.getElementById('meetingSelect')?.value === 'RPM-2009-03-12', {
-      timeout: 10000,
+    await page.waitForFunction(
+      () => document.querySelectorAll('#tpmChart .dispersion-chip')[3]?.getAttribute('aria-pressed') === 'true',
+      { timeout: 10000 }
+    );
+    const capTono = await page.evaluate(
+      () => document.querySelector('#tpmChart .dispersion-caption')?.textContent || ''
+    );
+    assert.match(capTono, /Tono × TPM: cada intervención queda sobre el acuerdo/);
+
+    /* Cursor: al asentarse la formación, barrer el canvas identifica un
+       conjunto y su tarjeta abre esa reunión en el explorador. */
+    const caja = await page.evaluate(() => {
+      const r = document.querySelector('#tpmChart canvas.dispersion-canvas')?.getBoundingClientRect();
+      return r ? { x: r.x, y: r.y, w: r.width, h: r.height } : null;
     });
+    assert.ok(caja, 'canvas del bloque 01 presente');
+    const antesDelPick = await page.evaluate(() => document.getElementById('meetingSelect')?.value || '');
+    let textoTarjeta = '';
+    let encontrada = false;
+    const limite = Date.now() + 60000;
+    /* Dos pasadas: la primera puede barrer mientras la física aún asienta. */
+    while (!encontrada && Date.now() < limite) {
+      for (let gy = caja.y + 34; gy < caja.y + caja.h - 24 && !encontrada && Date.now() < limite; gy += 24) {
+        for (let gx = caja.x + 64; gx < caja.x + caja.w - 24 && Date.now() < limite; gx += 26) {
+          await page.mouse.move(gx, gy);
+          await sleep(60);
+          textoTarjeta = await page.evaluate(() => {
+            const t = document.querySelector('#tpmChart .dispersion-card');
+            return t && !t.hidden ? t.textContent : '';
+          });
+          if (textoTarjeta) {
+            encontrada = true;
+            break;
+          }
+        }
+      }
+    }
+    assert.ok(textoTarjeta, 'el cursor identifica un conjunto del gráfico');
+    assert.match(textoTarjeta, /Ver esta reunión en el explorador/);
+    await page.click('#tpmChart .dispersion-card .dispersion-card-btn');
+    await page.waitForFunction(
+      (prev) => {
+        const v = document.getElementById('meetingSelect')?.value || '';
+        return v.startsWith('RPM-') && v !== prev;
+      },
+      antesDelPick,
+      { timeout: 10000 }
+    );
 
     assert.deepEqual(errors, []);
   } finally {

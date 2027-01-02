@@ -20,6 +20,7 @@
     "Impostor 2.5D (desde ADR 0020): js/impostor.min.js solo viaja si no hay WebGL o el adaptativo colapsa al póster; en visitas normales no se pide. Sus sprites (assets/impostor/*.webp, 60 archivos) son el escenario pre-renderizado de ese nivel: techo raw medido con el mismo margen que los GLB.",
     "Techo JS app 215→216 (ADR 0020): +0,8 KiB gzip de pegamento del nivel impostor en main.js; el motor en sí viaja en el payload diferido propio y las visitas normales no lo pagan.",
     "Cuadros del método (desde ADR 0026; fuentes Commons desde ADR 0027): assets/cuadros/*.webp (106 KiB medidos desde ADR 0027, techo 250) viajan perezosos (loading=lazy) y solo se piden al acercarse al Acto IV. El techo del HTML no subió: las cuatro figuras se absorbieron recortando comentarios y atributos del propio index.html.",
+    "Tono contra TPM en partículas (desde ADR 0031): js/tpm-particulas.min.js (5,1 KiB gzip medido, techo 5,6) solo viaja al acercarse a Resultados, reutiliza el payload de dispersión y el d3 ya cargado; la portada no paga ninguno. Es el mismo patrón de techo fijado al medir que el motor del bloque 04.",
     "Dispersión en partículas (desde ADR 0030): js/data/dispersion.min.js (15,7 KiB gzip medido, techo 17) y js/dispersion-particulas.min.js (4,3 KiB gzip medido, techo 4,7) solo viajan al acercarse a Resultados; la portada no paga ninguno. El pegamento en validation.js quedó dentro del techo JS app vigente (218): no subió. El techo del motor se fijó al medir la versión de formaciones mutantes (4,3 medido): sigue siendo un recurso diferido que la portada no paga."
   ],
   "entries": [
@@ -111,6 +112,12 @@
       "name": "JS motor dispersión partículas (diferido)",
       "files": ["js/dispersion-particulas.min.js"],
       "budgetKiB": 4.7,
+      "mode": "gzip"
+    },
+    {
+      "name": "JS motor tono-TPM partículas (diferido)",
+      "files": ["js/tpm-particulas.min.js"],
+      "budgetKiB": 5.6,
       "mode": "gzip"
     },
     {

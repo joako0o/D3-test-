@@ -165,7 +165,10 @@ test('?lang=en traduce la página y el toggle cambia en caliente, ida y vuelta',
 
     const readValidation = () =>
       page.evaluate(() => ({
-        anotaciones: [...document.querySelectorAll('#tpmChart .chart-annotation')].map((n) => n.textContent),
+        /* Bloque 01 en partículas (ADR 0031): sin nodos SVG; el contrato EN
+           son los chips y la leyenda estática, ya traducidos. */
+        tpmChips: [...document.querySelectorAll('#tpmChart .dispersion-chip')].map((b) => b.textContent.trim()),
+        tpmCaption: document.getElementById('tpmCaption')?.textContent || '',
         heatHead: document.querySelector('#heatmapGrid thead th')?.textContent,
         heatCaption: document.getElementById('heatmapCaption')?.textContent || '',
         opcion0: document.querySelector('#meetingSelect option')?.textContent || '',
@@ -179,10 +182,8 @@ test('?lang=en traduce la página y el toggle cambia en caliente, ida y vuelta',
       }));
 
     const valEn = await readValidation();
-    assert.ok(
-      valEn.anotaciones.some((t) => t.includes('dovish turn')),
-      valEn.anotaciones.join(' | ')
-    );
+    assert.deepEqual(valEn.tpmChips, ['The background', 'Over time', 'By decision', 'Tone × TPM', 'Replay the tour']);
+    assert.match(valEn.tpmCaption, /2009 dovish crisis/);
     assert.equal(valEn.heatHead, 'Thematic axis');
     assert.match(valEn.heatCaption, /Only inflation is directional: hawkish 20\.4%/);
     assert.match(valEn.opcion0, /policy rate/);

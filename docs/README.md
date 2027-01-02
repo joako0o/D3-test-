@@ -65,6 +65,7 @@ la que la documentación de muchos proyectos no sirve para nada.
 | [0028](decisiones/0028-hibrido-vertical-con-entrada-lateral.md) | El scroll 01→04 sigue vertical y aislado, con entrada lateral del cuadro y su texto (sin pin horizontal); el paso 04 fluye en portátiles bajos para no recortar (enmienda a 0024 y 0026) |
 | [0029](decisiones/0029-marco-dorado-centrado-del-borrador.md) | El marco recupera el dorado del borrador (pared, banda dorada, filete y placa sobre la pared) y el acercamiento crece centrado hasta llenar el marco, sin recortar la obra (enmienda a 0026) |
 | [0030](decisiones/0030-bloque-04-en-particulas.md) | El bloque 04 de Validación es una nube de intervenciones que muta entre cinco formaciones estilo Hamilton (muestra determinista 1/3 declarada; payload y motor diferidos), con la banda agregada como estado final y respaldo |
+| [0031](decisiones/0031-bloque-01-en-particulas.md) | El bloque 01 de Validación se forma desde el fondo: 781 conjuntos actor×reunión (sin payload nuevo ni muestreo) que la física d3 asienta y muta de círculo a píldora entre el tiempo, la decisión y el tono×TPM —el gráfico de siempre como estado final—; motor diferido y SVG de marcadores como respaldo |
 
 ## Estado de cada tipo (honesto)
 

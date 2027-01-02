@@ -10,7 +10,7 @@
  * QUÉ CUENTA COMO "ENTRADA" (lo que sí se usa por definición)
  *   - js/main.js: el punto de entrada del sitio (lo carga index.html).
  *   - js/scene/impostor.js: payload diferido que main.js inyecta como <script> al degradar (ADR 0020).
- *   - js/sections/timeline-formation.js y dispersion-particulas.js: motores diferidos que se inyectan como <script> al acercarse a Resultados (ADR 0022 y 0030).
+ *   - js/sections/timeline-formation.js y dispersion-particulas.js: motores diferidos que se inyectan como <script> al acercarse a Resultados (ADR 0022, 0030 y 0031).
  *   - scripts/**, tools/**, tests/**: se ejecutan desde npm scripts o desde
  *     node --test; no los importa nadie, y eso no es un error.
  *
@@ -38,6 +38,7 @@ export default {
     'js/main.js',
     'js/scene/impostor.js',
     'js/sections/timeline-formation.js',
+    'js/sections/tpm-particulas.js',
     'js/sections/dispersion-particulas.js',
     'scripts/**/*.mjs',
     'tools/**/*.mjs',
