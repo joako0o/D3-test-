@@ -247,15 +247,6 @@ window.__I18N_EN = {
     'Señal textual anual del corpus: (hawkish − dovish) sobre el total de intervenciones H/D/N clasificables de cada año': 'Annual textual signal of the corpus: (hawkish − dovish) over the total classifiable H/D/N interventions of each year',
     'Hawkish · señal restrictiva +': 'Hawkish · restrictive signal +',
     'Dovish · señal expansiva −': 'Dovish · expansionary signal −',
-    'El universo': 'The universe',
-    'La señal': 'The signal',
-    'El resto': 'The remainder',
-    'La curva': 'The curve',
-    'Cada punto representa ~{factor} intervenciones, tal como se dijeron en la sala: {total} en total.': 'Each point represents ~{factor} interventions, as spoken in the room: {total} in total.',
-    'Cada punto es una intervención, tal como se dijeron en la sala: {total} en total.': 'Each point is one intervention, as spoken in the room: {total} in total.',
-    'Al etiquetarlas, el {shareN} % queda neutral. Solo el {shareHD} % toma partido.': 'Once labeled, {shareN}% stays neutral. Only {shareHD}% takes a side.',
-    'Las neutrales se atenúan, pero siguen en el cálculo. Tomaron partido {h} hawkish y {d} dovish.': 'The neutral ones fade, but they stay in the calculation. {h} hawkish and {d} dovish took a side.',
-    'Por año, su balance dibuja la curva. Con las neutrales en el denominador, la señal va de {min} a {max}.': 'Grouped by year, their balance draws the curve. With neutrals in the denominator, the signal goes from {min} to {max}.',
 
     /* sections/validation.js */
     'la lectura más hawkish de las {total} reuniones': 'the most hawkish reading of the {total} meetings',

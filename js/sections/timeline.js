@@ -186,47 +186,6 @@ const SERIES_COPY = {
   note: getTimelineNote,
 };
 
-/* Caption de la formación: cuatro tiempos, misma voz que la nota. Los
-   números salen de los conteos reales de la serie (nada fijo a mano). */
-const FORMATION_CAPTION_LABELS = () => [
-  tr('El universo'),
-  tr('La señal'),
-  tr('El resto'),
-  tr('La curva'),
-];
-
-const formationCaptionText = (index, formation) => {
-  const { counts, total, factor } = formation;
-  const share = (value) => dec(total ? (value / total) * 100 : 0, 1);
-  if (index === 0) {
-    return factor > 1
-      ? tr('Cada punto representa ~{factor} intervenciones, tal como se dijeron en la sala: {total} en total.', {
-        factor: fmtInt(factor),
-        total: fmtInt(total),
-      })
-      : tr('Cada punto es una intervención, tal como se dijeron en la sala: {total} en total.', {
-        total: fmtInt(total),
-      });
-  }
-  if (index === 1) {
-    return tr('Al etiquetarlas, el {shareN} % queda neutral. Solo el {shareHD} % toma partido.', {
-      shareN: share(counts.neutral),
-      shareHD: share(counts.hawkish + counts.dovish),
-    });
-  }
-  if (index === 2) {
-    return tr('Las neutrales se atenúan, pero siguen en el cálculo. Tomaron partido {h} hawkish y {d} dovish.', {
-      h: fmtInt(counts.hawkish),
-      d: fmtInt(counts.dovish),
-    });
-  }
-  const signed = (value) => `${value >= 0 ? '+' : '−'}${dec(Math.abs(value), 2)}`;
-  return tr('Por año, su balance dibuja la curva. Con las neutrales en el denominador, la señal va de {min} a {max}.', {
-    min: signed(formation.minValue),
-    max: signed(formation.maxValue),
-  });
-};
-
 /* Payload diferido de la formación (ADR 0022): patrón impostor — una
    promesa cacheada y un <script> clásico que registra
    window.__rpmTimelineFormation. Si falla o tarda más de 4 s, resolve(null)
@@ -499,11 +458,7 @@ function getSparkYear(tipX, series, x, fallbackYear) {
    buildTimeline vacía, así que se recrea con la geometría vigente. */
 function createFormationLayer(ctx, container, layout, x, y) {
   const api = formationApiNow();
-  const caption = document.getElementById('formationCaption');
-  if (!caption || !api || prefersReducedMotion()) {
-    if (caption) caption.hidden = true;
-    return null;
-  }
+  if (!api || prefersReducedMotion()) return null;
   const series = ctx.corpusSeries;
   const canvas = document.createElement('canvas');
   canvas.className = 'timeline-formation-canvas';
@@ -523,12 +478,9 @@ function createFormationLayer(ctx, container, layout, x, y) {
         : layout.innerW / 10,
     }),
     layout,
-    caption,
-    captionIndex: -1,
     slide: { x: 0, y: 0 },
     dirty: false,
   };
-  caption.hidden = false;
   return layer;
 }
 
@@ -576,33 +528,6 @@ function drawFormation(layer, phases, timeSec) {
   layer.dirty = true;
 }
 
-/* Caption narrativo de cada tiempo: texto nuevo con una entrada suave. No es
-   aria-live: la nota del gráfico y el detalle anual ya cuentan esto a quien
-   usa lector de pantalla; aquí solo cambia lo visible, sin anunciar. */
-function updateFormationCaption(layer, index) {
-  if (!layer || layer.captionIndex === index) return;
-  layer.captionIndex = index;
-  const stepEl = layer.caption.querySelector('.formation-step');
-  let textEl = stepEl ? stepEl.nextElementSibling : null;
-  if (!textEl && stepEl) {
-    textEl = document.createElement('span');
-    stepEl.after(textEl);
-  }
-  if (stepEl) {
-    stepEl.textContent = tr('{n} · {label}', {
-      n: String(index + 1).padStart(2, '0'),
-      label: FORMATION_CAPTION_LABELS()[index],
-    });
-  }
-  if (textEl) textEl.textContent = formationCaptionText(index, layer.formation);
-  if (typeof layer.caption.animate === 'function') {
-    layer.caption.animate(
-      [{ opacity: 0.2, transform: 'translateY(5px)' }, { opacity: 1, transform: 'translateY(0)' }],
-      { duration: 450, easing: 'ease-out' },
-    );
-  }
-}
-
 /* El frame de scroll: mueve el dashoffset, la chispa, el año flotante y
    enciende lo que la chispa ya pasó. Todo sale de un único `progress`. */
 function createTimelineRender(scene) {
@@ -642,7 +567,6 @@ function createTimelineRender(scene) {
     scene.meetingTicks.style('stroke', (d) =>
       (!preLine && lit(d.cx) ? 'rgba(255,215,106,0.75)' : 'rgba(255,255,255,0.13)'));
     if (layer) {
-      updateFormationCaption(layer, phases.captionIndex);
       if (phases.fade < 1) drawFormation(layer, phases, performance.now() / 1000);
       else clearFormationCanvas(layer);
     }
@@ -896,7 +820,7 @@ export function initTimeline() {
     startFormationAutoplay: () => {},
   };
 
-  wireFormation(ctx, syncTimelinePinHeight);
+  wireFormation(ctx);
 
   /* Deriva ambiental: rAF solo mientras la sección es visible y quedan
      partículas en escena. El scrub dibuja en render(); esto anima el
@@ -939,7 +863,7 @@ export function initTimeline() {
    (0023) reproduce la secuencia en ~8 s al fijarse el panel: el progreso
    efectivo es el máximo entre autoplay y scrub, no se repite en esta carga
    y con reduced-motion no arranca. */
-function wireFormation(ctx, syncTimelinePinHeight) {
+function wireFormation(ctx) {
   /* Formación (ADR 0022): al acercarse se pide el payload diferido. Al
      llegar se monta la capa sobre la geometría ya construida (sin
      reconstruir el SVG) y se repinta el frame vigente; si falla, el gráfico
@@ -957,10 +881,6 @@ function wireFormation(ctx, syncTimelinePinHeight) {
     ctx.state.formationLayer = createFormationLayer(ctx, container, geom.layout, geom.x, geom.y);
     if (ctx.state.formationLayer) {
       ctx.state.render(Math.max(ctx.state.progress || 0, ctx.state.formationAutoP || 0));
-      syncTimelinePinHeight();
-      /* El caption recién visible agranda el tramo fijado: sin refresh, el
-         fin del pin queda calculado con el alto anterior. */
-      requestAnimationFrame(() => ScrollTrigger.refresh());
       if (ctx.state.formationAutoPending) {
         ctx.state.formationAutoPending = false;
         startFormationAutoplay();
@@ -970,7 +890,7 @@ function wireFormation(ctx, syncTimelinePinHeight) {
   const kickFormationLoad = () => { loadFormationModule().then(settleFormationApi); };
   ctx.kickFormationLoad = kickFormationLoad;
 
-  /* Autoplay de la formación (enmienda ADR 0023): al fijarse el panel, la
+  /* Autoplay de la formación (enmiendas ADR 0023/0024): al centrarse el panel, la
      secuencia se reproduce sola en ~8 s, sin pedir scroll. El progreso
      efectivo es el máximo entre el autoplay y el scrub: si el lector
      scrollea más rápido, la secuencia cede sin saltar atrás; una vez
@@ -1031,6 +951,16 @@ function wireTimelineScroll(ctx, requestBuild) {
     }, 200);
   });
 
+  /* Autoplay al centrarse (enmienda ADR 0024): cuando el panel llega al
+     centro de la pantalla, las partículas parten dispersas y se reordenan
+     solas, una vez por carga. El pin de abajo solo lo fija en su sitio. */
+  ScrollTrigger.create({
+    trigger: '#stageTimeline',
+    start: 'top center',
+    onEnter: () => ctx.startFormationAutoplay(),
+    onEnterBack: () => ctx.startFormationAutoplay(),
+  });
+
   ScrollTrigger.create({
     trigger: '#stageTimeline',
     start: 'top top',
@@ -1040,8 +970,6 @@ function wireTimelineScroll(ctx, requestBuild) {
        retraso y, al scrollear a saltos (teclado/barra), la escena se veía
        quieta un instante antes de reaccionar — justo en el clímax. */
     scrub: 0.5,
-    onEnter: () => ctx.startFormationAutoplay(),
-    onEnterBack: () => ctx.startFormationAutoplay(),
     onUpdate: (self) => {
       ctx.state.scrubProgress = self.progress;
       ctx.state.render(Math.max(self.progress, ctx.state.formationAutoP || 0));
