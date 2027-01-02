@@ -81,6 +81,9 @@ npm start          # mirar la página de verdad: la red no ve lo que ve el ojo
 Si tocaste `js/`, `build-js.mjs` sube el `?v=` de `app.js`; si tocaste `css/`,
 sube el de `bundle.css`. Se publica lo que hay en el repo (HTML, GLB, fuentes)
 más los derivados regenerados.
+Los sprites de `assets/impostor/` son derivados de los GLB del hero: si
+tocaste uno de esos GLB, regenerarlos con `npm run impostors` y publicar el
+resultado (ADR 0020).
 
 ### Tocar una función grande o el estado del 3D
 

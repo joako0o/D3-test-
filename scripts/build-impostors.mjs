@@ -3,7 +3,7 @@
  * Chromium y exporta WebP con alfa que la página compone con transforms 2D
  * en vez de renderizar WebGL por frame.
  *
- * Uso: node scripts/build-impostors.mjs.
+ * Uso: npm run impostors (o node scripts/build-impostors.mjs).
  * Salida: assets/impostor/*.webp — coin-00…23, door-frame, door-L/R-<ang>
  * (cada 6° de 0 a 78, nivel 2 del ADR 0020), pedestal y ring-0…5 (anillos
  * de partículas pre-renderizados para La Sala). El script sirve el repo en

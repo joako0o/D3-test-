@@ -2,7 +2,7 @@
 
 <!-- GENERADO por scripts/build-docs.mjs. No editar a mano: `npm run docs`. -->
 
-Hay 44 scripts en `package.json`. La columna "qué hace" sale de la
+Hay 45 scripts en `package.json`. La columna "qué hace" sale de la
 cabecera del archivo que ejecuta cada uno; si aparece "—" es que el comando no
 apunta a un archivo propio (una herramienta externa) y conviene documentarlo aquí.
 
@@ -29,6 +29,7 @@ apunta a un archivo propio (una herramienta externa) y conviene documentarlo aqu
 | `test:browser` | `node --test tests/*.browser.mjs` | pruebas que necesitan navegador real (Puppeteer). |
 | `shots` | `node scripts/screenshots/capture.mjs` | galería de capturas reales del sitio, con WebGL. |
 | `hero:check` | `node scripts/screenshots/hero-check.mjs` | ¿aguanta la portada en pantallas que no son la tuya? |
+| `impostors` | `node scripts/build-impostors.mjs` | genera los sprites "impostor" del prototipo 2.5D |
 | `perf` | `node scripts/perf/measure.mjs` | ¿qué cuesta mover esta página? |
 | `startup` | `node scripts/perf/startup.mjs` | ¿qué bloquea el hilo principal mientras la página ARRANCA? |
 | `perf:early` | `node scripts/perf/early-scroll.mjs` | ¿por qué se arrastra el PRINCIPIO de la página? |
