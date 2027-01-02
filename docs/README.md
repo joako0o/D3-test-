@@ -59,6 +59,7 @@ la que la documentación de muchos proyectos no sirve para nada.
 | [0022](decisiones/0022-grafico-formado-por-particulas.md) | El gráfico se forma con sus partículas: cada punto es una intervención (una sola vez, al abrir Resultados) |
 | [0023](decisiones/0023-formacion-automatica-y-ritmo.md) | La formación se reproduce sola al llegar y los beats se sostienen (enmienda a 0022) |
 | [0024](decisiones/0024-sin-captions-al-centro-y-pasos-a-pantalla.md) | Sin captions de fase; la formación parte al centrarse el gráfico y los pasos del Acto IV ocupan solos la pantalla (enmienda a 0022 y 0023) |
+| [0025](decisiones/0025-la-pausa-cubre-la-validacion.md) | Los bloques gráficos de la Validación se quedan en pantalla para leerse, con flujo en pantallas angostas o bajas (enmienda a 0024) |
 
 ## Estado de cada tipo (honesto)
 

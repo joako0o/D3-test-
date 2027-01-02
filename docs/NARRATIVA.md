@@ -237,7 +237,10 @@ de Voces sumadas a las pausas que ya tenían el objetivo, La Sala y la demo.
 Desde ADR 0024, los pasos del Acto IV se apilan como paneles sticky de
 pantalla completa: cada paso se lee solo, bien distribuido, sin asomar el
 anterior ni el siguiente en los márgenes (en pantallas angostas o bajas
-vuelven al flujo para no recortar el contenido).
+vuelven al flujo para no recortar el contenido). Los seis bloques gráficos
+de la Validación reciben el mismo panel sticky en pantallas de escritorio
+(ADR 0025); en angostas o bajas fluyen, porque su contenido construido
+supera el alto útil y el panel lo recortaría.
 
 La sección V-C vive dentro de la ficha de la voz: una cita de la voz seleccionada, su atribución, fecha y un enlace directo a la RPM oficial. El explorador por reunión (índice, filtro anual y lector) se restauró una vez y finalmente se retiró del camino principal (2026-12-28); la trazabilidad se concentra en esa tarjeta compacta. El enlace solo se habilita para una fuente HTTPS del dominio oficial del Banco Central.
 

@@ -57,12 +57,31 @@
   line-height: 1.55;
 }
 
+/* Aislamiento por bloque (ADR 0025): panel sticky de pantalla completa;
+   cada gráfico se queda en pantalla para leerse y el siguiente lo cubre.
+   Fondo opaco: sin él se transparentaría el bloque de debajo. */
 .validation-block {
-  margin: 3.2rem auto;
+  position: sticky;
+  top: 0;
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  margin: 0 auto;
   padding: 1.6rem 1.4rem 1.4rem;
   border: 1px solid rgba(255, 255, 255, 0.09);
   border-radius: 16px;
-  background: rgba(10, 14, 26, 0.55);
+  background: linear-gradient(180deg, #0c1220, var(--color-bg));
+}
+/* En pantallas angostas o bajas el panel recortaría el gráfico (el bloque
+   de citas mide 1049px en móvil): vuelve al flujo (ADR 0025). */
+@media (max-width: 900px), (max-height: 700px) {
+  .validation-block {
+    position: relative;
+    min-height: 0;
+    margin: 3.2rem auto;
+    background: rgba(10, 14, 26, 0.55);
+  }
 }
 .validation-block-title {
   font-family: var(--font-body);
