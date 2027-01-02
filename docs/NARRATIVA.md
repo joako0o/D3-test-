@@ -219,6 +219,15 @@ La chispa que aterriza en El Método se vuelve una línea temporal. El plano agr
 
 El timeline ahora añade un selector anual sincronizado con los puntos del gráfico. La ficha del año muestra conteos H/D/N, participación porcentual y barras de composición; todas las proporciones usan las filas clasificables de ese año como denominador. La selección debe conservarse con teclado, puntero y al reconstruir el gráfico tras un resize. No es una segunda muestra: orienta la lectura del mismo corpus anual y su scroll-scrub sigue siendo reversible.
 
+Al abrirse el pin, el gráfico se forma con sus partículas (ADR 0022): las
+intervenciones comparecen como puntos que se tiñen por su clase, se ordenan
+en columnas por año — dorado sobre el cero, azul bajo el cero — y la curva
+se dibuja sobre ellas antes de que se desvanezcan. Es el mismo gesto que La
+Sala anuncia («cada partícula es una intervención») cobrado una sola vez, al
+presentar la curva por primera vez; los captions declaran en cada tiempo que
+las neutrales (91,2 %) siguen en el denominador. En pantallas estrechas cada
+punto agrupa ~4 intervenciones y el caption lo dice.
+
 La sección V-C vive dentro de la ficha de la voz: una cita de la voz seleccionada, su atribución, fecha y un enlace directo a la RPM oficial. El explorador por reunión (índice, filtro anual y lector) se restauró una vez y finalmente se retiró del camino principal (2026-12-28); la trazabilidad se concentra en esa tarjeta compacta. El enlace solo se habilita para una fuente HTTPS del dominio oficial del Banco Central.
 
 El gráfico anual ya no funciona como sección aislada: es el tramo de panorama dentro de la portada de resultados. La evidencia compacta tampoco es otro acto independiente: cierra el perfil devolviendo la cita a su acta. El perfil conserva un enlace directo a la fuente cuando la cita curada lo trae.

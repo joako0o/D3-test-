@@ -196,7 +196,8 @@ Cinco capas. La regla es que cada una solo puede depender de las de arriba.
 │   ├── sections/             · una sección de scrollytelling por archivo
 │   │   ├── act-browser.js      · "Navegador de actas"
 │   │   ├── voice-explorer.js   · "Las voces" — directorio editorial
-│   │   └── timeline.js         · "Orientación por año" (D3, serie del corpus)
+│   │   ├── timeline.js         · "Orientación por año" (D3, serie del corpus)
+│   │   └── timeline-formation.js · partículas que forman el gráfico anual (puro; payload js/timeline-formation.min.js)
 │   ├── types/globals.d.ts    · declaraciones para `npm run types` (vendor clásico, window.QUOTES/CORPUS)
 │   ├── lib/three/            · Three.js r160 + addons (GLTF+Draco, BufferGeometryUtils, RoomEnvironment)
 │   ├── vendor/               · GSAP, ScrollTrigger, SplitText, CustomEase, D3, Lenis, Draco
@@ -205,7 +206,8 @@ Cinco capas. La regla es que cada una solo puede depender de las de arriba.
 ├── tests/                    · tests unitarios con node:test (`npm test`)
 │   ├── period.test.mjs          período, corpus CSV, copy sin cifras viejas, epílogo
 │   ├── topics.test.mjs          matcher por palabra (meta≠metal, peso≠pesado)
-│   └── quote-axis.test.mjs      eje hawkish/dovish, magnitud, trazabilidad id/source
+│   ├── quote-axis.test.mjs      eje hawkish/dovish, magnitud, trazabilidad id/source
+│   └── timeline-formation.test.mjs formación por partículas: proporciones, determinismo, ventanas
 ├── LICENSE                  ISC (ver § Licencia)
 ├── tools/
 │   ├── smoke-test.mjs     204 · `npm run check`

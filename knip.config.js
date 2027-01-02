@@ -33,7 +33,14 @@
 process.env.KNIP_DISABLE_RAW_TRANSFER ||= '1';
 
 export default {
-  entry: ['js/main.js', 'js/scene/impostor.js', 'scripts/**/*.mjs', 'tools/**/*.mjs', 'tests/**/*.mjs'],
+  entry: [
+    'js/main.js',
+    'js/scene/impostor.js',
+    'js/sections/timeline-formation.js',
+    'scripts/**/*.mjs',
+    'tools/**/*.mjs',
+    'tests/**/*.mjs',
+  ],
   project: ['js/**/*.js', 'scripts/**/*.mjs', 'tools/**/*.mjs', 'tests/**/*.mjs'],
   ignore: ['js/lib/**', 'js/vendor/**', 'js/data/**', 'js/app.js', 'js/**/*.min.js', 'js/legacy/**'],
   /* three lo resuelve esbuild desde node_modules; lighthouse, puppeteer-core,

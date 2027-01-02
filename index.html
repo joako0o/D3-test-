@@ -92,7 +92,7 @@
        y `npm run check` avisa si quedó viejo. Ver scripts/build-css.mjs y
        css/README.md. Las fuentes siguen siendo self-hosted: sin Google Fonts,
        el render no cambia entre local, CI y producción y funciona offline. -->
-  <link rel="stylesheet" href="css/bundle.css?v=208" />
+  <link rel="stylesheet" href="css/bundle.css?v=210" />
 
   <!-- UNA SOLA ENTRADA DE JS: js/app.js es el bundle de main.js + three.js
        (tree-shaken desde el fuente modular) + addons + core/scene/sections,
@@ -108,7 +108,7 @@
        El <script type=module> real vive al final del <body> (el bundle
        depende de los vendor con `defer`, que se ejecutan en orden de
        documento); aquí solo se ADELANTA la descarga. -->
-  <link rel="modulepreload" href="js/app.js?v=396" />
+  <link rel="modulepreload" href="js/app.js?v=400" />
 
   <!-- Los dos GLB que siempre se usan (moneda y puerta): se empiezan a bajar
        mientras el JS aún se está parseando, no después. La URL (query
@@ -556,6 +556,7 @@
         <span class="story-connector">Cada año deja una huella</span>
         <h3 class="timeline-title" id="timelineTitle" data-timeline-title>Orientaci&oacute;n por a&ntilde;o</h3>
         <p class="timeline-note" id="timelineNote"></p>
+        <p class="formation-caption" id="formationCaption"><span class="formation-step"></span></p>
         <div class="timeline-container" id="timelineContainer"></div>
         <div class="timeline-detail" id="timelineDetail" aria-live="polite" aria-atomic="true" aria-labelledby="timelineSelectedYear">
           <div class="timeline-detail-controls">
@@ -750,7 +751,7 @@
   <!-- quotes.min.js es DERIVADO de js/data/quotes.js (script clásico, define
        window.QUOTES): lo regenera `npm run build:js` y `npm run check` avisa
        si quedó viejo. En el repo se edita siempre el .js. -->
-  <script type="module" src="js/app.js?v=396"></script>
+  <script type="module" src="js/app.js?v=400"></script>
 
 
 </body>

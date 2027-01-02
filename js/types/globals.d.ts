@@ -54,6 +54,9 @@ declare global {
     CustomEase?: any;
     Lenis?: any;
     d3?: any;
+    /* Formación del gráfico anual (ADR 0022): payload diferido
+       js/timeline-formation.min.js, pedido al acercarse a Resultados. */
+    __rpmTimelineFormation?: any;
     /* Limpieza del listener de resize de la línea de tiempo. */
     __timelineResizeCleanup?: () => void;
     /* Marca de arranque completo de main.js (la usan las pruebas de navegador). */
