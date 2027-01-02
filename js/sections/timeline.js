@@ -16,6 +16,14 @@
  * Se inserta dentro de la portada de Resultados; no crea un acto propio.
  * Sección autocontenida: DOM + D3 + GSAP. No toca la escena 3D.
  */
+/* Formación con partículas (ADR 0022): al abrirse el pin, las intervenciones
+ * comparecen como puntos que se tiñen, se ordenan por año y dibujan la
+ * curva antes de desvanecerse. Módulo puro en payload diferido
+ * (timeline-formation.js); si no llega o hay reduced-motion, el gráfico se
+ * muestra completo, como antes de esta decisión. Al fijarse el panel la
+ * secuencia se reproduce sola una vez (ADR 0023); el scrub manda si el
+ * lector va más rápido.
+ */
 /* Misma URL (query incluida) que en main.js: con specifiers distintos el
    navegador instancia DOS módulos viewport.js, cada uno con su snapshot. */
 import { loadD3 } from '../core/d3-loader.js';
@@ -144,7 +152,7 @@ export const getTimelineNote = (summary) => {
   const analyzableRows = corpusAnalyzableTotal(summary) || 0;
   const undecidableRows = summary?.noDecidibles ?? 0;
   const neutralShare = analyzableRows ? dec((summary.neutral / analyzableRows) * 100, 1) : '—';
-  return tr('Cada punto calcula <strong>(hawkish − dovish) / total H/D/N del año</strong>; incluye las intervenciones neutrales. La serie suma {analyzable} intervenciones clasificables; el archivo bruto contiene {filas} filas y {undecidable} no decidible queda fuera. Neutrales en el universo clasificable: {neutralShare} %. H/D/N es señal textual, no una medición de la decisión efectiva; el score del modelo no está calibrado.', {
+  return tr('Cada punto calcula <strong>(hawkish − dovish) / total H/D/N del año</strong>, neutrales incluidas. La serie suma {analyzable} intervenciones clasificables, de {filas} filas brutas; {undecidable} no decidible queda fuera. Neutrales: {neutralShare} %. Es señal textual, no una medición de la decisión efectiva, y el score no está calibrado.', {
     analyzable: fmtInt(analyzableRows),
     filas: summary?.filas != null ? fmtInt(summary.filas) : fmtInt(9725),
     undecidable: undecidableRows,
@@ -177,6 +185,43 @@ const SERIES_COPY = {
   },
   note: getTimelineNote,
 };
+
+/* Payload diferido de la formación (ADR 0022): patrón impostor — una
+   promesa cacheada y un <script> clásico que registra
+   window.__rpmTimelineFormation. Si falla o tarda más de 4 s, resolve(null)
+   y el gráfico sigue su camino completo. */
+let formationModulePromise = null;
+const loadFormationModule = () => {
+  if (formationModulePromise) return formationModulePromise;
+  formationModulePromise = new Promise((resolve) => {
+    if (window.__rpmTimelineFormation) {
+      resolve(window.__rpmTimelineFormation);
+      return;
+    }
+    const script = document.createElement('script');
+    script.src = 'js/timeline-formation.min.js';
+    script.async = true;
+    const settle = () => {
+      const api = window.__rpmTimelineFormation || null;
+      if (!api) formationModulePromise = null;
+      resolve(api);
+    };
+    script.onload = settle;
+    script.onerror = settle;
+    setTimeout(() => {
+      if (!window.__rpmTimelineFormation) {
+        script.remove();
+        settle();
+      }
+    }, 4000);
+    document.head.appendChild(script);
+  });
+  return formationModulePromise;
+};
+const formationApiNow = () => window.__rpmTimelineFormation || null;
+
+const prefersReducedMotion = () => typeof window.matchMedia === 'function'
+  && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /* ── Piezas del dibujo ─────────────────────────────────────────────────
  * `initTimeline` monta y `buildTimeline` dibuja; cada paso del dibujo vive
@@ -401,31 +446,130 @@ function getSparkYear(tipX, series, x, fallbackYear) {
   return { year, value };
 }
 
+/* ── Formación con partículas (ADR 0022) ────────────────────────────────
+ * Canvas sobre el área del gráfico: el SVG manda en la geometría (viewBox) y
+ * el canvas se dibuja en esas mismas coordenadas escaladas, así las
+ * columnas de partículas nacen alineadas con los ejes y la curva que luego
+ * las reemplaza. Una pasada por clase; sin puntero (el SVG sigue recibiendo
+ * los clics de los puntos por debajo). */
+
+/* Crea la capa si el módulo puro ya llegó y el movimiento es bienvenido.
+   Mismo criterio en cada build: el canvas vive en el contenedor que
+   buildTimeline vacía, así que se recrea con la geometría vigente. */
+function createFormationLayer(ctx, container, layout, x, y) {
+  const api = formationApiNow();
+  if (!api || prefersReducedMotion()) return null;
+  const series = ctx.corpusSeries;
+  const canvas = document.createElement('canvas');
+  canvas.className = 'timeline-formation-canvas';
+  canvas.setAttribute('aria-hidden', 'true');
+  container.appendChild(canvas);
+  const layer = {
+    api,
+    canvas,
+    ctx2d: canvas.getContext('2d'),
+    formation: api.buildFormationParticles(series, {
+      innerW: layout.innerW,
+      innerH: layout.innerH,
+      zeroY: y(0),
+      xForYear: (year) => x(new Date(year, 6, 1)),
+      yearStep: series.length > 1
+        ? (x(series[series.length - 1].date) - x(series[0].date)) / (series.length - 1)
+        : layout.innerW / 10,
+    }),
+    layout,
+    slide: { x: 0, y: 0 },
+    dirty: false,
+  };
+  return layer;
+}
+
+function clearFormationCanvas(layer) {
+  if (!layer.dirty || !layer.ctx2d || !layer.canvas) return;
+  layer.dirty = false;
+  layer.ctx2d.setTransform(1, 0, 0, 1, 0, 0);
+  layer.ctx2d.clearRect(0, 0, layer.canvas.width, layer.canvas.height);
+}
+
+/* Un frame de la nube: tiñe por clase, asienta con stagger y deja derivar.
+   El radio nace en px CSS y se pasa a unidades del viewBox (que se encoge
+   en móvil), con un extra suave cuando cada punto agrupa varias filas. */
+function drawFormation(layer, phases, timeSec) {
+  const { canvas, ctx2d, formation, layout, api, slide } = layer;
+  if (!canvas || !ctx2d || !canvas.clientWidth || !canvas.clientHeight) return;
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const width = Math.round(canvas.clientWidth * dpr);
+  const height = Math.round(canvas.clientHeight * dpr);
+  if (canvas.width !== width || canvas.height !== height) {
+    canvas.width = width;
+    canvas.height = height;
+  }
+  const scaleX = width / layout.width;
+  const scaleY = height / layout.height;
+  ctx2d.setTransform(scaleX, 0, 0, scaleY, layout.margin.left * scaleX, layout.margin.top * scaleY);
+  ctx2d.clearRect(-layout.margin.left, -layout.margin.top, layout.width, layout.height);
+  const unit = layout.width / canvas.clientWidth;
+  const baseRadius = 1.25 * Math.pow(formation.factor, 0.35) * unit;
+  formation.byClass.forEach((particles, cls) => {
+    const style = api.formationStyleAt(cls, phases);
+    if (style.alpha <= 0.01 || !particles.length) return;
+    ctx2d.globalAlpha = style.alpha;
+    ctx2d.fillStyle = `rgb(${style.color[0]},${style.color[1]},${style.color[2]})`;
+    ctx2d.beginPath();
+    particles.forEach((particle) => {
+      api.particlePositionAt(particle, phases.settle, timeSec, slide);
+      const radius = baseRadius * particle.sizeJitter;
+      ctx2d.moveTo(slide.x + radius, slide.y);
+      ctx2d.arc(slide.x, slide.y, radius, 0, Math.PI * 2);
+    });
+    ctx2d.fill();
+  });
+  ctx2d.globalAlpha = 1;
+  layer.dirty = true;
+}
+
 /* El frame de scroll: mueve el dashoffset, la chispa, el año flotante y
    enciende lo que la chispa ya pasó. Todo sale de un único `progress`. */
 function createTimelineRender(scene) {
   return (progress) => {
     if (!scene.path) return;
+    const { state } = scene;
     const clamped = Math.max(0, Math.min(1, progress));
-    const drawn = clamped * scene.totalLen;
+    state.progress = clamped;
+    const layer = state.formationLayer || null;
+    const phases = layer ? layer.api.formationAt(clamped) : null;
+    state.lastPhases = phases;
+    /* La chispa dibuja en su ventana final cuando hay formación; sin capa,
+       identidad (comportamiento histórico) salvo el gráfico ya completo. */
+    const line = phases ? phases.line : (state.staticComplete ? 1 : clamped);
+    const drawn = line * scene.totalLen;
     scene.path.attr('stroke-dashoffset', scene.totalLen - drawn);
     const tip = scene.path.node().getPointAtLength(drawn);
     const tipX = tip.x;
+    const sparkVisible = !state.staticComplete && line > 0.004;
     scene.spark
       .attr('transform', `translate(${tip.x},${tip.y})`)
-      .attr('opacity', clamped > 0.004 ? 1 : 0);
+      .attr('opacity', sparkVisible ? 1 : 0);
     const { year, value } = getSparkYear(tipX, scene.series, scene.x, PERIOD_START);
     scene.sparkYear
       .attr('x', Math.max(16, Math.min(scene.innerW - 16, tipX)))
       .attr('y', value >= 0
         ? Math.min(scene.innerH - 14, tip.y + 24)
         : Math.max(14, tip.y - 22))
+      .attr('opacity', sparkVisible ? 1 : 0)
       .text(String(year));
     const lit = (cx) => cx <= tipX + 0.5;
-    scene.points.style('opacity', (d) => (lit(scene.x(d.date)) ? 0.95 : 0.16));
-    scene.valueLabels.style('opacity', (d) => (lit(scene.x(d.date)) ? 1 : 0.08));
+    /* Antes de la ventana de la chispa, puntos y valores esperan ocultos:
+       lo que se ve son las partículas contando su parte de la historia. */
+    const preLine = Boolean(layer) && line <= 0;
+    scene.points.style('opacity', (d) => (preLine ? 0 : (lit(scene.x(d.date)) ? 0.95 : 0.16)));
+    scene.valueLabels.style('opacity', (d) => (preLine ? 0 : (lit(scene.x(d.date)) ? 1 : 0.08)));
     scene.meetingTicks.style('stroke', (d) =>
-      (lit(d.cx) ? 'rgba(255,215,106,0.75)' : 'rgba(255,255,255,0.13)'));
+      (!preLine && lit(d.cx) ? 'rgba(255,215,106,0.75)' : 'rgba(255,255,255,0.13)'));
+    if (layer) {
+      if (phases.fade < 1) drawFormation(layer, phases, performance.now() / 1000);
+      else clearFormationCanvas(layer);
+    }
   };
 }
 
@@ -487,10 +631,20 @@ function buildTimeline(ctx) {
   const valueLabels = drawValueLabels(g, series, x, y, decimals, width);
   drawDirectionLabels(g, innerW, innerH);
 
+  /* Formación (ADR 0022): capa de partículas si el payload diferido ya
+     llegó. La geometría queda guardada para crearla sin reconstruir si el
+     módulo llega tarde (settleFormationApi). */
+  state.timelineGeom = { layout, x, y };
+  state.staticComplete = prefersReducedMotion() || state.formationFailed;
+  state.formationLayer = createFormationLayer(ctx, container, layout, x, y);
+
   gsap.to(container, { opacity: 1, duration: 0.3 });
   state.render = createTimelineRender({
-    path, totalLen, series, x, innerW, innerH, spark, sparkYear, points, valueLabels, meetingTicks,
+    path, totalLen, series, x, innerW, innerH, spark, sparkYear, points, valueLabels, meetingTicks, state,
   });
+  /* Tras reconstruir (resize/idioma/módulo tardío) el frame vigente manda:
+     sin esto, el gráfico volvía al progress 0 hasta el próximo scroll. */
+  state.render(Math.max(state.progress || 0, state.formationAutoP || 0));
 
   ctx.syncPinHeight();
   if (!state.pinRefreshScheduled) {
@@ -519,6 +673,7 @@ function createRequestBuild(ctx) {
       .then(() => {
         ctx.state.pending = false;
         buildTimeline(ctx);
+        if (typeof ctx.kickFormationLoad === 'function') ctx.kickFormationLoad();
       })
       .catch((error) => {
         ctx.state.pending = false;
@@ -596,13 +751,14 @@ function isTimelineNear() {
   return rect.top < window.innerHeight * 2.5 && rect.bottom > -window.innerHeight * 1.5;
 }
 
-function prefetchD3OnApproach() {
+function prefetchD3OnApproach(onApproach) {
   const target = document.getElementById('stageResults');
   if (!target || typeof IntersectionObserver === 'undefined') return;
   const observer = new IntersectionObserver((entries) => {
     if (!entries.some((entry) => entry.isIntersecting)) return;
     observer.disconnect();
     loadD3().catch(() => { /* el build vuelve a intentarlo y avisa */ });
+    if (typeof onApproach === 'function') onApproach();
   }, { rootMargin: '150% 0px 150% 0px' });
   observer.observe(target);
 }
@@ -633,7 +789,7 @@ export function initTimeline() {
   /* Estado que sobrevive a cada reconstrucción. `render` es lo que el
      ScrollTrigger del pin llama en cada frame; empieza en no-op porque el
      gráfico todavía no existe. */
-  /** @type {{ built: boolean, pending: boolean, path: any, totalLen: number, render: (progress: number) => void, pinRefreshScheduled: boolean }} */
+  /** @type {{ built: boolean, pending: boolean, path: any, totalLen: number, render: (progress: number) => void, pinRefreshScheduled: boolean, progress: number, formationLayer: any, formationFailed: boolean, formationVisible: boolean, driftRaf: number, lastPhases: any, timelineGeom: any, staticComplete: boolean, scrubProgress: number, formationAutoP: number, formationAutoStarted: boolean, formationAutoPending: boolean }} */
   const state = {
     built: false,
     pending: false,
@@ -641,6 +797,18 @@ export function initTimeline() {
     totalLen: 0,
     render: () => {},
     pinRefreshScheduled: false,
+    progress: 0,
+    formationLayer: null,
+    formationFailed: false,
+    formationVisible: false,
+    driftRaf: 0,
+    lastPhases: null,
+    timelineGeom: null,
+    staticComplete: false,
+    scrubProgress: 0,
+    formationAutoP: 0,
+    formationAutoStarted: false,
+    formationAutoPending: false,
   };
   /* Los datos de la serie se calculan aquí (no necesitan d3); el gráfico se
      construye después, cuando d3 está descargado. */
@@ -648,7 +816,30 @@ export function initTimeline() {
     ...collectTimelineData(),
     state,
     syncPinHeight: syncTimelinePinHeight,
+    kickFormationLoad: () => {},
+    startFormationAutoplay: () => {},
   };
+
+  wireFormation(ctx);
+
+  /* Deriva ambiental: rAF solo mientras la sección es visible y quedan
+     partículas en escena. El scrub dibuja en render(); esto anima el
+     flotado entre frames del pin. */
+  ctx.state.driftRaf = requestAnimationFrame(function driftTick() {
+    ctx.state.driftRaf = requestAnimationFrame(driftTick);
+    const layer = ctx.state.formationLayer;
+    const phases = ctx.state.lastPhases;
+    if (layer && phases && phases.fade < 1 && ctx.state.formationVisible) {
+      drawFormation(layer, phases, performance.now() / 1000);
+    }
+  });
+  if (typeof IntersectionObserver !== 'undefined') {
+    const formationVisibility = new IntersectionObserver((entries) => {
+      ctx.state.formationVisible = entries.some((entry) => entry.isIntersecting);
+    });
+    const formationTarget = document.getElementById('stageTimeline');
+    if (formationTarget) formationVisibility.observe(formationTarget);
+  }
 
   const requestBuild = createRequestBuild(ctx);
 
@@ -660,9 +851,70 @@ export function initTimeline() {
     syncTimelinePinHeight();
   });
 
-  prefetchD3OnApproach();
+  prefetchD3OnApproach(() => ctx.kickFormationLoad());
 
   wireTimelineScroll(ctx, requestBuild);
+}
+
+/* Formación (ADR 0022 + enmienda ADR 0023): al acercarse se pide el payload
+   diferido; al llegar se monta la capa sobre la geometría ya construida (sin
+   reconstruir el SVG) y se repinta el frame vigente; si falla, el gráfico
+   queda completo y estático, como si la secuencia no existiera. El autoplay
+   (0023) reproduce la secuencia en ~8 s al fijarse el panel: el progreso
+   efectivo es el máximo entre autoplay y scrub, no se repite en esta carga
+   y con reduced-motion no arranca. */
+function wireFormation(ctx) {
+  /* Formación (ADR 0022): al acercarse se pide el payload diferido. Al
+     llegar se monta la capa sobre la geometría ya construida (sin
+     reconstruir el SVG) y se repinta el frame vigente; si falla, el gráfico
+     queda completo y estático, como si la secuencia no existiera. */
+  const settleFormationApi = (api) => {
+    if (!api) {
+      ctx.state.formationFailed = true;
+      if (ctx.state.built && ctx.state.progress < 0.88) buildTimeline(ctx);
+      return;
+    }
+    if (!ctx.state.built || ctx.state.formationLayer || prefersReducedMotion()) return;
+    const container = document.getElementById('timelineContainer');
+    const geom = ctx.state.timelineGeom;
+    if (!container || !geom) return;
+    ctx.state.formationLayer = createFormationLayer(ctx, container, geom.layout, geom.x, geom.y);
+    if (ctx.state.formationLayer) {
+      ctx.state.render(Math.max(ctx.state.progress || 0, ctx.state.formationAutoP || 0));
+      if (ctx.state.formationAutoPending) {
+        ctx.state.formationAutoPending = false;
+        startFormationAutoplay();
+      }
+    }
+  };
+  const kickFormationLoad = () => { loadFormationModule().then(settleFormationApi); };
+  ctx.kickFormationLoad = kickFormationLoad;
+
+  /* Autoplay de la formación (enmiendas ADR 0023/0024): al centrarse el panel, la
+     secuencia se reproduce sola en ~8 s, sin pedir scroll. El progreso
+     efectivo es el máximo entre el autoplay y el scrub: si el lector
+     scrollea más rápido, la secuencia cede sin saltar atrás; una vez
+     reproducida no se repite en esta carga. Con reduced-motion no arranca
+     (el gráfico va completo, como hasta ahora). */
+  const startFormationAutoplay = () => {
+    if (ctx.state.formationAutoStarted || prefersReducedMotion()) return;
+    if (!ctx.state.formationLayer) {
+      ctx.state.formationAutoPending = true;
+      return;
+    }
+    ctx.state.formationAutoStarted = true;
+    const proxy = { p: ctx.state.formationAutoP || 0 };
+    gsap.to(proxy, {
+      p: 1,
+      duration: 8 * (1 - proxy.p),
+      ease: 'none',
+      onUpdate: () => {
+        ctx.state.formationAutoP = proxy.p;
+        ctx.state.render(Math.max(proxy.p, ctx.state.scrubProgress || 0));
+      },
+    });
+  };
+  ctx.startFormationAutoplay = startFormationAutoplay;
 }
 
 /* Triggers de la sección: uno construye el gráfico al entrar, el otro fija el
@@ -677,6 +929,7 @@ function wireTimelineScroll(ctx, requestBuild) {
     const earlyBuild = new IntersectionObserver((entries) => {
       if (!entries.some((entry) => entry.isIntersecting)) return;
       earlyBuild.disconnect();
+      ctx.kickFormationLoad();
       requestBuild();
     }, { rootMargin: '150% 0px 150% 0px' });
     const pinTarget = document.getElementById('stageTimeline');
@@ -698,6 +951,16 @@ function wireTimelineScroll(ctx, requestBuild) {
     }, 200);
   });
 
+  /* Autoplay al centrarse (enmienda ADR 0024): cuando el panel llega al
+     centro de la pantalla, las partículas parten dispersas y se reordenan
+     solas, una vez por carga. El pin de abajo solo lo fija en su sitio. */
+  ScrollTrigger.create({
+    trigger: '#stageTimeline',
+    start: 'top center',
+    onEnter: () => ctx.startFormationAutoplay(),
+    onEnterBack: () => ctx.startFormationAutoplay(),
+  });
+
   ScrollTrigger.create({
     trigger: '#stageTimeline',
     start: 'top top',
@@ -707,7 +970,10 @@ function wireTimelineScroll(ctx, requestBuild) {
        retraso y, al scrollear a saltos (teclado/barra), la escena se veía
        quieta un instante antes de reaccionar — justo en el clímax. */
     scrub: 0.5,
-    onUpdate: (self) => ctx.state.render(self.progress),
+    onUpdate: (self) => {
+      ctx.state.scrubProgress = self.progress;
+      ctx.state.render(Math.max(self.progress, ctx.state.formationAutoP || 0));
+    },
     /* Un refresh NO debe construir el gráfico por su cuenta: el primer
        ScrollTrigger.refresh() del arranque lo hacía y arrastraba los 273 KiB de
        d3 a la ruta de carga, que es justo lo que se está evitando. Solo se

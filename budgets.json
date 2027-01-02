@@ -15,9 +15,11 @@
     "tocar un marcador, porque solo él necesita las citas literales. La suma",
     "de techos (27) es MENOR que la del payload único original (29): partirlo",
     "bajó el techo total, no lo subió. La portada no paga ninguno.",
+    "Formación del gráfico (desde ADR 0022): js/timeline-formation.min.js (1,5 KiB gzip medido, techo 1,7) solo viaja al acercarse a Resultados, junto con d3. El pegamento en timeline.js (loader, caption, dibujo) sumó ~1,5 KiB gzip al bundle: techo JS app 216→218. El grueso lógico vive en el payload diferido.",
     "Diccionario inglés (desde ADR 0016): js/data/i18n-en.min.js solo viaja si el lector eligió inglés; en español no se pide. Su techo se mide igual que los demás diferidos.",
     "Impostor 2.5D (desde ADR 0020): js/impostor.min.js solo viaja si no hay WebGL o el adaptativo colapsa al póster; en visitas normales no se pide. Sus sprites (assets/impostor/*.webp, 60 archivos) son el escenario pre-renderizado de ese nivel: techo raw medido con el mismo margen que los GLB.",
-    "Techo JS app 215→216 (ADR 0020): +0,8 KiB gzip de pegamento del nivel impostor en main.js; el motor en sí viaja en el payload diferido propio y las visitas normales no lo pagan."
+    "Techo JS app 215→216 (ADR 0020): +0,8 KiB gzip de pegamento del nivel impostor en main.js; el motor en sí viaja en el payload diferido propio y las visitas normales no lo pagan.",
+    "Cuadros del método (desde ADR 0026; fuentes Commons desde ADR 0027): assets/cuadros/*.webp (106 KiB medidos desde ADR 0027, techo 250) viajan perezosos (loading=lazy) y solo se piden al acercarse al Acto IV. El techo del HTML no subió: las cuatro figuras se absorbieron recortando comentarios y atributos del propio index.html."
   ],
   "entries": [
     {
@@ -35,7 +37,7 @@
     {
       "name": "JS app",
       "files": ["js/app.js"],
-      "budgetKiB": 216,
+      "budgetKiB": 218,
       "mode": "gzip"
     },
     {
@@ -97,6 +99,18 @@
       "files": ["js/impostor.min.js"],
       "budgetKiB": 3.3,
       "mode": "gzip"
+    },
+    {
+      "name": "JS formación del gráfico (diferido, Acto V)",
+      "files": ["js/timeline-formation.min.js"],
+      "budgetKiB": 1.7,
+      "mode": "gzip"
+    },
+    {
+      "name": "Cuadros del método (Acto IV)",
+      "files": ["assets/cuadros/*.webp"],
+      "budgetKiB": 250,
+      "mode": "raw"
     },
     {
       "name": "Sprites impostor (2.5D)",

@@ -56,6 +56,14 @@ la que la documentación de muchos proyectos no sirve para nada.
 | [0019](decisiones/0019-impostores-25d-prototipo.md) | Prototipo de impostores 2.5D: sprites pre-renderizados de los GLB compuestos en 2D (sin WebGL) |
 | [0020](decisiones/0020-escalera-degradacion-impostor.md) | Escalera WebGL → impostor 2.5D → póster: payload diferido solo al degradar |
 | [0021](decisiones/0021-warmup-por-fases.md) | Warmup por fases: el hero antes de la cortina, el resto detrás |
+| [0022](decisiones/0022-grafico-formado-por-particulas.md) | El gráfico se forma con sus partículas: cada punto es una intervención (una sola vez, al abrir Resultados) |
+| [0023](decisiones/0023-formacion-automatica-y-ritmo.md) | La formación se reproduce sola al llegar y los beats se sostienen (enmienda a 0022) |
+| [0024](decisiones/0024-sin-captions-al-centro-y-pasos-a-pantalla.md) | Sin captions de fase; la formación parte al centrarse el gráfico y los pasos del Acto IV ocupan solos la pantalla (enmienda a 0022 y 0023) |
+| [0025](decisiones/0025-la-pausa-cubre-la-validacion.md) | Los bloques gráficos de la Validación se quedan en pantalla para leerse, con flujo en pantallas angostas o bajas (enmienda a 0024) |
+| [0026](decisiones/0026-cuadros-en-el-metodo.md) | Cuadros enmarcados de la colección del BCCh acompañan los cuatro pasos del método, con placa y acercamiento por scroll; autorización de reproducción pendiente |
+| [0027](decisiones/0027-cuadros-desde-commons.md) | Los cuadros se sirven desde archivos libres de Wikimedia Commons con crédito por licencia; la autorización del BCCh deja de ser puerta (enmienda a 0026) |
+| [0028](decisiones/0028-hibrido-vertical-con-entrada-lateral.md) | El scroll 01→04 sigue vertical y aislado, con entrada lateral del cuadro y su texto (sin pin horizontal); el paso 04 fluye en portátiles bajos para no recortar (enmienda a 0024 y 0026) |
+| [0029](decisiones/0029-marco-dorado-centrado-del-borrador.md) | El marco recupera el dorado del borrador (pared, banda dorada, filete y placa sobre la pared) y el acercamiento crece centrado hasta llenar el marco, sin recortar la obra (enmienda a 0026) |
 
 ## Estado de cada tipo (honesto)
 

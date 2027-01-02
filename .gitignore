@@ -22,3 +22,8 @@ Thumbs.db
 # al repo ni al deploy. Puerta_bcch_v3.glb es la referencia de mediciones.
 Puerta_particulas/
 Puerta_bcch_v3.glb
+
+# Artefactos locales de QA y curaduría (nunca se commitean ni se publican):
+# preview/ → demos y capturas de trabajo; image-search/ → descargas de búsqueda
+preview/
+image-search/

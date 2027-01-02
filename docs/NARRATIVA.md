@@ -219,6 +219,41 @@ La chispa que aterriza en El Método se vuelve una línea temporal. El plano agr
 
 El timeline ahora añade un selector anual sincronizado con los puntos del gráfico. La ficha del año muestra conteos H/D/N, participación porcentual y barras de composición; todas las proporciones usan las filas clasificables de ese año como denominador. La selección debe conservarse con teclado, puntero y al reconstruir el gráfico tras un resize. No es una segunda muestra: orienta la lectura del mismo corpus anual y su scroll-scrub sigue siendo reversible.
 
+Al abrirse el pin, el gráfico se forma con sus partículas (ADR 0022): las
+intervenciones comparecen como puntos que se tiñen por su clase, se ordenan
+en columnas por año — dorado sobre el cero, azul bajo el cero — y la curva
+se dibuja sobre ellas antes de que se desvanezcan. Es el mismo gesto que La
+Sala anuncia («cada partícula es una intervención») cobrado una sola vez, al
+presentar la curva por primera vez; la nota del gráfico declara que las
+neutrales (91,2 %) siguen en el denominador. Sin captions de fase (ADR
+0024): la secuencia se cuenta solo con el movimiento, y en pantallas
+estrechas cada punto puede agrupar varias intervenciones sin que el
+gráfico cambie ningún valor. Al llegar el panel al centro de la pantalla,
+la secuencia se reproduce sola una vez, sin pedir scroll; el scrub manda
+si el lector va más rápido. El mismo ADR fija el estándar de ritmo de
+toda la pieza — cada beat se compone y se sostiene ~1 pantalla antes de
+ceder — con la portada de Resultados, la cabecera de Validación y la intro
+de Voces sumadas a las pausas que ya tenían el objetivo, La Sala y la demo.
+Desde ADR 0024, los pasos del Acto IV se apilan como paneles sticky de
+pantalla completa: cada paso se lee solo, bien distribuido, sin asomar el
+anterior ni el siguiente en los márgenes (en pantallas angostas o bajas
+vuelven al flujo para no recortar el contenido). Los seis bloques gráficos
+de la Validación reciben el mismo panel sticky en pantallas de escritorio
+(ADR 0025); en angostas o bajas fluyen, porque su contenido construido
+supera el alto útil y el panel lo recortaría. Desde ADR 0026, cada paso del
+Acto IV se acompaña de una pintura enmarcada servida desde archivos libres de Wikimedia Commons (ADR 0027), —amanecer cordillerano, bahía en calma, valle del Aconcagua y
+salida de luna— con su placa de autor, título y crédito de la imagen: el cuadro llena la
+columna del número fantasma, zigzaga en los pasos pares y se acerca
+suavemente al entrar el panel. Desde ADR 0029 el marco es el dorado del
+borrador del autor —pared oscura, banda dorada uniforme, filete oscuro
+junto a la pintura y placa dorada sobre la pared— y la pintura crece
+centrada hasta llenarlo, sin recortar la obra. Desde ADR 0028 el desplazamiento entre
+pasos sigue vertical y aislado, pero cada llegada tiene entrada
+lateral: la pintura entra desde su lado y el texto en contraparte,
+terminando antes para leerse primero; en portátiles bajos el cuerpo
+se compacta y el paso 04 (el más cargado) vuelve al flujo para no
+quedar bajo el pliegue.
+
 La sección V-C vive dentro de la ficha de la voz: una cita de la voz seleccionada, su atribución, fecha y un enlace directo a la RPM oficial. El explorador por reunión (índice, filtro anual y lector) se restauró una vez y finalmente se retiró del camino principal (2026-12-28); la trazabilidad se concentra en esa tarjeta compacta. El enlace solo se habilita para una fuente HTTPS del dominio oficial del Banco Central.
 
 El gráfico anual ya no funciona como sección aislada: es el tramo de panorama dentro de la portada de resultados. La evidencia compacta tampoco es otro acto independiente: cierra el perfil devolviendo la cita a su acta. El perfil conserva un enlace directo a la fuente cuando la cita curada lo trae.

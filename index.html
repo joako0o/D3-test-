@@ -92,7 +92,7 @@
        y `npm run check` avisa si quedó viejo. Ver scripts/build-css.mjs y
        css/README.md. Las fuentes siguen siendo self-hosted: sin Google Fonts,
        el render no cambia entre local, CI y producción y funciona offline. -->
-  <link rel="stylesheet" href="css/bundle.css?v=208" />
+  <link rel="stylesheet" href="css/bundle.css?v=223" />
 
   <!-- UNA SOLA ENTRADA DE JS: js/app.js es el bundle de main.js + three.js
        (tree-shaken desde el fuente modular) + addons + core/scene/sections,
@@ -108,7 +108,7 @@
        El <script type=module> real vive al final del <body> (el bundle
        depende de los vendor con `defer`, que se ejecutan en orden de
        documento); aquí solo se ADELANTA la descarga. -->
-  <link rel="modulepreload" href="js/app.js?v=396" />
+  <link rel="modulepreload" href="js/app.js?v=405" />
 
   <!-- Los dos GLB que siempre se usan (moneda y puerta): se empiezan a bajar
        mientras el JS aún se está parseando, no después. La URL (query
@@ -124,9 +124,7 @@
 
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='45' fill='%23dfab42'/><text x='50' y='65' text-anchor='middle' font-size='36' font-weight='bold' fill='%230a0e1a'>RPM</text></svg>" />
 
-  <!-- (Las 21 hojas de css/ se cargan ahora como una sola: css/bundle.css,
-       enlazada más arriba. El archivo por sección sigue existiendo y se sigue
-       editando ahí; el bundle es un derivado. Ver scripts/build-css.mjs.) -->
+  <!-- (css/bundle.css es un derivado: ver scripts/build-css.mjs.) -->
 
   <!-- Copia cache-inmune de la acuñación. Viaja DENTRO del HTML para que el
        aro se vea aunque el navegador sirva un css/19-stage-closing.css viejo
@@ -472,6 +470,10 @@
       <ol class="pipe-steps" aria-label="Método y evaluación">
         <li class="pipe-step" data-pipe-step="1">
           <span class="pipe-index" aria-hidden="true">01</span>
+          <figure class="pipe-cuadro">
+            <span class="marco"><img src="assets/cuadros/c1.webp" alt="Cordillera nevada" width="567" height="345" loading="lazy"></span>
+            <figcaption><strong>Pedro Lira</strong><em>Paisaje con cordillera y vacunos</em><small>Dominio público · Wikimedia Commons</small></figcaption>
+          </figure>
           <div class="pipe-body">
             <div class="pipe-label">Universo y unidad</div>
             <h3>Una unidad: la intervención completa</h3>
@@ -488,6 +490,10 @@
 
         <li class="pipe-step" data-pipe-step="2">
           <span class="pipe-index" aria-hidden="true">02</span>
+          <figure class="pipe-cuadro">
+            <span class="marco"><img src="assets/cuadros/c2.webp" alt="Bahía en calma" width="1100" height="632" loading="lazy"></span>
+            <figcaption><strong>Thomas Somerscales</strong><em>Vista de Valparaíso</em><small>Foto: Rodrigo Fernández · CC BY-SA 3.0</small></figcaption>
+          </figure>
           <div class="pipe-body">
             <div class="pipe-label">Criterio y entrenamiento</div>
             <h3>La dirección se define por lo que el texto respalda</h3>
@@ -503,6 +509,10 @@
 
         <li class="pipe-step" data-pipe-step="3">
           <span class="pipe-index" aria-hidden="true">03</span>
+          <figure class="pipe-cuadro">
+            <span class="marco"><img src="assets/cuadros/c3.webp" alt="Valle del Aconcagua" width="900" height="518" loading="lazy"></span>
+            <figcaption><strong>Thomas Somerscales</strong><em>Valle del Aconcagua</em><small>Dominio público · Wikimedia Commons</small></figcaption>
+          </figure>
           <div class="pipe-body">
             <div class="pipe-label">El modelo</div>
             <h3>Dos decisiones de texto; una señal por intervención</h3>
@@ -519,6 +529,10 @@
 
         <li class="pipe-step" data-pipe-step="4">
           <span class="pipe-index" aria-hidden="true">04</span>
+          <figure class="pipe-cuadro">
+            <span class="marco"><img src="assets/cuadros/c4.webp" alt="Quebrada al salir la luna" width="330" height="235" loading="lazy"></span>
+            <figcaption><strong>Alberto Valenzuela Llanos</strong><em>Salida de Luna en la quebrada</em><small>Dominio público · Wikimedia Commons</small></figcaption>
+          </figure>
           <div class="pipe-body">
             <div class="pipe-label">Evaluación ciega</div>
             <h3>¿Qué tan bien reproduce las etiquetas de referencia?</h3>
@@ -538,7 +552,7 @@
 
   <!-- ═══════ Acto V — Del panorama anual a las voces ═══════ -->
   <section class="stage-results" id="stageResults" aria-labelledby="resultsTitle">
-    <div class="stage-results-inner">
+    <div class="beat-dwell"><div class="stage-results-inner">
       <span class="act-kicker">Acto V &middot; El pulso del tiempo</span>
       <h2 class="stage-results-title" id="resultsTitle">La chispa ahora recorre once años.</h2>
       <p class="stage-results-lead">El método explicó cómo se construye la lectura. Aquí seguimos la orientación monetaria agregada año a año, y luego bajamos del patrón del corpus a las voces y sus reuniones.</p>
@@ -548,8 +562,8 @@
         <div class="stage-results-stat"><strong data-corpus-stat="filas" data-target="9725">9.725</strong><span>filas brutas</span></div>
         <div class="stage-results-stat"><strong data-corpus-stat="actores" data-target="55">55</strong><span>actores</span></div>
       </div>
-      <p class="stage-results-note">El corpus contiene <strong data-corpus-stat="filas" data-target="9725">9.725</strong> filas brutas: <strong data-corpus-stat="filasValidas" data-target="9724">9.724</strong> analizables para H/D/N y una no decidible. Para etiquetas y relevancia usamos la regla canónica de <code>tabla_maestra.csv</code>: etiquetas de entrenamiento y gold de evaluación; salida del modelo solo en inferencia no etiquetada. Entre las analizables, <strong data-corpus-stat="relevantesAnalizables" data-target="7813">7.813</strong> son relevantes y <strong data-corpus-stat="irrelevantesAnalizables" data-target="1911">1.911</strong> irrelevantes según <code>relevancia_analisis</code>. Las salidas crudas difieren en 68 etiquetas y 10 relevancias y quedan publicadas por separado. El <em>score</em> no está calibrado.</p>
-    </div>
+      <p class="stage-results-note">El corpus contiene <strong data-corpus-stat="filas" data-target="9725">9.725</strong> filas brutas: <strong data-corpus-stat="filasValidas" data-target="9724">9.724</strong> analizables para H/D/N y una no decidible. La regla canónica de <code>tabla_maestra.csv</code> define etiquetas y relevancia. Entre las analizables, <strong data-corpus-stat="relevantesAnalizables" data-target="7813">7.813</strong> son relevantes y <strong data-corpus-stat="irrelevantesAnalizables" data-target="1911">1.911</strong> irrelevantes según <code>relevancia_analisis</code>. Las salidas crudas difieren en 68 etiquetas y 10 relevancias y quedan publicadas por separado. El <em>score</em> no está calibrado.</p>
+    </div></div>
 
     <div class="results-timeline stage-timeline" id="stageTimeline" aria-labelledby="timelineTitle">
       <div class="timeline-pin-wrapper">
@@ -583,11 +597,11 @@
          muestran la dispersión y bajan a una reunión. Datos diferidos en
          window.FASE3 (js/data/fase3.min.js); sin JS queda el resumen. -->
     <div class="stage-validation" id="stageValidation" aria-labelledby="validationTitle">
-      <header class="validation-head">
+      <div class="beat-dwell"><header class="validation-head">
         <span class="story-connector">Ahora, comprobar la curva</span>
         <h3 class="validation-title" id="validationTitle">La curva, anclada a la decisión.</h3>
         <p class="validation-lead">Un índice textual solo describe. Aquí se comprueba contra la tasa que el Consejo efectivamente acordó, se descompone por tema y se declara su incertidumbre.</p>
-      </header>
+      </header></div>
       <p class="validation-fallback" id="validationFallback">El índice por reunión correlaciona 0,484 con la magnitud firmada de la TPM acordada (131 reuniones). Solo la inflación es direccional (tono +0,139; el resto ≈ 0). En prevalencia natural la precisión cae: hawkish 0,696&rarr;0,416 y dovish 0,516&rarr;0,347. Activa JavaScript para ver los gráficos y el explorador por reunión.</p>
 
       <section class="validation-block" aria-labelledby="tpmBlockTitle">
@@ -645,11 +659,11 @@
     <div class="voice-profile-phase">
       <div class="voices-pin-wrapper">
       <div class="voices-shell">
-        <header class="voices-intro">
+        <div class="beat-dwell"><header class="voices-intro">
           <div class="voices-kicker">Acto V &middot; Una voz dentro del conjunto</div>
           <h2 class="voices-title" id="voicesTitle">El pulso anual también está hecho de voces.</h2>
           <p class="voices-lead">Elige un consejero, explora el énfasis temático estimado sobre su corpus analizable y baja desde ese perfil a una intervención atribuida y su acta.</p>
-        </header>
+        </header></div>
 
         <div class="voice-explorer" id="voiceExplorer">
           <div class="voice-explorer-head">
@@ -734,23 +748,13 @@
   <script defer src="js/vendor/ScrollTrigger.min.js"></script>
   <script defer src="js/vendor/CustomEase.min.js"></script>
   <script defer src="js/vendor/SplitText.min.js"></script>
-  <!-- D3 ya NO va aquí: lo piden a pedido las tres secciones que lo usan
-       (mapa de intervenciones, evolución del lenguaje y línea de tiempo),
-       después de la primera pinta. Son 91 KiB que competían con el CSS y con
-       las fuentes de la portada sin pintar nada en ella. Lo carga loadD3() en
-       js/main.js. -->
+  <!-- D3 no va aquí: lo carga loadD3() en js/main.js cuando lo necesita. -->
   <script defer src="js/data/corpus.min.js"></script>
   <script defer src="js/data/quotes.min.js"></script>
 
-  <!-- El bundle va al FINAL del <body> a propósito: es un módulo (diferido por
-       definición) y los scripts clásicos con `defer` se ejecutan en orden de
-       documento, así que gsap/ScrollTrigger/QUOTES deben existir antes de que
-       app.js se evalúe (hace gsap.registerPlugin(...) en el nivel superior).
-       La descarga se adelanta con el <link rel=modulepreload> del <head>. -->
-  <!-- quotes.min.js es DERIVADO de js/data/quotes.js (script clásico, define
-       window.QUOTES): lo regenera `npm run build:js` y `npm run check` avisa
-       si quedó viejo. En el repo se edita siempre el .js. -->
-  <script type="module" src="js/app.js?v=396"></script>
+  <!-- El bundle va al final: los clásicos con `defer` corren antes que el módulo. -->
+  <!-- quotes.min.js: derivado de js/data/quotes.js (build:js). -->
+  <script type="module" src="js/app.js?v=405"></script>
 
 
 </body>

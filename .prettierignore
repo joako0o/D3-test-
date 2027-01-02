@@ -34,3 +34,6 @@ index.html
 # Prosa en Markdown: Prettier reescribe *cursivas* como _cursivas_ y reencuadra
 # tablas enteras; no aporta nada y ensucia el historial.
 *.md
+# Artefactos locales de QA: no se formatean ni se publican
+preview/
+image-search/

@@ -39,12 +39,26 @@
   padding: clamp(64px, 10vh, 120px) 8%;
   text-align: center;
 }
+.stage-results .beat-dwell { height: 230vh; }
 .stage-results-inner {
+  position: sticky;
+  top: 0;
   width: min(900px, 100%);
+  height: 100vh;
   display: flex;
   flex-direction: column;
   align-items: center;
+  justify-content: center;
   margin-inline: auto;
+}
+/* Ritmo de beats (ADR 0023): la portada se compone y se sostiene, como el
+   objetivo y La Sala. En pantallas bajas la pausa se apaga: el contenido
+   no debe quedar recortado dentro de un sticky de 100vh. */
+@media (max-height: 700px) {
+  .beat-dwell { height: auto !important; }
+  .stage-results-inner,
+  .validation-head,
+  .voices-intro { position: static; height: auto; min-height: 0; }
 }
 .results-timeline {
   position: relative;

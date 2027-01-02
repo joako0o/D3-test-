@@ -62,19 +62,25 @@
   list-style: none;
   margin: 0;
   padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: clamp(48px, 9vh, 104px);
+  display: block;
   counter-reset: none;
 }
+/* Aislamiento por paso (ADR 0024): cada paso es un panel de pantalla
+   completa que se fija arriba y queda cubierto por el siguiente; en
+   pantalla se ve un solo paso, centrado, sin asomar vecinos en los
+   márgenes. Fondo opaco: sin él se transparentaría el paso de debajo. */
 .pipe-step {
-  position: relative;
+  position: sticky;
+  top: 0;
+  min-height: 100svh;
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
   column-gap: clamp(28px, 4vw, 60px);
-  align-items: start;
-  padding-top: 22px;
+  align-items: center;
+  align-content: center;
+  padding: 24px clamp(8px, 2vw, 24px);
   border-top: 1px solid rgba(255,255,255,0.09);
+  background: linear-gradient(180deg, #0c1220, var(--color-bg));
 }
 .pipe-index {
   grid-column: 1;
@@ -206,6 +212,69 @@
 
 
 /* ── Tablet y móvil ──────────────────────────────────────────────────── */
+@media (max-width: 900px) {
+  /* En pantallas angostas o bajas el contenido de un paso supera el alto
+     útil: el panel sticky lo recortaría. Vuelve al flujo (ADR 0024). */
+  .pipe-step {
+    position: relative;
+    min-height: 0;
+  }
+}
+@media (max-height: 620px) {
+  .pipe-step {
+    position: relative;
+    min-height: 0;
+  }
+}
+/* Portátiles bajos de escritorio (ADR 0028): a 720–768px de alto el
+   aislamiento se mantiene, pero el cuerpo se compacta para que ningún
+   paso quede bajo el pliegue — el 04 medía 711–796px según el ancho.
+   Mismo criterio de altura útil que las Voces (28-height-fixes). */
+@media (min-width: 901px) and (max-height: 840px) {
+  .pipe-step {
+    padding-top: 12px;
+    padding-bottom: 12px;
+  }
+  .pipe-step h3 {
+    margin-bottom: 8px;
+  }
+  .pipe-step .pipe-p {
+    margin-bottom: 12px;
+    line-height: 1.6;
+  }
+  .method-flow,
+  .method-class-grid,
+  .method-eval-grid,
+  .method-model-flow {
+    gap: 8px;
+    margin: 12px 0;
+  }
+  .method-flow > div,
+  .method-class-grid > div,
+  .method-eval-grid > div,
+  .method-model-flow > div {
+    padding: 12px;
+  }
+  .method-warning {
+    padding: 12px 14px;
+    font-size: 14px;
+    line-height: 1.55;
+  }
+  .method-footnote {
+    margin-top: 8px;
+  }
+}
+/* Aun compactado, el cuerpo del paso 04 (725px a 901px de ancho) no cabe
+   en portátiles muy bajos o angostos: solo ese paso vuelve al flujo, sin
+   apagar el aislamiento de los otros tres (ADR 0028). A ≤620px ya fluyen
+   todos, arriba. */
+@media (max-height: 700px),
+  (min-width: 901px) and (max-width: 1100px) and (max-height: 780px) {
+  .pipe-step[data-pipe-step="4"] {
+    position: relative;
+    min-height: 0;
+  }
+}
 @media (max-width: 900px) {
   .pipe-step {
     grid-template-columns: minmax(0, 1fr);
@@ -857,3 +926,196 @@
 }
 
 /* Remate del Acto IV: "Neutral" aparece cuando la balanza queda nivelada (estado 3). */
+
+/* ══════════════════════════════════════════════════════════════════════
+   Cuadros del método (ADR 0026): cada paso se acompaña de una pintura
+   enmarcada de la colección del Banco Central. La columna que ocupaba
+   solo el número fantasma recibe el marco; el texto no se mueve de su
+   columna (01 y 03 a la izquierda, 02 y 04 en zigzag a la derecha) y
+   sigue leyendo primero. Marco y placa recuperan el borrador del
+   autor (ADR 0029): pared oscura con luz cenital, marco dorado de
+   banda uniforme, filete oscuro junto a la pintura y placa dorada
+   sobre la pared, bajo el marco. El acercamiento es de la pintura,
+   no del marco: ligada a la entrada del panel (`view()`), crece
+   centrada (0,89 → 1) hasta llenar el marco y queda ahí. Sin motion
+   no hay zoom ni desvanecido. En móvil el cuadro baja a un tamaño
+   menor, sobre el texto, y el panel ya está en flujo (ADR 0024).
+   ══════════════════════════════════════════════════════════════════════ */
+.pipe-cuadro {
+  grid-column: 1;
+  grid-row: 1;
+  position: relative;
+  z-index: 1;
+  width: min(520px, 100%);
+  margin: 0;
+  justify-self: center;
+  padding: clamp(20px, 2.6vw, 28px) clamp(16px, 2.2vw, 24px)
+    clamp(14px, 1.8vw, 18px);
+  overflow: hidden;
+  background:
+    radial-gradient(
+      ellipse 75% 60% at 50% 8%,
+      rgba(255, 226, 160, 0.16),
+      transparent 70%
+    ),
+    linear-gradient(180deg, #141b30, #0d1322);
+  border: 1px solid rgba(232, 228, 216, 0.09);
+  border-radius: 4px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+}
+/* Marco dorado del borrador: banda uniforme alrededor de la pintura;
+   recorta el acercamiento para que la pintura nunca lo desborde. */
+.pipe-cuadro .marco {
+  display: block;
+  padding: clamp(9px, 1.2vw, 12px);
+  overflow: hidden;
+  border-radius: 2px;
+  background: linear-gradient(
+    135deg,
+    #f6dc8e,
+    #7d5f20 35%,
+    #e4bb55 60%,
+    #6b5019
+  );
+  box-shadow:
+    0 22px 34px rgba(0, 0, 0, 0.55),
+    inset 0 1px 0 rgba(255, 241, 205, 0.55),
+    inset 0 -1px 1px rgba(43, 28, 2, 0.6);
+}
+.pipe-cuadro::before {
+  /* Luz cenital sobre el marco, sin recorte: el halo vive en el panel. */
+  content: "";
+  position: absolute;
+  inset: -30% -20% auto;
+  height: 60%;
+  background: radial-gradient(ellipse at 50% 0%, rgba(255, 215, 106, 0.13), transparent 65%);
+  pointer-events: none;
+}
+.pipe-cuadro img {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 3px solid #241a08;
+  transform-origin: 50% 50%;
+}
+.pipe-cuadro figcaption {
+  position: relative;
+  width: fit-content;
+  max-width: 100%;
+  margin: clamp(12px, 1.6vw, 16px) auto 0;
+  padding: 8px 16px 9px;
+  border-radius: 2px;
+  background: linear-gradient(180deg, #e9cd7d, #b99540);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 244, 214, 0.65),
+    0 3px 8px rgba(0, 0, 0, 0.4);
+  color: #231a06;
+  text-align: center;
+}
+.pipe-cuadro figcaption strong,
+.pipe-cuadro figcaption em,
+.pipe-cuadro figcaption small {
+  display: block;
+}
+.pipe-cuadro figcaption strong {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 1.6px;
+  text-transform: uppercase;
+}
+.pipe-cuadro figcaption em {
+  margin-top: 2px;
+  font-family: var(--font-display);
+  font-size: 14px;
+  font-style: italic;
+}
+.pipe-cuadro figcaption small {
+  margin-top: 3px;
+  font-size: 9px;
+  letter-spacing: 0.8px;
+  color: rgba(35, 26, 6, 0.72);
+}
+/* Zigzag: en los pasos pares el cuadro y el fantasma cambian de columna. */
+.pipe-step:nth-child(even) .pipe-index {
+  grid-column: 2;
+}
+.pipe-step:nth-child(even) .pipe-cuadro {
+  grid-column: 2;
+}
+.pipe-step:nth-child(even) .pipe-body {
+  grid-column: 1;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .pipe-cuadro img {
+    animation: cuadro-acercar linear both;
+    animation-timeline: view();
+    animation-range: entry 0% entry 100%;
+  }
+}
+/* Entrada lateral (ADR 0028): el scroll sigue vertical y aislado
+   (ADR 0024), pero la pintura entra desde su lado de la sala y el
+   texto en contraparte, un desplazamiento menor y que termina antes — el
+   texto se lee primero (ADR 0026). Solo en dos columnas: en móvil
+   el cuadro ya va sobre el texto y no hay lado desde el que entrar. */
+@media (min-width: 901px) and (prefers-reduced-motion: no-preference) {
+  .pipe-step:nth-child(odd) .pipe-cuadro {
+    --ent-x: -36px;
+    animation: pipe-entrar linear both;
+    animation-timeline: view();
+    animation-range: entry 0% entry 100%;
+  }
+  .pipe-step:nth-child(even) .pipe-cuadro {
+    --ent-x: 36px;
+    animation: pipe-entrar linear both;
+    animation-timeline: view();
+    animation-range: entry 0% entry 100%;
+  }
+  .pipe-step:nth-child(odd) .pipe-body {
+    --ent-x: 20px;
+    animation: pipe-entrar linear both;
+    animation-timeline: view();
+    animation-range: entry 0% entry 70%;
+  }
+  .pipe-step:nth-child(even) .pipe-body {
+    --ent-x: -20px;
+    animation: pipe-entrar linear both;
+    animation-timeline: view();
+    animation-range: entry 0% entry 70%;
+  }
+}
+@keyframes pipe-entrar {
+  from {
+    opacity: 0;
+    transform: translateX(var(--ent-x, 0px));
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+@keyframes cuadro-acercar {
+  from {
+    opacity: 0.35;
+    transform: scale(0.89);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+@media (max-width: 900px) {
+  .pipe-step:nth-child(even) .pipe-index {
+    grid-column: 1;
+  }
+  .pipe-step:nth-child(even) .pipe-cuadro,
+  .pipe-step .pipe-cuadro {
+    grid-column: 1;
+    grid-row: 2;
+    width: min(320px, 86vw);
+    margin: 4px auto 20px;
+  }
+  .pipe-step .pipe-body {
+    grid-row: 3;
+  }
+}
