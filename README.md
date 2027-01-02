@@ -829,7 +829,7 @@ transforms 2D por `js/scene/impostor.js`. Sostiene 60 fps incluso en raster
 por software, donde el WebGL rinde ~3 fps (medido en el lab del ADR 0019).
 Si el payload o sus sprites críticos fallan, el módulo se retira y queda el
 póster de abajo tal cual. `?impostor=1` lo fuerza para revisión y
-`__D3_PERF.impostor` lo expone.
+`__D3_PERF.impostor` lo expone. El precalentado también va en dos fases (ADR 0021): antes de la cortina solo lo visible en el hero (moneda y puerta); el pase completo corre tras levantarla, cediendo el hilo (medido: −17% del tiempo hasta la cortina en raster por software; en GPU real lo confirma el `startup`).
 
 **Modo póster — el "truco del PNG" hecho a fondo.** Si con el DPR ya en su
 suelo el equipo sostiene menos de ~24 fps (3 ventanas malas seguidas, a más
