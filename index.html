@@ -92,7 +92,7 @@
        y `npm run check` avisa si quedó viejo. Ver scripts/build-css.mjs y
        css/README.md. Las fuentes siguen siendo self-hosted: sin Google Fonts,
        el render no cambia entre local, CI y producción y funciona offline. -->
-  <link rel="stylesheet" href="css/bundle.css?v=210" />
+  <link rel="stylesheet" href="css/bundle.css?v=211" />
 
   <!-- UNA SOLA ENTRADA DE JS: js/app.js es el bundle de main.js + three.js
        (tree-shaken desde el fuente modular) + addons + core/scene/sections,
@@ -108,7 +108,7 @@
        El <script type=module> real vive al final del <body> (el bundle
        depende de los vendor con `defer`, que se ejecutan en orden de
        documento); aquí solo se ADELANTA la descarga. -->
-  <link rel="modulepreload" href="js/app.js?v=400" />
+  <link rel="modulepreload" href="js/app.js?v=403" />
 
   <!-- Los dos GLB que siempre se usan (moneda y puerta): se empiezan a bajar
        mientras el JS aún se está parseando, no después. La URL (query
@@ -538,7 +538,7 @@
 
   <!-- ═══════ Acto V — Del panorama anual a las voces ═══════ -->
   <section class="stage-results" id="stageResults" aria-labelledby="resultsTitle">
-    <div class="stage-results-inner">
+    <div class="beat-dwell"><div class="stage-results-inner">
       <span class="act-kicker">Acto V &middot; El pulso del tiempo</span>
       <h2 class="stage-results-title" id="resultsTitle">La chispa ahora recorre once años.</h2>
       <p class="stage-results-lead">El método explicó cómo se construye la lectura. Aquí seguimos la orientación monetaria agregada año a año, y luego bajamos del patrón del corpus a las voces y sus reuniones.</p>
@@ -548,8 +548,8 @@
         <div class="stage-results-stat"><strong data-corpus-stat="filas" data-target="9725">9.725</strong><span>filas brutas</span></div>
         <div class="stage-results-stat"><strong data-corpus-stat="actores" data-target="55">55</strong><span>actores</span></div>
       </div>
-      <p class="stage-results-note">El corpus contiene <strong data-corpus-stat="filas" data-target="9725">9.725</strong> filas brutas: <strong data-corpus-stat="filasValidas" data-target="9724">9.724</strong> analizables para H/D/N y una no decidible. Para etiquetas y relevancia usamos la regla canónica de <code>tabla_maestra.csv</code>: etiquetas de entrenamiento y gold de evaluación; salida del modelo solo en inferencia no etiquetada. Entre las analizables, <strong data-corpus-stat="relevantesAnalizables" data-target="7813">7.813</strong> son relevantes y <strong data-corpus-stat="irrelevantesAnalizables" data-target="1911">1.911</strong> irrelevantes según <code>relevancia_analisis</code>. Las salidas crudas difieren en 68 etiquetas y 10 relevancias y quedan publicadas por separado. El <em>score</em> no está calibrado.</p>
-    </div>
+      <p class="stage-results-note">El corpus contiene <strong data-corpus-stat="filas" data-target="9725">9.725</strong> filas brutas: <strong data-corpus-stat="filasValidas" data-target="9724">9.724</strong> analizables para H/D/N y una no decidible. La regla canónica de <code>tabla_maestra.csv</code> define etiquetas y relevancia. Entre las analizables, <strong data-corpus-stat="relevantesAnalizables" data-target="7813">7.813</strong> son relevantes y <strong data-corpus-stat="irrelevantesAnalizables" data-target="1911">1.911</strong> irrelevantes según <code>relevancia_analisis</code>. Las salidas crudas difieren en 68 etiquetas y 10 relevancias y quedan publicadas por separado. El <em>score</em> no está calibrado.</p>
+    </div></div>
 
     <div class="results-timeline stage-timeline" id="stageTimeline" aria-labelledby="timelineTitle">
       <div class="timeline-pin-wrapper">
@@ -584,11 +584,11 @@
          muestran la dispersión y bajan a una reunión. Datos diferidos en
          window.FASE3 (js/data/fase3.min.js); sin JS queda el resumen. -->
     <div class="stage-validation" id="stageValidation" aria-labelledby="validationTitle">
-      <header class="validation-head">
+      <div class="beat-dwell"><header class="validation-head">
         <span class="story-connector">Ahora, comprobar la curva</span>
         <h3 class="validation-title" id="validationTitle">La curva, anclada a la decisión.</h3>
         <p class="validation-lead">Un índice textual solo describe. Aquí se comprueba contra la tasa que el Consejo efectivamente acordó, se descompone por tema y se declara su incertidumbre.</p>
-      </header>
+      </header></div>
       <p class="validation-fallback" id="validationFallback">El índice por reunión correlaciona 0,484 con la magnitud firmada de la TPM acordada (131 reuniones). Solo la inflación es direccional (tono +0,139; el resto ≈ 0). En prevalencia natural la precisión cae: hawkish 0,696&rarr;0,416 y dovish 0,516&rarr;0,347. Activa JavaScript para ver los gráficos y el explorador por reunión.</p>
 
       <section class="validation-block" aria-labelledby="tpmBlockTitle">
@@ -646,11 +646,11 @@
     <div class="voice-profile-phase">
       <div class="voices-pin-wrapper">
       <div class="voices-shell">
-        <header class="voices-intro">
+        <div class="beat-dwell"><header class="voices-intro">
           <div class="voices-kicker">Acto V &middot; Una voz dentro del conjunto</div>
           <h2 class="voices-title" id="voicesTitle">El pulso anual también está hecho de voces.</h2>
           <p class="voices-lead">Elige un consejero, explora el énfasis temático estimado sobre su corpus analizable y baja desde ese perfil a una intervención atribuida y su acta.</p>
-        </header>
+        </header></div>
 
         <div class="voice-explorer" id="voiceExplorer">
           <div class="voice-explorer-head">
@@ -751,7 +751,7 @@
   <!-- quotes.min.js es DERIVADO de js/data/quotes.js (script clásico, define
        window.QUOTES): lo regenera `npm run build:js` y `npm run check` avisa
        si quedó viejo. En el repo se edita siempre el .js. -->
-  <script type="module" src="js/app.js?v=400"></script>
+  <script type="module" src="js/app.js?v=403"></script>
 
 
 </body>

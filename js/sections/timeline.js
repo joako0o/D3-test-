@@ -20,7 +20,9 @@
  * comparecen como puntos que se tiñen, se ordenan por año y dibujan la
  * curva antes de desvanecerse. Módulo puro en payload diferido
  * (timeline-formation.js); si no llega o hay reduced-motion, el gráfico se
- * muestra completo, como antes de esta decisión.
+ * muestra completo, como antes de esta decisión. Al fijarse el panel la
+ * secuencia se reproduce sola una vez (ADR 0023); el scrub manda si el
+ * lector va más rápido.
  */
 /* Misma URL (query incluida) que en main.js: con specifiers distintos el
    navegador instancia DOS módulos viewport.js, cada uno con su snapshot. */
@@ -150,7 +152,7 @@ export const getTimelineNote = (summary) => {
   const analyzableRows = corpusAnalyzableTotal(summary) || 0;
   const undecidableRows = summary?.noDecidibles ?? 0;
   const neutralShare = analyzableRows ? dec((summary.neutral / analyzableRows) * 100, 1) : '—';
-  return tr('Cada punto calcula <strong>(hawkish − dovish) / total H/D/N del año</strong>; incluye las intervenciones neutrales. La serie suma {analyzable} intervenciones clasificables; el archivo bruto contiene {filas} filas y {undecidable} no decidible queda fuera. Neutrales en el universo clasificable: {neutralShare} %. H/D/N es señal textual, no una medición de la decisión efectiva; el score del modelo no está calibrado.', {
+  return tr('Cada punto calcula <strong>(hawkish − dovish) / total H/D/N del año</strong>, neutrales incluidas. La serie suma {analyzable} intervenciones clasificables, de {filas} filas brutas; {undecidable} no decidible queda fuera. Neutrales: {neutralShare} %. Es señal textual, no una medición de la decisión efectiva, y el score no está calibrado.', {
     analyzable: fmtInt(analyzableRows),
     filas: summary?.filas != null ? fmtInt(summary.filas) : fmtInt(9725),
     undecidable: undecidableRows,
@@ -207,21 +209,19 @@ const formationCaptionText = (index, formation) => {
       });
   }
   if (index === 1) {
-    return tr('Al etiquetarlas, el {shareN} % queda neutral, sin dirección respaldada. Solo el {shareHD} % toma partido: {shareH} % hawkish, {shareD} % dovish.', {
+    return tr('Al etiquetarlas, el {shareN} % queda neutral. Solo el {shareHD} % toma partido.', {
       shareN: share(counts.neutral),
       shareHD: share(counts.hawkish + counts.dovish),
-      shareH: share(counts.hawkish),
-      shareD: share(counts.dovish),
     });
   }
   if (index === 2) {
-    return tr('Las neutrales se atenúan, pero nunca salen del cálculo. Quedan las que tomaron partido: {h} hawkish contra {d} dovish.', {
+    return tr('Las neutrales se atenúan, pero siguen en el cálculo. Tomaron partido {h} hawkish y {d} dovish.', {
       h: fmtInt(counts.hawkish),
       d: fmtInt(counts.dovish),
     });
   }
   const signed = (value) => `${value >= 0 ? '+' : '−'}${dec(Math.abs(value), 2)}`;
-  return tr('Agrupadas por año, su balance dibuja la curva. Con las neutrales en el denominador, la señal se mueve entre {min} y {max}.', {
+  return tr('Por año, su balance dibuja la curva. Con las neutrales en el denominador, la señal va de {min} a {max}.', {
     min: signed(formation.minValue),
     max: signed(formation.maxValue),
   });
@@ -720,7 +720,7 @@ function buildTimeline(ctx) {
   });
   /* Tras reconstruir (resize/idioma/módulo tardío) el frame vigente manda:
      sin esto, el gráfico volvía al progress 0 hasta el próximo scroll. */
-  state.render(state.progress || 0);
+  state.render(Math.max(state.progress || 0, state.formationAutoP || 0));
 
   ctx.syncPinHeight();
   if (!state.pinRefreshScheduled) {
@@ -865,7 +865,7 @@ export function initTimeline() {
   /* Estado que sobrevive a cada reconstrucción. `render` es lo que el
      ScrollTrigger del pin llama en cada frame; empieza en no-op porque el
      gráfico todavía no existe. */
-  /** @type {{ built: boolean, pending: boolean, path: any, totalLen: number, render: (progress: number) => void, pinRefreshScheduled: boolean, progress: number, formationLayer: any, formationFailed: boolean, formationVisible: boolean, driftRaf: number, lastPhases: any, timelineGeom: any, staticComplete: boolean }} */
+  /** @type {{ built: boolean, pending: boolean, path: any, totalLen: number, render: (progress: number) => void, pinRefreshScheduled: boolean, progress: number, formationLayer: any, formationFailed: boolean, formationVisible: boolean, driftRaf: number, lastPhases: any, timelineGeom: any, staticComplete: boolean, scrubProgress: number, formationAutoP: number, formationAutoStarted: boolean, formationAutoPending: boolean }} */
   const state = {
     built: false,
     pending: false,
@@ -881,6 +881,10 @@ export function initTimeline() {
     lastPhases: null,
     timelineGeom: null,
     staticComplete: false,
+    scrubProgress: 0,
+    formationAutoP: 0,
+    formationAutoStarted: false,
+    formationAutoPending: false,
   };
   /* Los datos de la serie se calculan aquí (no necesitan d3); el gráfico se
      construye después, cuando d3 está descargado. */
@@ -889,33 +893,10 @@ export function initTimeline() {
     state,
     syncPinHeight: syncTimelinePinHeight,
     kickFormationLoad: () => {},
+    startFormationAutoplay: () => {},
   };
 
-  /* Formación (ADR 0022): al acercarse se pide el payload diferido. Al
-     llegar se monta la capa sobre la geometría ya construida (sin
-     reconstruir el SVG) y se repinta el frame vigente; si falla, el gráfico
-     queda completo y estático, como si la secuencia no existiera. */
-  const settleFormationApi = (api) => {
-    if (!api) {
-      ctx.state.formationFailed = true;
-      if (ctx.state.built && ctx.state.progress < 0.88) buildTimeline(ctx);
-      return;
-    }
-    if (!ctx.state.built || ctx.state.formationLayer || prefersReducedMotion()) return;
-    const container = document.getElementById('timelineContainer');
-    const geom = ctx.state.timelineGeom;
-    if (!container || !geom) return;
-    ctx.state.formationLayer = createFormationLayer(ctx, container, geom.layout, geom.x, geom.y);
-    if (ctx.state.formationLayer) {
-      ctx.state.render(ctx.state.progress || 0);
-      syncTimelinePinHeight();
-      /* El caption recién visible agranda el tramo fijado: sin refresh, el
-         fin del pin queda calculado con el alto anterior. */
-      requestAnimationFrame(() => ScrollTrigger.refresh());
-    }
-  };
-  const kickFormationLoad = () => { loadFormationModule().then(settleFormationApi); };
-  ctx.kickFormationLoad = kickFormationLoad;
+  wireFormation(ctx, syncTimelinePinHeight);
 
   /* Deriva ambiental: rAF solo mientras la sección es visible y quedan
      partículas en escena. El scrub dibuja en render(); esto anima el
@@ -946,9 +927,74 @@ export function initTimeline() {
     syncTimelinePinHeight();
   });
 
-  prefetchD3OnApproach(() => kickFormationLoad());
+  prefetchD3OnApproach(() => ctx.kickFormationLoad());
 
   wireTimelineScroll(ctx, requestBuild);
+}
+
+/* Formación (ADR 0022 + enmienda ADR 0023): al acercarse se pide el payload
+   diferido; al llegar se monta la capa sobre la geometría ya construida (sin
+   reconstruir el SVG) y se repinta el frame vigente; si falla, el gráfico
+   queda completo y estático, como si la secuencia no existiera. El autoplay
+   (0023) reproduce la secuencia en ~8 s al fijarse el panel: el progreso
+   efectivo es el máximo entre autoplay y scrub, no se repite en esta carga
+   y con reduced-motion no arranca. */
+function wireFormation(ctx, syncTimelinePinHeight) {
+  /* Formación (ADR 0022): al acercarse se pide el payload diferido. Al
+     llegar se monta la capa sobre la geometría ya construida (sin
+     reconstruir el SVG) y se repinta el frame vigente; si falla, el gráfico
+     queda completo y estático, como si la secuencia no existiera. */
+  const settleFormationApi = (api) => {
+    if (!api) {
+      ctx.state.formationFailed = true;
+      if (ctx.state.built && ctx.state.progress < 0.88) buildTimeline(ctx);
+      return;
+    }
+    if (!ctx.state.built || ctx.state.formationLayer || prefersReducedMotion()) return;
+    const container = document.getElementById('timelineContainer');
+    const geom = ctx.state.timelineGeom;
+    if (!container || !geom) return;
+    ctx.state.formationLayer = createFormationLayer(ctx, container, geom.layout, geom.x, geom.y);
+    if (ctx.state.formationLayer) {
+      ctx.state.render(Math.max(ctx.state.progress || 0, ctx.state.formationAutoP || 0));
+      syncTimelinePinHeight();
+      /* El caption recién visible agranda el tramo fijado: sin refresh, el
+         fin del pin queda calculado con el alto anterior. */
+      requestAnimationFrame(() => ScrollTrigger.refresh());
+      if (ctx.state.formationAutoPending) {
+        ctx.state.formationAutoPending = false;
+        startFormationAutoplay();
+      }
+    }
+  };
+  const kickFormationLoad = () => { loadFormationModule().then(settleFormationApi); };
+  ctx.kickFormationLoad = kickFormationLoad;
+
+  /* Autoplay de la formación (enmienda ADR 0023): al fijarse el panel, la
+     secuencia se reproduce sola en ~8 s, sin pedir scroll. El progreso
+     efectivo es el máximo entre el autoplay y el scrub: si el lector
+     scrollea más rápido, la secuencia cede sin saltar atrás; una vez
+     reproducida no se repite en esta carga. Con reduced-motion no arranca
+     (el gráfico va completo, como hasta ahora). */
+  const startFormationAutoplay = () => {
+    if (ctx.state.formationAutoStarted || prefersReducedMotion()) return;
+    if (!ctx.state.formationLayer) {
+      ctx.state.formationAutoPending = true;
+      return;
+    }
+    ctx.state.formationAutoStarted = true;
+    const proxy = { p: ctx.state.formationAutoP || 0 };
+    gsap.to(proxy, {
+      p: 1,
+      duration: 8 * (1 - proxy.p),
+      ease: 'none',
+      onUpdate: () => {
+        ctx.state.formationAutoP = proxy.p;
+        ctx.state.render(Math.max(proxy.p, ctx.state.scrubProgress || 0));
+      },
+    });
+  };
+  ctx.startFormationAutoplay = startFormationAutoplay;
 }
 
 /* Triggers de la sección: uno construye el gráfico al entrar, el otro fija el
@@ -994,7 +1040,12 @@ function wireTimelineScroll(ctx, requestBuild) {
        retraso y, al scrollear a saltos (teclado/barra), la escena se veía
        quieta un instante antes de reaccionar — justo en el clímax. */
     scrub: 0.5,
-    onUpdate: (self) => ctx.state.render(self.progress),
+    onEnter: () => ctx.startFormationAutoplay(),
+    onEnterBack: () => ctx.startFormationAutoplay(),
+    onUpdate: (self) => {
+      ctx.state.scrubProgress = self.progress;
+      ctx.state.render(Math.max(self.progress, ctx.state.formationAutoP || 0));
+    },
     /* Un refresh NO debe construir el gráfico por su cuenta: el primer
        ScrollTrigger.refresh() del arranque lo hacía y arrastraba los 273 KiB de
        d3 a la ruta de carga, que es justo lo que se está evitando. Solo se

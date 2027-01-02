@@ -40,7 +40,14 @@
   align-items: stretch;
   gap: clamp(18px, 3vh, 30px);
 }
+.stage-voices .beat-dwell { height: 170vh; }
 .voices-intro {
+  position: sticky;
+  top: 0;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
   max-width: 740px;
   margin: 0 auto;
   text-align: center;

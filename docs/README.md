@@ -57,6 +57,7 @@ la que la documentación de muchos proyectos no sirve para nada.
 | [0020](decisiones/0020-escalera-degradacion-impostor.md) | Escalera WebGL → impostor 2.5D → póster: payload diferido solo al degradar |
 | [0021](decisiones/0021-warmup-por-fases.md) | Warmup por fases: el hero antes de la cortina, el resto detrás |
 | [0022](decisiones/0022-grafico-formado-por-particulas.md) | El gráfico se forma con sus partículas: cada punto es una intervención (una sola vez, al abrir Resultados) |
+| [0023](decisiones/0023-formacion-automatica-y-ritmo.md) | La formación se reproduce sola al llegar y los beats se sostienen (enmienda a 0022) |
 
 ## Estado de cada tipo (honesto)
 
