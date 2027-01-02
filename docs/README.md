@@ -52,6 +52,7 @@ la que la documentación de muchos proyectos no sirve para nada.
 | [0015](decisiones/0015-compileasync-en-el-precalentado.md) | El precalentado origina compilaciones con compileAsync y verifica la lista real de programas |
 | [0016](decisiones/0016-idioma-ingles-de-la-pagina.md) | Toggle ES/EN en caliente de la página; las citas quedan literales en español |
 | [0017](decisiones/0017-hreflang-y-barra-de-herramientas.md) | hreflang ES/EN, `lang="es"` en citas literales y barra Compartir/GitHub (preparado) |
+| [0018](decisiones/0018-adaptativo-de-dpr-mas-rapido.md) | El adaptativo de DPR decide antes y recorta en proporción; timeline anticipada |
 
 ## Estado de cada tipo (honesto)
 
