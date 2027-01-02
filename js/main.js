@@ -4470,6 +4470,7 @@ document.addEventListener('visibilitychange', () => {
 let adaptiveArmed = false;
 let armedAt = 0;
 let posterStreak = 0;
+let lastAvgMs = 0;
 /* Solo se mide desde que la cortina de carga se levanta: el arranque y el
    precalentado no son representativos del scroll normal. */
 function armAdaptive() {
@@ -5852,12 +5853,18 @@ function renderScene(now) {
 if (renderer && curtainUp && !warmUpRenderHold) {
   renderer.render(scene, camera);
   updateBalanceTilt();
-  /* Decisión cada ~90 frames, sobre el tiempo de frame REAL (se muestrea
+  /* Decisión cada ~48 frames, sobre el tiempo de frame REAL (se muestrea
      al inicio de animate, no alrededor del render: ver el comentario de
      ahí). Solo con la cortina ya abajo y no en headless: el harness de
-     shots/perf va a DPR 1 por definición y no se le mueve el búfer. */
+     shots/perf va a DPR 1 por definición y no se le mueve el búfer.
+     La ventana era de 90 frames con pasos fijos de 0,25: medido con
+     sonda (UA no-headless, GPU emulada), el primer escalón llegaba a los
+     90 frames — a 15 fps son 6 s a resolución completa antes de la
+     primera corrección, y desde un techo de 1,25 hacían falta dos
+     ventanas. Ahora la ventana es ~0,8 s a 60 fps y la bajada es
+     proporcional al exceso (ver ADR 0018). */
   if (adaptiveArmed && !reduceMotion && !IS_HEADLESS) {
-    if (frameSamples.length >= 90) {
+    if (frameSamples.length >= 48) {
       let sum = 0;
       for (let i = 0; i < frameSamples.length; i++) sum += frameSamples[i];
       const avg = sum / frameSamples.length;
@@ -5869,19 +5876,29 @@ if (renderer && curtainUp && !warmUpRenderHold) {
          MDN para cuando el fill rate aprieta. Es el último escalón de
          calidad antes del póster: ~44 % menos píxeles que DPR 1,0, y la
          escena (oro liso, piedra, niebla) tolera el upscale sin romperse. */
-      if (avg > 26 && adaptiveDpr > 0.75) {
-        applyAdaptiveDpr(Math.max(0.75, adaptiveDpr - 0.25));
-      } else if (avg < 12 && adaptiveDpr < dprCap) {
+      /* Bajada proporcional: se recorta el DPR en la proporción del
+         exceso sobre 16,7 ms (60 fps), acotada a [0,62…0,9] por ventana
+         para no oscilar. La subida sí es escalón fijo (+0,25) y exige
+         dos ventanas buenas (histéresis): subir es barato de revertir
+         pero parpadea si se dispara con una ventana afortunada. La
+         zona muerta queda en 12–21 ms (~48–83 fps): por debajo de 21
+         la escena ya se siente fluida y no se toca. */
+      if (avg > 21 && adaptiveDpr > 0.75) {
+        const factor = Math.max(0.62, Math.min(0.9, 16.7 / avg));
+        applyAdaptiveDpr(Math.max(0.75, adaptiveDpr * factor));
+      } else if (avg < 12 && adaptiveDpr < dprCap && lastAvgMs < 16) {
         applyAdaptiveDpr(Math.min(dprCap, adaptiveDpr + 0.25));
       }
+      lastAvgMs = avg;
       /* Umbral del modo póster: con el DPR ya en su suelo (0,75) y el
-         equipo sosteniendo menos de ~24 fps. Tres ventanas malas
-         seguidas = ~11 s de arrastre continuo, y a más de 15 s de que
-         se levantó la cortina, para no dispararlo sobre un parón
-         puntual (carga de una figura, cambio de pestaña…). */
+         equipo sosteniendo menos de ~24 fps. Seis ventanas malas
+         seguidas (48 frames c/u ≈ 12 s a <24 fps, como las tres de 90
+         que había) y a más de 15 s de que se levantó la cortina, para
+         no dispararlo sobre un parón puntual (carga de una figura,
+         cambio de pestaña…). */
       if (adaptiveDpr <= 0.76 && avg > 42 && now - armedAt > 15000) {
         posterStreak++;
-        if (posterStreak >= 3) enterPosterMode();
+        if (posterStreak >= 6) enterPosterMode();
       } else {
         posterStreak = 0;
       }

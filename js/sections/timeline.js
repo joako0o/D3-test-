@@ -510,7 +510,10 @@ function createRequestBuild(ctx) {
      (IntersectionObserver con 1,5 pantallas de margen) y, si el lector llega
      antes de que termine la descarga, el build espera a la promesa. */
   const requestBuild = () => {
-    if (ctx.state.pending) return;
+    /* built también frena: el disparo anticipado (IntersectionObserver) y
+       el ScrollTrigger de respaldo pueden pedir el mismo build; sin esta
+       guarda el segundo reconstruiría el gráfico con el lector encima. */
+    if (ctx.state.pending || ctx.state.built) return;
     ctx.state.pending = true;
     loadD3()
       .then(() => {
@@ -666,6 +669,20 @@ export function initTimeline() {
    panel mientras dura la lectura. Se crean en el MISMO orden que antes de
    partir el módulo (el pin cambia la altura del documento). */
 function wireTimelineScroll(ctx, requestBuild) {
+  /* Construcción anticipada: al acercarse a 1,5 pantallas el gráfico ya
+     existe cuando el pin se monta, en vez de pagar d3 + SVG con el lector
+     en el umbral del tramo (tirón medido en `perf:timeline-build`). El
+     ScrollTrigger de abajo queda como respaldo sin IntersectionObserver. */
+  if (typeof IntersectionObserver !== 'undefined') {
+    const earlyBuild = new IntersectionObserver((entries) => {
+      if (!entries.some((entry) => entry.isIntersecting)) return;
+      earlyBuild.disconnect();
+      requestBuild();
+    }, { rootMargin: '150% 0px 150% 0px' });
+    const pinTarget = document.getElementById('stageTimeline');
+    if (pinTarget) earlyBuild.observe(pinTarget);
+  }
+
   ScrollTrigger.create({
     trigger: '#stageResults',
     start: 'top 85%',
