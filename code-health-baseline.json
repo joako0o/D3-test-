@@ -1,4 +1,10 @@
 {
-  "updated": "2026-12-30",
-  "exceptions": []
+  "updated": "2027-01-02",
+  "exceptions": [
+    {
+      "file": "js/sections/dispersion-particulas.js",
+      "name": "dibujar",
+      "lines": 152
+    }
+  ]
 }

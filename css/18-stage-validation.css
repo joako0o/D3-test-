@@ -112,7 +112,30 @@
    aspect-ratio fijo no sirve porque el viewBox se achica con el viewport
    y el SVG terminaría desbordando el contenedor en móvil. */
 #tpmChart { min-height: 340px; }
-#dispersionChart { min-height: 320px; }
+#dispersionChart { min-height: 320px; position: relative; }
+/* Bloque 04 en partículas (ADR 0030): canvas + tarjeta de lectura. */
+.dispersion-canvas { display: block; width: 100%; }
+.dispersion-stage { position: relative; }
+.dispersion-caption {
+  margin: 0 0 8px; font-size: 12px; color: var(--color-text-secondary);
+}
+.dispersion-card {
+  position: absolute; z-index: 3; width: min(320px, 88%);
+  padding: 8px; border-radius: 10px; font-size: 13px; line-height: 1.5;
+  color: var(--color-text-primary); background: #0a0e1af2;
+  border: 1px solid #ffd76a73;
+}
+.dispersion-card-badge {
+  font-size: 10px; font-weight: 700;
+  color: #231a06; background: linear-gradient(#e9cd7d, #b99540);
+  border-radius: 4px; padding: 2px 7px;
+}
+.dispersion-card-meta { color: var(--color-text-secondary); font-size: 12px; }
+.dispersion-card-btn {
+  margin-top: 8px; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer;
+  color: #231a06; background: linear-gradient(#e9cd7d, #b99540);
+  border: 0; border-radius: 99px; padding: 5px 10px;
+}
 @media (max-height: 620px) {
   #tpmChart { min-height: 260px; }
   #dispersionChart { min-height: 240px; }

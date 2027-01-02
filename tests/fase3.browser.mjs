@@ -114,7 +114,11 @@ test('Fase 3 pinta los 6 bloques, difiere las citas y opera por teclado', { time
       anotaciones: [...document.querySelectorAll('#tpmChart .chart-annotation')].map((n) => n.textContent),
       anclas: [...document.querySelectorAll('#anchorQuotes .anchor-card')].map((c) => c.textContent),
       heatRows: document.querySelectorAll('#heatmapGrid tbody tr').length,
-      leyendaDispersion: document.querySelector('#dispersionChart .chart-legend-text')?.textContent || '',
+      dispersionCanvas: !!document.querySelector('#dispersionChart canvas.dispersion-canvas'),
+      dispersionCanvasAria:
+        document.querySelector('#dispersionChart canvas.dispersion-canvas')?.getAttribute('aria-hidden') || '',
+      dispersionNote: document.getElementById('dispersionNote')?.textContent || '',
+      dispersionChips: document.querySelectorAll('#dispersionChart .dispersion-chip').length,
       leyendaPrevalencia: document.querySelector('#prevalenceBanner .prevalence-legend')?.textContent || '',
       chips: document.querySelector('#prevalenceBanner .prevalence-chips')?.textContent || '',
       opciones: document.querySelectorAll('#meetingSelect option').length,
@@ -138,7 +142,12 @@ test('Fase 3 pinta los 6 bloques, difiere las citas y opera por teclado', { time
       'ancla neutral debe hablar de mantener la TPM'
     );
     assert.equal(estado.heatRows, 6);
-    assert.match(estado.leyendaDispersion, /Banda: consejeros/);
+    /* Bloque 04 (ADR 0030): nube de partículas con canvas oculto a AT y nota textual. */
+    assert.equal(estado.dispersionCanvas, true);
+    assert.equal(estado.dispersionCanvasAria, 'true');
+    assert.match(estado.dispersionNote, /Cada punto es una intervención/);
+    assert.equal(estado.dispersionChips, 6, 'cinco formaciones + reproducir el recorrido');
+    assert.match(estado.dispersionNote, /Muestra determinista: 1 de cada 3/);
     assert.match(estado.leyendaPrevalencia, /gold enriquecido/);
     assert.match(estado.leyendaPrevalencia, /prevalencia natural/);
     assert.match(estado.chips, /no recalculada en esta entrega/);
@@ -218,41 +227,46 @@ test('Fase 3 sin payload núcleo: queda el resumen estático y ningún error de 
   }
 });
 
-test('Fase 3 sin D3: heatmap, anclas y explorador se pintan; los gráficos avisan', { timeout: 180000 }, async () => {
-  const { server, origin } = await serveSite();
-  let browser;
-  try {
-    const launched = await launchChromium({ width: 1440, height: 900, headless: 'shell' });
-    browser = launched.browser;
-    const page = launched.page;
-    const errors = trackErrors(page, { ignoreResourceErrors: true });
-    await page.setRequestInterception(true);
-    page.on('request', (req) => {
-      if (req.url().includes('vendor/d3.min.js')) req.abort();
-      else req.continue();
-    });
-    await gotoValidation(page, origin);
-    await page.waitForFunction(() => document.querySelectorAll('#heatmapGrid tbody tr').length === 6, {
-      timeout: 30000,
-    });
-    await page.evaluate(() => document.getElementById('meetingExplorer')?.scrollIntoView({ block: 'center' }));
-    await page.waitForFunction(() => document.querySelectorAll('#meetingQuotes .meeting-quote').length >= 1, {
-      timeout: 20000,
-    });
-    const estado = await page.evaluate(() => ({
-      anclas: document.querySelectorAll('#anchorQuotes .anchor-card').length,
-      tpm: document.getElementById('tpmChart')?.textContent || '',
-      dispersion: document.getElementById('dispersionChart')?.textContent || '',
-    }));
-    assert.equal(estado.anclas, 3);
-    assert.match(estado.tpm, /no se pudo cargar D3/);
-    assert.match(estado.dispersion, /no se pudo cargar D3/);
-    assert.deepEqual(errors, []);
-  } finally {
-    await browser?.close();
-    server.close();
+test(
+  'Fase 3 sin D3: heatmap, anclas, explorador y partículas se pintan; el TPM avisa',
+  { timeout: 180000 },
+  async () => {
+    const { server, origin } = await serveSite();
+    let browser;
+    try {
+      const launched = await launchChromium({ width: 1440, height: 900, headless: 'shell' });
+      browser = launched.browser;
+      const page = launched.page;
+      const errors = trackErrors(page, { ignoreResourceErrors: true });
+      await page.setRequestInterception(true);
+      page.on('request', (req) => {
+        if (req.url().includes('vendor/d3.min.js')) req.abort();
+        else req.continue();
+      });
+      await gotoValidation(page, origin);
+      await page.waitForFunction(() => document.querySelectorAll('#heatmapGrid tbody tr').length === 6, {
+        timeout: 30000,
+      });
+      await page.evaluate(() => document.getElementById('meetingExplorer')?.scrollIntoView({ block: 'center' }));
+      await page.waitForFunction(() => document.querySelectorAll('#meetingQuotes .meeting-quote').length >= 1, {
+        timeout: 20000,
+      });
+      const estado = await page.evaluate(() => ({
+        anclas: document.querySelectorAll('#anchorQuotes .anchor-card').length,
+        tpm: document.getElementById('tpmChart')?.textContent || '',
+        dispersionCanvas: !!document.querySelector('#dispersionChart canvas.dispersion-canvas'),
+      }));
+      assert.equal(estado.anclas, 3);
+      assert.match(estado.tpm, /no se pudo cargar D3/);
+      /* Sin D3 el bloque 04 igual dibuja: su motor es canvas vanilla, sin d3. */
+      assert.equal(estado.dispersionCanvas, true);
+      assert.deepEqual(errors, []);
+    } finally {
+      await browser?.close();
+      server.close();
+    }
   }
-});
+);
 
 test('Fase 3 sin JavaScript: el resumen estático se lee igual', { timeout: 120000 }, async () => {
   const { server, origin } = await serveSite();

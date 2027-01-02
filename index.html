@@ -92,7 +92,7 @@
        y `npm run check` avisa si quedó viejo. Ver scripts/build-css.mjs y
        css/README.md. Las fuentes siguen siendo self-hosted: sin Google Fonts,
        el render no cambia entre local, CI y producción y funciona offline. -->
-  <link rel="stylesheet" href="css/bundle.css?v=223" />
+  <link rel="stylesheet" href="css/bundle.css?v=234" />
 
   <!-- UNA SOLA ENTRADA DE JS: js/app.js es el bundle de main.js + three.js
        (tree-shaken desde el fuente modular) + addons + core/scene/sections,
@@ -108,7 +108,7 @@
        El <script type=module> real vive al final del <body> (el bundle
        depende de los vendor con `defer`, que se ejecutan en orden de
        documento); aquí solo se ADELANTA la descarga. -->
-  <link rel="modulepreload" href="js/app.js?v=405" />
+  <link rel="modulepreload" href="js/app.js?v=409" />
 
   <!-- Los dos GLB que siempre se usan (moneda y puerta): se empiezan a bajar
        mientras el JS aún se está parseando, no después. La URL (query
@@ -754,7 +754,7 @@
 
   <!-- El bundle va al final: los clásicos con `defer` corren antes que el módulo. -->
   <!-- quotes.min.js: derivado de js/data/quotes.js (build:js). -->
-  <script type="module" src="js/app.js?v=405"></script>
+  <script type="module" src="js/app.js?v=409"></script>
 
 
 </body>

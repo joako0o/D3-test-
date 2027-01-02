@@ -73,6 +73,10 @@ const IMPOSTOR_SRC = path.join(ROOT, 'js', 'scene', 'impostor.js');
 const IMPOSTOR_OUT = path.join(ROOT, 'js', 'impostor.min.js');
 const FORMATION_SRC = path.join(ROOT, 'js', 'sections', 'timeline-formation.js');
 const FORMATION_OUT = path.join(ROOT, 'js', 'timeline-formation.min.js');
+const DISPERSION_SRC = path.join(ROOT, 'js', 'data', 'dispersion.js');
+const DISPERSION_OUT = path.join(ROOT, 'js', 'data', 'dispersion.min.js');
+const PARTICULAS_SRC = path.join(ROOT, 'js', 'sections', 'dispersion-particulas.js');
+const PARTICULAS_OUT = path.join(ROOT, 'js', 'dispersion-particulas.min.js');
 
 const APP_HEADER =
   '/* app.js — GENERADO por scripts/build-js.mjs. No editar: se pisa al correr\n' +
@@ -195,6 +199,30 @@ async function minifyFormation() {
   return FORMATION_HEADER + result.outputFiles[0].text;
 }
 
+const DISPERSION_HEADER =
+  '/* dispersion.min.js — GENERADO por scripts/build-js.mjs. No editar: se pisa al\n' +
+  '   correr `npm run build:js`. Fuente: js/data/dispersion.js (a su vez\n' +
+  '   generado por scripts/build-fase3-data.py desde data/fase-2/). Se pide a\n' +
+  '   pedido al acercarse a la sección de resultados (ADR 0030). */\n';
+
+const PARTICULAS_HEADER =
+  '/* dispersion-particulas.min.js — GENERADO por scripts/build-js.mjs. No\n' +
+  '   editar: se pisa al correr `npm run build:js`. Fuente:\n' +
+  '   js/sections/dispersion-particulas.js (nube de intervenciones del\n' +
+  '   bloque 04; solo se pide al acercarse a Resultados — ADR 0030). */\n';
+
+async function minifyDispersion() {
+  const src = fs.readFileSync(DISPERSION_SRC, 'utf8');
+  const { code } = await transform(src, { loader: 'js', format: 'esm', target: 'es2022', minify: true });
+  return DISPERSION_HEADER + code;
+}
+
+async function minifyParticulas() {
+  const src = fs.readFileSync(PARTICULAS_SRC, 'utf8');
+  const { code } = await transform(src, { loader: 'js', format: 'esm', target: 'es2022', minify: true });
+  return PARTICULAS_HEADER + code;
+}
+
 async function minifyFase3Citas() {
   const src = fs.readFileSync(FASE3_CITAS_SRC, 'utf8');
   const { code } = await transform(src, { loader: 'js', format: 'esm', target: 'es2022', minify: true });
@@ -242,16 +270,20 @@ function bumpAppVersion(appChanged) {
 }
 
 const CHECK = process.argv.includes('--check');
-const [app, quotes, corpus, fase3, fase3citas, i18nEn, impostor, formation] = await Promise.all([
-  bundleApp(),
-  minifyQuotes(),
-  minifyCorpus(),
-  minifyFase3(),
-  minifyFase3Citas(),
-  minifyI18nEn(),
-  minifyImpostor(),
-  minifyFormation(),
-]);
+const [app, quotes, corpus, fase3, fase3citas, i18nEn, impostor, formation, dispersion, particulas] = await Promise.all(
+  [
+    bundleApp(),
+    minifyQuotes(),
+    minifyCorpus(),
+    minifyFase3(),
+    minifyFase3Citas(),
+    minifyI18nEn(),
+    minifyImpostor(),
+    minifyFormation(),
+    minifyDispersion(),
+    minifyParticulas(),
+  ]
+);
 
 if (CHECK) {
   const stale = [];
@@ -270,6 +302,10 @@ if (CHECK) {
     stale.push(path.relative(ROOT, IMPOSTOR_OUT));
   if (!fs.existsSync(FORMATION_OUT) || fs.readFileSync(FORMATION_OUT, 'utf8') !== formation)
     stale.push(path.relative(ROOT, FORMATION_OUT));
+  if (!fs.existsSync(DISPERSION_OUT) || fs.readFileSync(DISPERSION_OUT, 'utf8') !== dispersion)
+    stale.push(path.relative(ROOT, DISPERSION_OUT));
+  if (!fs.existsSync(PARTICULAS_OUT) || fs.readFileSync(PARTICULAS_OUT, 'utf8') !== particulas)
+    stale.push(path.relative(ROOT, PARTICULAS_OUT));
   const wiring = wiringCheck();
   if (!stale.length && !wiring.length) {
     console.log('  ok   js/app.js, quotes.min.js y corpus.min.js al día · index.html apunta al bundle');
@@ -295,6 +331,8 @@ fs.writeFileSync(FASE3_CITAS_OUT, fase3citas);
 fs.writeFileSync(I18N_EN_OUT, i18nEn);
 fs.writeFileSync(IMPOSTOR_OUT, impostor);
 fs.writeFileSync(FORMATION_OUT, formation);
+fs.writeFileSync(DISPERSION_OUT, dispersion);
+fs.writeFileSync(PARTICULAS_OUT, particulas);
 const version = bumpAppVersion(appChanged);
 console.log(
   `  js/app.js + quotes.min.js + corpus.min.js + fase3.min.js + fase3-citas.min.js + i18n-en.min.js + impostor.min.js + timeline-formation.min.js · ${((app.length + quotes.length + corpus.length + fase3.length + fase3citas.length + i18nEn.length) / 1024).toFixed(1)} KiB` +
@@ -303,6 +341,8 @@ console.log(
     ` · fase3.min.js ${(fase3.length / 1024).toFixed(1)} KiB · fase3-citas.min.js ${(fase3citas.length / 1024).toFixed(1)} KiB` +
     ` · i18n-en.min.js ${(i18nEn.length / 1024).toFixed(1)} KiB → gzip ${(gzipSync(i18nEn).length / 1024).toFixed(1)} KiB` +
     ` · impostor.min.js ${(impostor.length / 1024).toFixed(1)} KiB → gzip ${(gzipSync(impostor).length / 1024).toFixed(1)} KiB` +
-    ` · timeline-formation.min.js ${(formation.length / 1024).toFixed(1)} KiB → gzip ${(gzipSync(formation).length / 1024).toFixed(1)} KiB)` +
+    ` · timeline-formation.min.js ${(formation.length / 1024).toFixed(1)} KiB → gzip ${(gzipSync(formation).length / 1024).toFixed(1)} KiB` +
+    ` · dispersion.min.js ${(dispersion.length / 1024).toFixed(1)} KiB → gzip ${(gzipSync(dispersion).length / 1024).toFixed(1)} KiB` +
+    ` · dispersion-particulas.min.js ${(particulas.length / 1024).toFixed(1)} KiB → gzip ${(gzipSync(particulas).length / 1024).toFixed(1)} KiB)` +
     (version ? ` · caché ?v=${version}` : ' · sin cambios')
 );

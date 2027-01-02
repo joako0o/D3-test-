@@ -8,6 +8,7 @@ js/data/corpus.js
 # Dato generado por scripts/build-fase3-data.py (una línea JSON)
 js/data/fase3.js
 js/data/fase3-citas.js
+js/data/dispersion.js
 # Copia vendorizada del repositorio de análisis: no se reformatea
 data/fase-2/
 # Derivados de scripts/build-js.mjs: se pisan al reconstruir
