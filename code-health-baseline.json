@@ -2,11 +2,6 @@
   "updated": "2027-01-02",
   "exceptions": [
     {
-      "file": "js/sections/tpm-particulas.js",
-      "name": "dibujar",
-      "lines": 159
-    },
-    {
       "file": "js/sections/dispersion-particulas.js",
       "name": "dibujar",
       "lines": 152

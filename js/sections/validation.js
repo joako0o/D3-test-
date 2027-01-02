@@ -122,7 +122,7 @@ const fechaLarga = (iso) => formatDateLong(iso);
 /**
  * @template T
  * @param {string} src
- * @param {'FASE3'|'FASE3_CITAS'|'FASE3_DISP'|'FASE3_DISP_PARTICULAS'|'FASE3_TPM_PARTICULAS'} key
+ * @param {'FASE3'|'FASE3_CITAS'|'FASE3_DISP'|'FASE3_DISP_PARTICULAS'} key
  * @returns {() => Promise<T>}
  */
 function deferredDataLoader(src, key) {
@@ -168,15 +168,6 @@ const loadDispersionData = deferredDataLoader(
 const loadDispersionEngine = deferredDataLoader(
   'js/dispersion-particulas.min.js',
   'FASE3_DISP_PARTICULAS',
-);
-/* Bloque 01 (ADR 0031): el fondo forma el tono contra TPM con física d3;
-   reutiliza el payload de dispersión (mismos sets actor×reunión). Si el
-   motor o d3 no llegan, vuelve el SVG de marcadores de siempre. */
-/** @type {any} */
-let tpmMotor = null;
-const loadTpmEngine = deferredDataLoader(
-  'js/tpm-particulas.min.js',
-  'FASE3_TPM_PARTICULAS',
 );
 
 /* ── Bloque 2: citas ancla literales ───────────────────────────────────── */
@@ -734,100 +725,6 @@ function renderDispersion(
   }
 }
 
-/** Bloque 1 en partículas (ADR 0031): el fondo forma el gráfico tono×TPM. */
-function dibujarTpmParticulas(
-  /** @type {any} */ data,
-  /** @type {boolean} */ animar,
-  /** @type {(id: string) => void} */ onSelect,
-) {
-  const cont = document.getElementById('tpmChart');
-  if (!tpmMotor?.dibujar || !dispersionDatos?.filas?.length || !cont) return 0;
-  const res = tpmMotor.dibujar({
-    contenedor: cont,
-    datos: dispersionDatos,
-    reuniones: data.reuniones || [],
-    animar,
-    d3: typeof d3 !== 'undefined' ? d3 : null,
-    alElegir: (/** @type {string} */ id) => {
-      onSelect?.(id);
-      const reducido = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      document
-        .getElementById('meetingExplorer')
-        ?.scrollIntoView({ behavior: reducido ? 'auto' : 'smooth', block: 'center' });
-    },
-    decSep: DEC_SEP,
-    textos: {
-      institucional: tr('Voz institucional'),
-      verReunion: tr('Ver esta reunión en el explorador'),
-      etiquetas: [tr('Neutral'), tr('Hawkish'), tr('Dovish')],
-      acciones: { subir: tr('Subir'), mantener: tr('Mantener'), bajar: tr('Bajar') },
-      chips: [tr('El fondo'), tr('En el tiempo'), tr('Por decisión'), tr('Tono × TPM')],
-      replay: tr('Reproducir el recorrido'),
-      captions: [
-        tr('El fondo: cientos de intervenciones todavía sin lugar. Al entrar, empiezan a formar el gráfico.'),
-        tr('En el tiempo: cada reunión es un puñado; su altura es el tono acordado en esa sesión.'),
-        tr('Por decisión: subir, mantener o bajar. El tono no siempre acompaña el gesto.'),
-        tr('Tono × TPM: cada intervención queda sobre el acuerdo de su reunión. La nube forma el gráfico de siempre.'),
-      ],
-      anotaciones: [tr('2009 · crisis: giro dovish'), tr('2015 · giro hawkish')],
-      ejeY: (/** @type {number} */ v) => formatSigned(v, 0),
-      ejeX: (/** @type {number} */ v) => formatSigned(v, 0),
-      fecha: (/** @type {string} */ iso) => fechaLarga(iso),
-      setLinea: (/** @type {string} */ etiqueta, /** @type {string} */ score, /** @type {string} */ n) =>
-        tr('Etiqueta {etiqueta} · score medio {score} · {n} intervenciones', { etiqueta, score, n }),
-      accionDe: (/** @type {any} */ reunion) => accionTexto(reunion),
-    },
-  });
-  if (!res) return 0;
-  cont.setAttribute('role', 'img');
-  cont.setAttribute(
-    'aria-label',
-    tr(
-      'Gráfico de tono contra TPM formado por intervenciones: la nube del fondo muta entre el tiempo, la decisión y el tono por magnitud. Los botones cambian la formación y el cursor identifica cada conjunto.',
-    ),
-  );
-  const caption = document.getElementById('tpmCaption');
-  if (caption) {
-    const reuniones = data.reuniones || [];
-    const porAccion = data.validacion?.porAccion || {};
-    const tonoDe = (/** @type {string} */ accion) => formatSigned(porAccion[accion]?.tono, 3);
-    caption.textContent =
-      tr(
-        'El índice por reunión contra la magnitud firmada de los acuerdos: correlación {corr} en {nPares} de {total} reuniones (una sin magnitud registrada en el acta). Tono medio según lo acordado: subir {subir} · bajar {bajar} · mantener {mantener}. Los anillos marcan giros del shift (media de 3 reuniones vs las 3 previas, |shift| ≥ 0,08): 2009 crisis dovish y 2015. Triángulos: dirección acordada; tamaño: magnitud en pb. Es asociación descriptiva, no causalidad.',
-        {
-          corr: formatEs(data.validacion?.corr, 3),
-          nPares: data.validacion?.nPares || '—',
-          total: reuniones.length,
-          subir: tonoDe('subir'),
-          bajar: tonoDe('bajar'),
-          mantener: tonoDe('mantener'),
-        },
-      ) +
-      tr(
-        ' Cada píldora es un conjunto de intervenciones de un consejero en una reunión; su largo es su volumen.',
-      );
-  }
-  return res;
-}
-
-/** Bloque 1 (ADR 0031): partículas del fondo; si el motor no llega, el SVG. */
-function renderTpm(
-  /** @type {any} */ data,
-  /** @type {boolean} */ animar,
-  /** @type {boolean} */ hasD3,
-  /** @type {(id: string) => void} */ onSelect,
-) {
-  if (dibujarTpmParticulas(data, animar, onSelect)) return;
-  if (hasD3) {
-    drawTpmChart(data, onSelect);
-    return;
-  }
-  const el = document.getElementById('tpmChart');
-  if (el) {
-    el.textContent = tr('Gráfico no disponible: no se pudo cargar D3. El resto de la sección sigue visible.');
-  }
-}
-
 /* ── Bloque 5: explorador por reunión ──────────────────────────────────── */
 
 function citaCard(cita) {
@@ -1001,7 +898,14 @@ function refreshValidationBlocks(/** @type {{ data: any, explorer: any, hasD3: b
   renderAnchorQuotes(state.data);
   renderHeatmap(state.data);
   renderPrevalence(state.data);
-  renderTpm(state.data, false, state.hasD3, (id) => state.explorer?.selectById(id));
+  if (state.hasD3) {
+    drawTpmChart(state.data, (id) => state.explorer?.selectById(id));
+  } else {
+    const el = document.getElementById('tpmChart');
+    if (el) {
+      el.textContent = tr('Gráfico no disponible: no se pudo cargar D3. El resto de la sección sigue visible.');
+    }
+  }
   renderDispersion(state.data, false, state.hasD3, (id) => state.explorer?.selectById(id));
   state.explorer?.rerender?.();
   const currentSelect = /** @type {HTMLSelectElement|null} */ (document.getElementById('meetingSelect'));
@@ -1032,16 +936,26 @@ export function initValidation() {
       });
   };
 
-  const renderAll = (payload, loadedD3, dispPayload, dispMotor, tpmMotorArg) => {
+  const chartFallback = (/** @type {string} */ id) => {
+    const el = document.getElementById(id);
+    if (el) {
+      el.textContent = tr('Gráfico no disponible: no se pudo cargar D3. El resto de la sección sigue visible.');
+    }
+  };
+
+  const renderAll = (payload, loadedD3, dispPayload, dispMotor) => {
     data = payload;
     hasD3 = loadedD3;
     dispersionDatos = dispPayload;
     dispersionMotor = dispMotor;
-    tpmMotor = tpmMotorArg;
     renderAnchorQuotes(payload);
     renderHeatmap(payload);
     renderPrevalence(payload);
-    renderTpm(payload, true, hasD3, (id) => explorer?.selectById(id));
+    if (hasD3) {
+      drawTpmChart(payload, (id) => explorer?.selectById(id));
+    } else {
+      chartFallback('tpmChart');
+    }
     renderDispersion(payload, true, hasD3, (id) => explorer?.selectById(id));
     explorer = initMeetingExplorer(payload, markSelectedMeeting, ensureCitas);
     /* Al acercarse al explorador se piden las citas sin esperar la
@@ -1063,7 +977,9 @@ export function initValidation() {
     window.addEventListener('resize', () => {
       clearTimeout(resizeTimer);
       resizeTimer = setTimeout(() => {
-        renderTpm(data, false, hasD3, (id) => explorer?.selectById(id));
+        if (hasD3) {
+          drawTpmChart(data, (id) => explorer?.selectById(id));
+        }
         renderDispersion(data, false, hasD3, (id) => explorer?.selectById(id));
         const currentSelect = /** @type {HTMLSelectElement|null} */ (
           document.getElementById('meetingSelect'));
@@ -1090,12 +1006,11 @@ export function initValidation() {
     const dispersionReady = Promise.all([
       loadDispersionData().catch(() => null),
       loadDispersionEngine().catch(() => null),
-      loadTpmEngine().catch(() => null),
     ]);
     loadFase3Data()
       .then((payload) =>
-        Promise.all([d3Ready, dispersionReady]).then(([hasD3, [disp, motor, tpm]]) =>
-          renderAll(payload, hasD3, disp, motor, tpm),
+        Promise.all([d3Ready, dispersionReady]).then(([hasD3, [disp, motor]]) =>
+          renderAll(payload, hasD3, disp, motor),
         ),
       )
       .catch((error) => console.warn('Sección de validación sin datos:', error));

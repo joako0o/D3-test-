@@ -108,7 +108,7 @@
        El <script type=module> real vive al final del <body> (el bundle
        depende de los vendor con `defer`, que se ejecutan en orden de
        documento); aquí solo se ADELANTA la descarga. -->
-  <link rel="modulepreload" href="js/app.js?v=410" />
+  <link rel="modulepreload" href="js/app.js?v=409" />
 
   <!-- Los dos GLB que siempre se usan (moneda y puerta): se empiezan a bajar
        mientras el JS aún se está parseando, no después. La URL (query
@@ -608,7 +608,7 @@
         <h4 class="validation-block-title" id="tpmBlockTitle">01 &middot; El tono contra la TPM acordada</h4>
         <p class="validation-caption" id="tpmCaption"></p>
         <div class="validation-chart" id="tpmChart"></div>
-        <p class="validation-note">&Iacute;ndice = tono neto por reuni&oacute;n &times; 40, en escala &minus;10/+10 (el tono real va de &minus;0,214 a +0,245). Pasa el cursor o toca una p&iacute;ldora para identificarla; su tarjeta abre esa reuni&oacute;n en el explorador.</p>
+        <p class="validation-note">&Iacute;ndice = tono neto por reuni&oacute;n &times; 40, en escala &minus;10/+10 (el tono real va de &minus;0,214 a +0,245). Toca un marcador para abrir esa reuni&oacute;n en el explorador.</p>
       </section>
 
       <section class="validation-block" aria-labelledby="anchorBlockTitle">
@@ -754,7 +754,7 @@
 
   <!-- El bundle va al final: los clásicos con `defer` corren antes que el módulo. -->
   <!-- quotes.min.js: derivado de js/data/quotes.js (build:js). -->
-  <script type="module" src="js/app.js?v=410"></script>
+  <script type="module" src="js/app.js?v=409"></script>
 
 
 </body>

@@ -77,8 +77,6 @@ const DISPERSION_SRC = path.join(ROOT, 'js', 'data', 'dispersion.js');
 const DISPERSION_OUT = path.join(ROOT, 'js', 'data', 'dispersion.min.js');
 const PARTICULAS_SRC = path.join(ROOT, 'js', 'sections', 'dispersion-particulas.js');
 const PARTICULAS_OUT = path.join(ROOT, 'js', 'dispersion-particulas.min.js');
-const TPM_SRC = path.join(ROOT, 'js', 'sections', 'tpm-particulas.js');
-const TPM_OUT = path.join(ROOT, 'js', 'tpm-particulas.min.js');
 
 const APP_HEADER =
   '/* app.js — GENERADO por scripts/build-js.mjs. No editar: se pisa al correr\n' +
@@ -213,18 +211,6 @@ const PARTICULAS_HEADER =
   '   js/sections/dispersion-particulas.js (nube de intervenciones del\n' +
   '   bloque 04; solo se pide al acercarse a Resultados — ADR 0030). */\n';
 
-const TPM_HEADER =
-  '/* tpm-particulas.min.js — GENERADO por scripts/build-js.mjs. No editar: se\n' +
-  '   pisa al correr `npm run build:js`. Fuente: js/sections/tpm-particulas.js\n' +
-  '   (partículas del fondo que forman el tono contra TPM; solo se pide al\n' +
-  '   acercarse a Resultados — ADR 0031). */\n';
-
-async function minifyTpm() {
-  const src = fs.readFileSync(TPM_SRC, 'utf8');
-  const { code } = await transform(src, { loader: 'js', format: 'esm', target: 'es2022', minify: true });
-  return TPM_HEADER + code;
-}
-
 async function minifyDispersion() {
   const src = fs.readFileSync(DISPERSION_SRC, 'utf8');
   const { code } = await transform(src, { loader: 'js', format: 'esm', target: 'es2022', minify: true });
@@ -284,8 +270,8 @@ function bumpAppVersion(appChanged) {
 }
 
 const CHECK = process.argv.includes('--check');
-const [app, quotes, corpus, fase3, fase3citas, i18nEn, impostor, formation, dispersion, particulas, tpm] =
-  await Promise.all([
+const [app, quotes, corpus, fase3, fase3citas, i18nEn, impostor, formation, dispersion, particulas] = await Promise.all(
+  [
     bundleApp(),
     minifyQuotes(),
     minifyCorpus(),
@@ -296,8 +282,8 @@ const [app, quotes, corpus, fase3, fase3citas, i18nEn, impostor, formation, disp
     minifyFormation(),
     minifyDispersion(),
     minifyParticulas(),
-    minifyTpm(),
-  ]);
+  ]
+);
 
 if (CHECK) {
   const stale = [];
@@ -320,7 +306,6 @@ if (CHECK) {
     stale.push(path.relative(ROOT, DISPERSION_OUT));
   if (!fs.existsSync(PARTICULAS_OUT) || fs.readFileSync(PARTICULAS_OUT, 'utf8') !== particulas)
     stale.push(path.relative(ROOT, PARTICULAS_OUT));
-  if (!fs.existsSync(TPM_OUT) || fs.readFileSync(TPM_OUT, 'utf8') !== tpm) stale.push(path.relative(ROOT, TPM_OUT));
   const wiring = wiringCheck();
   if (!stale.length && !wiring.length) {
     console.log('  ok   js/app.js, quotes.min.js y corpus.min.js al día · index.html apunta al bundle');
@@ -348,7 +333,6 @@ fs.writeFileSync(IMPOSTOR_OUT, impostor);
 fs.writeFileSync(FORMATION_OUT, formation);
 fs.writeFileSync(DISPERSION_OUT, dispersion);
 fs.writeFileSync(PARTICULAS_OUT, particulas);
-fs.writeFileSync(TPM_OUT, tpm);
 const version = bumpAppVersion(appChanged);
 console.log(
   `  js/app.js + quotes.min.js + corpus.min.js + fase3.min.js + fase3-citas.min.js + i18n-en.min.js + impostor.min.js + timeline-formation.min.js · ${((app.length + quotes.length + corpus.length + fase3.length + fase3citas.length + i18nEn.length) / 1024).toFixed(1)} KiB` +
@@ -359,7 +343,6 @@ console.log(
     ` · impostor.min.js ${(impostor.length / 1024).toFixed(1)} KiB → gzip ${(gzipSync(impostor).length / 1024).toFixed(1)} KiB` +
     ` · timeline-formation.min.js ${(formation.length / 1024).toFixed(1)} KiB → gzip ${(gzipSync(formation).length / 1024).toFixed(1)} KiB` +
     ` · dispersion.min.js ${(dispersion.length / 1024).toFixed(1)} KiB → gzip ${(gzipSync(dispersion).length / 1024).toFixed(1)} KiB` +
-    ` · dispersion-particulas.min.js ${(particulas.length / 1024).toFixed(1)} KiB → gzip ${(gzipSync(particulas).length / 1024).toFixed(1)} KiB` +
-    ` · tpm-particulas.min.js ${(tpm.length / 1024).toFixed(1)} KiB → gzip ${(gzipSync(tpm).length / 1024).toFixed(1)} KiB)` +
+    ` · dispersion-particulas.min.js ${(particulas.length / 1024).toFixed(1)} KiB → gzip ${(gzipSync(particulas).length / 1024).toFixed(1)} KiB)` +
     (version ? ` · caché ?v=${version}` : ' · sin cambios')
 );
