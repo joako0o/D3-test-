@@ -25,6 +25,9 @@ export function initVoiceExplorer({ quotes, openQuote, closeQuotePanel }) {
   const detailSummary = document.getElementById('voiceDetailSummary');
   const detailQuote = document.getElementById('voiceDetailQuote');
   const detailCitation = document.getElementById('voiceDetailCitation');
+  /* Las citas van literales en español en ambos idiomas: marcadas con
+     lang="es" para que el lector de pantalla use voz en español (WCAG 3.1.2). */
+  detailQuote?.setAttribute('lang', 'es');
   const detailOpen = document.getElementById('voiceDetailOpen');
   const profileOpen = document.getElementById('voiceProfileOpen');
   const profilePanel = document.getElementById('voiceProfilePanel');
@@ -34,6 +37,7 @@ export function initVoiceExplorer({ quotes, openQuote, closeQuotePanel }) {
   const topicList = document.getElementById('voiceTopicList');
   const topicOther = document.getElementById('voiceTopicOther');
   const evidenceQuote = document.getElementById('voiceProfileEvidenceQuote');
+  evidenceQuote?.setAttribute('lang', 'es');
   const evidenceCitation = document.getElementById('voiceProfileEvidenceCitation');
   const evidenceSource = /** @type {HTMLAnchorElement|null} */ (document.getElementById('voiceProfileSource'));
 

@@ -1,18 +1,31 @@
-/* 32-lang-toggle.css — botón ES/EN fijo (lo inyecta js/core/i18n.js; el intercambio es en caliente, ver i18n.js).
+/* 32-lang-toggle.css — barra de herramientas fija arriba a la derecha:
+ * GitHub (preparado, inerte por ahora), Compartir y el toggle ES/EN
+ * (lo inyectan i18n.js y main.js; el intercambio de idioma es en caliente,
+ * ver i18n.js; la barra y el botón de GitHub nacen en el ADR 0017).
  *
  * La página no tiene header estático: el único chrome fijo es la barra de
  * progreso (2 px arriba) y, en modo debug, el indicador de sección al
- * centro. El toggle va arriba a la derecha, por encima de la cortina de
- * carga (#load, z-index 100) para poder cambiar de idioma incluso durante
- * el arranque, y por encima de la barra de progreso (z-index 9999 inline)
- * sin taparla: son 2 px en el borde superior y el botón empieza a los 14 px.
+ * centro. La barra va por encima de la cortina de carga (#load, z-index
+ * 100) para poder cambiar de idioma incluso durante el arranque, y por
+ * encima de la barra de progreso (z-index 9999 inline) sin taparla: son
+ * 2 px en el borde superior y los botones empiezan a los 14 px.
  */
 
-.lang-toggle {
+.share-tools {
   position: fixed;
   top: 14px;
   right: 16px;
   z-index: 10001;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.lang-toggle,
+.tool-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   padding: 7px 13px;
   border: 1px solid var(--color-surface-border);
   border-radius: 999px;
@@ -23,13 +36,15 @@
   font-weight: 600;
   letter-spacing: 0.22em;
   text-transform: uppercase;
+  text-decoration: none;
   cursor: pointer;
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
   transition: border-color 0.25s ease, color 0.25s ease, background 0.25s ease;
 }
 
-.lang-toggle:hover {
+.lang-toggle:hover,
+.tool-btn:hover {
   border-color: var(--color-gold);
   color: var(--color-gold);
   background: rgba(10, 14, 26, 0.88);
@@ -41,21 +56,57 @@
   cursor: wait;
 }
 
-.lang-toggle:focus-visible {
+/* Botón de GitHub todavía sin destino (GITHUB_URL vacío en main.js):
+   se ve presente pero desactivado; sin hover dorado porque no lleva a ningún lado. */
+.tool-btn.is-disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.tool-btn.is-disabled:hover {
+  border-color: var(--color-surface-border);
+  color: var(--color-text-secondary);
+  background: rgba(10, 14, 26, 0.72);
+}
+
+/* Confirmación efímera tras copiar el enlace con Compartir. */
+.tool-btn.is-copied {
+  border-color: var(--color-gold);
+  color: var(--color-gold);
+}
+
+.tool-btn svg {
+  width: 14px;
+  height: 14px;
+  flex: none;
+}
+
+.lang-toggle:focus-visible,
+.tool-btn:focus-visible {
   outline: 2px solid var(--color-gold);
   outline-offset: 2px;
 }
 
 @media (max-width: 600px) {
-  .lang-toggle {
+  .share-tools {
     top: 10px;
     right: 10px;
+    gap: 6px;
+  }
+
+  .lang-toggle,
+  .tool-btn {
     padding: 6px 10px;
+  }
+
+  /* En móvil Compartir queda solo con ícono: la etiqueta vuelve en escritorio. */
+  .tool-btn .tool-label {
+    display: none;
   }
 }
 
 @media print {
-  .lang-toggle {
+  .share-tools {
     display: none !important;
   }
 }

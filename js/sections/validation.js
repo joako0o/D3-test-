@@ -171,6 +171,7 @@ function renderAnchorQuotes(data) {
     tag.textContent = etiquetas[cita.etiqueta] || cita.etiqueta;
     const quote = document.createElement('blockquote');
     quote.textContent = cita.texto;
+    quote.setAttribute('lang', 'es');
     const footer = document.createElement('footer');
     footer.textContent =
       `${cita.actor} · ${fechaLarga(cita.fecha)} · ` +
@@ -625,6 +626,7 @@ function citaCard(cita) {
   article.className = `meeting-quote meeting-quote--${cita.etiqueta}`;
   const quote = document.createElement('blockquote');
   quote.textContent = cita.texto;
+  quote.setAttribute('lang', 'es');
   const footer = document.createElement('footer');
   const direccion = cita.etiqueta === 'h' ? 'hawkish' : cita.etiqueta === 'd' ? 'dovish' : 'neutral';
   footer.textContent =

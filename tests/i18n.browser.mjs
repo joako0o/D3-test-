@@ -123,6 +123,36 @@ test('?lang=en traduce la página y el toggle cambia en caliente, ida y vuelta',
     assert.match(en.demoQuote, /las holguras se han estrechado/);
     assert.match(en.demoNote, /view minutes at bcentral\.cl/);
 
+    /* hreflang: Google debe poder mostrar la versión EN (ADR 0017). */
+    const hreflang = await page.evaluate(() =>
+      [...document.querySelectorAll('link[rel="alternate"][hreflang]')].map((l) => [
+        l.getAttribute('hreflang'),
+        l.getAttribute('href'),
+      ])
+    );
+    assert.ok(
+      hreflang.some(([l]) => l === 'es'),
+      JSON.stringify(hreflang)
+    );
+    assert.ok(
+      hreflang.some(([l, h]) => l === 'en' && h.includes('?lang=en')),
+      JSON.stringify(hreflang)
+    );
+    assert.ok(hreflang.some(([l]) => l === 'x-default'));
+
+    /* Barra de herramientas (ADR 0017): el toggle vive dentro, Compartir
+       dice «Share» y GitHub está preparado pero inerte (aria-disabled). */
+    const toolsEn = await page.evaluate(() => ({
+      dentro: document.getElementById('shareTools')?.contains(document.getElementById('langToggle')),
+      share: document.querySelector('#shareTools button')?.textContent.trim(),
+      shareAria: document.querySelector('#shareTools button')?.getAttribute('aria-label'),
+      githubAria: document.querySelector('#shareTools a')?.getAttribute('aria-disabled'),
+    }));
+    assert.equal(toolsEn.dentro, true, 'el toggle vive dentro de la barra');
+    assert.equal(toolsEn.share, 'Share');
+    assert.equal(toolsEn.shareAria, 'Share this page');
+    assert.equal(toolsEn.githubAria, 'true');
+
     /* Validación dinámica en inglés: gráficos, heatmap y ficha de reunión. */
     await page.evaluate(() => document.getElementById('stageValidation')?.scrollIntoView({ block: 'start' }));
     await page.waitForFunction(() => document.querySelectorAll('#meetingSelect option').length === 132, {
@@ -163,6 +193,33 @@ test('?lang=en traduce la página y el toggle cambia en caliente, ida y vuelta',
     assert.equal(valEn.chipsN, 1);
     assert.ok(valEn.anclasN > 0, 'hay tarjetas ancla renderizadas');
 
+    /* Idioma de las partes (WCAG 3.1.2): las citas literales en español van
+       marcadas lang="es" también en modo EN — demo, tarjetas del cierre y
+       blockquotes de Validación. */
+    const langParts = await page.evaluate(() => ({
+      demo: document.querySelector('.demo-text')?.getAttribute('lang'),
+      cierre: document.querySelector('#stageClosing .quote-text')?.getAttribute('lang'),
+      ancla: document.querySelector('#anchorQuotes blockquote')?.getAttribute('lang'),
+    }));
+    assert.equal(langParts.demo, 'es');
+    assert.equal(langParts.cierre, 'es');
+    assert.equal(langParts.ancla, 'es');
+
+    /* Compartir sin hoja nativa (headless): copia la URL del idioma vigente
+       y confirma con la etiqueta transitoria. El portapapeles se sustituye:
+       aquí se prueba la lógica del botón, no el sistema operativo. */
+    await page.evaluate(() => {
+      Object.defineProperty(navigator, 'clipboard', {
+        value: { writeText: async () => {} },
+        configurable: true,
+      });
+    });
+    await page.click('#shareTools button');
+    await page.waitForFunction(
+      () => document.querySelector('#shareTools button')?.textContent.includes('Link copied'),
+      { timeout: 15000 }
+    );
+
     /* ── Primer clic: EN → ES en el sitio, sin recargar ────────────────── */
     await page.click('#langToggle');
     await page.waitForFunction(
@@ -186,6 +243,14 @@ test('?lang=en traduce la página y el toggle cambia en caliente, ida y vuelta',
     assert.equal(back.toggle, 'EN', 'en español el toggle ofrece el inglés');
     assert.match(back.h1, /^En la sala donde ocurre la política monetaria:/);
     assert.match(back.demoQuote, /las holguras se han estrechado/, 'la cita sigue literal en español');
+
+    /* La barra sigue al idioma: Compartir vuelve a «Compartir» cuando pasa
+       el transitorio de copiado, y el aria de GitHub queda en español. */
+    await page.waitForFunction(() => document.querySelector('#shareTools button')?.textContent.trim() === 'Compartir', {
+      timeout: 15000,
+    });
+    const githubEs = await page.evaluate(() => document.querySelector('#shareTools a')?.getAttribute('aria-label'));
+    assert.match(githubEs || '', /próximamente/);
 
     const valEs = await readValidation();
     assert.notEqual(valEs.heatHead, 'Thematic axis', 'el heatmap volvió al español');

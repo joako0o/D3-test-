@@ -33,7 +33,7 @@
     {
       "name": "JS app",
       "files": ["js/app.js"],
-      "budgetKiB": 214,
+      "budgetKiB": 215,
       "mode": "gzip"
     },
     {
