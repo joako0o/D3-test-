@@ -54,6 +54,7 @@ la que la documentación de muchos proyectos no sirve para nada.
 | [0017](decisiones/0017-hreflang-y-barra-de-herramientas.md) | hreflang ES/EN, `lang="es"` en citas literales y barra Compartir/GitHub (preparado) |
 | [0018](decisiones/0018-adaptativo-de-dpr-mas-rapido.md) | El adaptativo de DPR decide antes y recorta en proporción; timeline anticipada |
 | [0019](decisiones/0019-impostores-25d-prototipo.md) | Prototipo de impostores 2.5D: sprites pre-renderizados de los GLB compuestos en 2D (sin WebGL) |
+| [0020](decisiones/0020-escalera-degradacion-impostor.md) | Escalera WebGL → impostor 2.5D → póster: payload diferido solo al degradar |
 
 ## Estado de cada tipo (honesto)
 

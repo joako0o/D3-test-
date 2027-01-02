@@ -3,11 +3,11 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Lab 2.5D — impostores (sin WebGL)</title>
-    <!-- Laboratorio descartable del ADR 0019: la misma puerta/moneda/
-         pedestal renderizados como sprites WebP y compuestos con transforms
-         2D + partículas en canvas 2D. Sin three.js, sin WebGL, sin GSAP.
-         Sirve para medir si el "3D falso" sostiene 60fps donde el WebGL no. -->
+    <title>Lab 2.5D — impostores nivel 2 (sin WebGL)</title>
+    <!-- Laboratorio del ADR 0019/0020 (nivel 2): puerta/moneda/pedestal
+         como sprites WebP compuestos con transforms 2D y partículas como
+         anillos pre-renderizados que rotan por CSS (cero canvas por frame).
+         Sin three.js, sin WebGL, sin GSAP. -->
     <style>
       html,
       body {
@@ -41,11 +41,49 @@
         height: 66vmin;
         margin-top: 16vmin;
       }
-      #fx {
+      #room {
         position: absolute;
         inset: 0;
+        pointer-events: none;
+        opacity: 0;
+        will-change: opacity;
+      }
+      #rings {
+        position: absolute;
+        inset: 0;
+        transform-origin: 50% 44%;
+        will-change: transform;
+      }
+      .ring {
+        position: absolute;
+        left: 50%;
+        top: 44%;
+        transform: translate(-50%, -50%);
+      }
+      .spin {
         width: 100%;
         height: 100%;
+        animation-name: imp-spin;
+        animation-timing-function: linear;
+        animation-iteration-count: infinite;
+        will-change: transform;
+      }
+      .spin img {
+        display: block;
+        width: 100%;
+        height: 100%;
+        user-select: none;
+        -webkit-user-drag: none;
+      }
+      @keyframes imp-spin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .spin {
+          animation: none;
+        }
       }
       #portal {
         position: absolute;
@@ -130,7 +168,7 @@
   <body>
     <div id="stage">
       <div class="layer" id="pedestal"><img src="../assets/impostor/pedestal.webp" alt="" /></div>
-      <canvas id="fx"></canvas>
+      <div id="room"><div id="rings"></div></div>
       <div id="portal">
         <div id="portalBox">
           <img src="../assets/impostor/door-frame.webp" alt="" />
@@ -141,14 +179,14 @@
       <div id="vignette"></div>
     </div>
     <div id="hud">
-      <div>LAB 2.5D · impostores · <b>sin WebGL</b></div>
+      <div>LAB 2.5D · nivel 2 · <b>sin WebGL</b></div>
       <div>fps <b id="hFps">–</b> · frame p50 <b id="hP50">–</b> ms · progreso <b id="hProg">0%</b></div>
       <div>scroll para cruzar la puerta ↓</div>
     </div>
 
     <script type="module">
       const BASE = '../assets/impostor/';
-      const ANGLES = [0, 26, 52, 78];
+      const ANGLES = Array.from({ length: 14 }, (_, i) => i * 6); // 0..78 cada 6°
       const COIN_FRAMES = 24;
       const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -177,43 +215,41 @@
         }
       }
 
-      /* ── Partículas 2D (equivalente barato del enjambre WebGL) ── */
-      const fx = document.getElementById('fx');
-      const fctx = fx.getContext('2d');
-      const TONES = ['224,186,110', '140,175,230', '205,210,220'];
-      const pts = Array.from({ length: 99 }, (_, i) => ({
-        r: 0.1 + ((i * 37) % 10) / 10, // 0.1..1 de radio orbital
-        sp: 0.1 + ((i * 53) % 10) / 22,
-        ph: (i * 2.399963) % (Math.PI * 2),
-        tone: i % 3,
-        wob: (i % 7) * 0.7,
-      }));
-      /* Sprites de punto suave pre-renderizados: drawImage << arc()+fill. */
-      const dotSprites = TONES.map((tone) => {
-        const c = document.createElement('canvas');
-        c.width = c.height = 64;
-        const g = c.getContext('2d');
-        const grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
-        grad.addColorStop(0, `rgba(${tone},0.95)`);
-        grad.addColorStop(0.35, `rgba(${tone},0.55)`);
-        grad.addColorStop(1, `rgba(${tone},0)`);
-        g.fillStyle = grad;
-        g.fillRect(0, 0, 64, 64);
-        return c;
+      /* ── Partículas nivel 2: anillos pre-renderizados que rotan ──
+         Cada anillo es un WebP con sus puntos ya dibujados; la animación
+         es un transform CSS del contenedor (compositor), cero canvas. */
+      const RINGS = [
+        { rf: 0.18, dur: 150 },
+        { rf: 0.34, dur: 118 },
+        { rf: 0.52, dur: 92 },
+        { rf: 0.7, dur: 70 },
+        { rf: 0.86, dur: 54 },
+        { rf: 1, dur: 42 },
+      ];
+      const ringsBox = document.getElementById('rings');
+      RINGS.forEach((ring, k) => {
+        const wrap = document.createElement('div');
+        wrap.className = 'ring';
+        const size = 120 * ring.rf;
+        wrap.style.width = wrap.style.height = `${size}vmin`;
+        const spin = document.createElement('div');
+        spin.className = 'spin';
+        spin.style.animationDuration = `${ring.dur}s`;
+        const img = document.createElement('img');
+        img.src = `${BASE}ring-${k}.webp`;
+        img.alt = '';
+        spin.appendChild(img);
+        wrap.appendChild(spin);
+        ringsBox.appendChild(wrap);
       });
-      function sizeFx() {
-        /* Media resolución: puntos blandos, el ojo no nota el upscale. */
-        fx.width = Math.max(2, Math.floor((innerWidth * devicePixelRatio) / 2));
-        fx.height = Math.max(2, Math.floor((innerHeight * devicePixelRatio) / 2));
-      }
-      sizeFx();
-      addEventListener('resize', sizeFx);
 
       const smooth = (x, a, b) => {
         const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
         return t * t * (3 - 2 * t);
       };
       const pedestalEl = document.getElementById('pedestal');
+      const roomEl = document.getElementById('room');
+      const ringsEl = document.getElementById('rings');
       const titleEl = document.getElementById('title');
       const hudFps = document.getElementById('hFps');
       const hudP50 = document.getElementById('hP50');
@@ -251,7 +287,7 @@
         const angle = open * 78;
         for (const side of ['L', 'R']) {
           for (const { a, img } of leafImgs[side]) {
-            img.style.opacity = String(Math.max(0, 1 - Math.abs(angle - a) / 26));
+            img.style.opacity = String(Math.max(0, 1 - Math.abs(angle - a) / 6));
           }
         }
         const dolly = smooth(p, 0.38, 0.8);
@@ -262,30 +298,11 @@
         titleEl.style.opacity = String(1 - smooth(p, 0.16, 0.34));
         titleEl.style.transform = `translateY(${smooth(p, 0.16, 0.34) * -4}vmin)`;
 
-        /* Partículas: órbitas 2D con morph por progreso. */
+        /* Partículas: fundido de entrada + morph de anillos por dolly. */
         const room = smooth(p, 0.52, 0.72);
-        if (room > 0.01) {
-          const W = fx.width;
-          const H = fx.height;
-          const cx = W * 0.5;
-          const cy = H * 0.44;
-          const R = Math.min(W, H) * 0.34;
-          fctx.clearRect(0, 0, W, H);
-          fctx.globalCompositeOperation = 'lighter';
-          for (const pt of pts) {
-            const ang = pt.ph + t * pt.sp * 0.35;
-            const morph = 1.7 - dolly * 0.7; // lejos → anillo cercano
-            const rr = R * pt.r * morph * (1 + 0.05 * Math.sin(t * 0.9 + pt.wob));
-            const x = cx + Math.cos(ang) * rr;
-            const y = cy + Math.sin(ang) * rr * 0.62;
-            fctx.globalAlpha = room * (0.35 + 0.65 * pt.r);
-            const sz = (12 + pt.r * 24) * devicePixelRatio * 0.5;
-            fctx.drawImage(dotSprites[pt.tone], x - sz / 2, y - sz / 2, sz, sz);
-          }
-          fctx.globalCompositeOperation = 'source-over';
-        } else {
-          fctx.clearRect(0, 0, fx.width, fx.height);
-        }
+        roomEl.style.opacity = String(room);
+        const morphS = (1.7 - dolly * 0.7) / 1.7; // lejos → anillo cercano
+        ringsEl.style.transform = `scale(${morphS}, ${morphS * 0.62})`;
 
         if (now - hudAt > 500) {
           hudAt = now;

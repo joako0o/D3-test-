@@ -390,6 +390,38 @@ let adaptiveDpr = dprCap;
    porque los handlers de contexto perdido de abajo lo consultan). */
 let posterMode = false;
 let perfAvgMs = 0;
+/* Motor impostor 2.5D (payload diferido, ADR 0020): nivel intermedio entre
+   WebGL y póster. Se inyecta como <script> solo cuando hace falta (sin
+   WebGL, en tier lite con la cortina ya levantada, o al colapsar al póster)
+   — espejo del patrón de js/data/i18n-en.min.js en core/i18n.js. La promesa
+   se cachea: inyectar el mismo script dos veces no se hace. */
+let impostorPromise = null;
+function loadImpostorModule() {
+  if (!impostorPromise) {
+    impostorPromise = new Promise((resolve) => {
+      const W = /** @type {any} */ (window);
+      if (W.__rpmImpostor && W.__rpmImpostor.libReady) { resolve(true); return; }
+      let settled = false;
+      const done = (/** @type {boolean} */ v) => { if (!settled) { settled = true; resolve(v); } };
+      const script = document.createElement('script');
+      script.src = 'js/impostor.min.js';
+      script.async = true;
+      script.onload = () => done(!!(W.__rpmImpostor && W.__rpmImpostor.libReady));
+      script.onerror = () => done(false);
+      document.head.appendChild(script);
+      /* Red de seguridad: un payload colgado no puede frenar el degradado. */
+      setTimeout(() => done(!!(W.__rpmImpostor && W.__rpmImpostor.libReady)), 4000);
+    });
+  }
+  return impostorPromise;
+}
+function engageImpostor(reason, canvasEl) {
+  return loadImpostorModule().then((ok) => {
+    const W = /** @type {any} */ (window);
+    if (!ok || !W.__rpmImpostor || typeof W.__rpmImpostor.engage !== 'function') return false;
+    return W.__rpmImpostor.engage(reason, canvasEl).then((bien) => !!bien).catch(() => false);
+  }).catch(() => false);
+}
 {
   try {
     /* Los ornamentos de la puerta viven en pocos píxeles; con antialias=false
@@ -416,11 +448,22 @@ let perfAvgMs = 0;
   }
 }
 
+/* Gancho de revisión (ADR 0020): ?impostor=1 fuerza el nivel 2.5D aun con
+   WebGL sano, para inspeccionarlo en cualquier máquina sin esperar a que
+   el adaptativo colapse. Sin el parámetro no se pide nada. */
+if (new URLSearchParams(window.location.search).has('impostor')) {
+  engageImpostor('forced', canvas);
+}
+
 if (!renderer) {
   /* Solo la fase: la estructura de la cortina (moneda, título, barra) se queda. */
   if (document.getElementById('loadPhase')) setLoadPhase(tr('Tu dispositivo no soporta WebGL. Se muestra una versión simplificada.'));
   else loadEl.innerHTML = '<span style="opacity:.9">' + tr('Tu dispositivo no soporta WebGL. Se muestra una versión simplificada.') + '</span>';
   webglFallbackPhase = true;
+  /* Nivel intermedio (ADR 0020): en vez de quedarse solo el aviso, se
+     intenta el escenario 2.5D animado; si entra, el módulo retira el texto
+     por su cuenta (setLoadPhase ya no escribe con el fallback activo). */
+  engageImpostor('nogl', canvas);
 }
 
 // WebGL context loss handler
@@ -507,6 +550,7 @@ window.__D3_PERF = {
   get dpr() { return adaptiveDpr; },
   get cap() { return dprCap; },
   get poster() { return posterMode; },
+  get impostor() { const W = /** @type {any} */ (window); return !!(W.__rpmImpostor && W.__rpmImpostor.engaged); },
   get avgMs() { return perfAvgMs; },
 };
 
@@ -4474,7 +4518,14 @@ let lastAvgMs = 0;
 /* Solo se mide desde que la cortina de carga se levanta: el arranque y el
    precalentado no son representativos del scroll normal. */
 function armAdaptive() {
-  if (!adaptiveArmed) { adaptiveArmed = true; armedAt = performance.now(); }
+  if (!adaptiveArmed) {
+    adaptiveArmed = true;
+    armedAt = performance.now();
+    /* Tier lite: candidato real al nivel impostor si el adaptativo colapsa;
+       se adelanta la descarga del payload ahora —con la cortina ya levantada
+       no compite con el arranque— para que el cambio de nivel no espere red. */
+    if (LOW_MEM || weakGpu) loadImpostorModule();
+  }
 }
 function applyAdaptiveDpr(next) {
   if (!renderer || Math.abs(next - adaptiveDpr) < 0.05) return;
@@ -4547,6 +4598,13 @@ function enterPosterMode() {
     } catch { /* lo importante es que el bucle ya no corre */ }
   }
   document.body.dataset.perfPoster = '1';
+  /* Nivel intermedio (ADR 0020): la captura PNG de arriba queda como
+     respaldo DEBAJO; si el motor 2.5D entra, su escenario ocupa la misma
+     capa por encima y la imagen fija no se llega a ver. Si el payload o
+     sus sprites críticos fallan, el póster queda tal cual, sin coste extra. */
+  engageImpostor('poster', canvas).then((bien) => {
+    if (bien) document.body.dataset.perfImpostor = '1';
+  });
   console.info('[perf] Modo póster: la escena 3D queda como imagen fija (DPR 0,75 no fue suficiente). El relato sigue en el DOM.');
 }
 

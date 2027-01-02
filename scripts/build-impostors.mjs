@@ -3,9 +3,11 @@
  * Chromium y exporta WebP con alfa que la página compone con transforms 2D
  * en vez de renderizar WebGL por frame.
  *
- * Uso: `npm run impostors` (o node scripts/build-impostors.mjs).
- * Salida: assets/impostor/*.webp — coin-00…23, door-frame, door-L/R-<ang>,
- * pedestal. El script sirve el repo en puerto efímero y carga una página
+ * Uso: node scripts/build-impostors.mjs.
+ * Salida: assets/impostor/*.webp — coin-00…23, door-frame, door-L/R-<ang>
+ * (cada 6° de 0 a 78, nivel 2 del ADR 0020), pedestal y ring-0…5 (anillos
+ * de partículas pre-renderizados para La Sala). El script sirve el repo en
+ * puerto efímero y carga una página
  * laboratorio interna que importa three desde js/lib (mismo vendor que la
  * página), así que no necesita red. */
 import http from 'node:http';
@@ -134,7 +136,7 @@ window.__run = async () => {
     const { center, dist } = frameFit(cam, box, W / H, 1.04);
     cam.position.set(center.x, center.y, center.z + dist);
     cam.lookAt(center);
-    const angles = [0, 26, 52, 78];
+    const angles = Array.from({ length: 14 }, (_, i) => i * 6); // 0..78 cada 6°
     const setVis = (l, rr, f) => {
       if (leafL) leafL.visible = l;
       if (leafR) leafR.visible = rr;
@@ -171,6 +173,54 @@ window.__run = async () => {
     cam.lookAt(center);
     await snap(r, scene, cam, 'pedestal');
     r.dispose();
+  }
+  /* ── Nivel 2: anillos de partículas pre-renderizados (La Sala) ──
+     Las 99 partículas del lab se reparten en 6 anillos por radio; cada
+     anillo es un WebP donde los puntos ya vienen dibujados (degradado
+     radial por tono). En la página cada anillo rota con un transform CSS
+     — compositor puro, sin canvas por frame (ADR 0020). */
+  {
+    const TONES = ['224,186,110', '140,175,230', '205,210,220'];
+    const RFS = [0.18, 0.34, 0.52, 0.7, 0.86, 1.0];
+    const buckets = RFS.map(() => []);
+    for (let i = 0; i < 99; i++) {
+      const r = 0.1 + ((i * 37) % 10) / 10;
+      let bi = 0;
+      let bd = 1e9;
+      for (let k = 0; k < RFS.length; k++) {
+        const d = Math.abs(RFS[k] - r);
+        if (d < bd) { bd = d; bi = k; }
+      }
+      buckets[bi].push({ r, ph: (i * 2.399963) % (Math.PI * 2), tone: i % 3 });
+    }
+    const S = 900;
+    for (let k = 0; k < RFS.length; k++) {
+      const c = document.createElement('canvas');
+      c.width = c.height = S;
+      const g = c.getContext('2d');
+      const orbit = RFS[k] * S * 0.46;
+      for (const d of buckets[k]) {
+        const x = S / 2 + Math.cos(d.ph) * orbit;
+        const y = S / 2 + Math.sin(d.ph) * orbit;
+        const gradR = 4 + d.r * 8;
+        const gr = g.createRadialGradient(x, y, 0, x, y, gradR);
+        const tone = TONES[d.tone];
+        gr.addColorStop(0, 'rgba(' + tone + ',0.95)');
+        gr.addColorStop(0.35, 'rgba(' + tone + ',0.5)');
+        gr.addColorStop(1, 'rgba(' + tone + ',0)');
+        g.fillStyle = gr;
+        g.beginPath();
+        g.arc(x, y, gradR, 0, Math.PI * 2);
+        g.fill();
+      }
+      const blob = await new Promise((res) => c.toBlob(res, 'image/webp', 0.87));
+      const bytes = await blob.arrayBuffer();
+      const u8 = new Uint8Array(bytes);
+      let bin = '';
+      for (let i = 0; i < u8.length; i += 0x8000) bin += String.fromCharCode(...u8.subarray(i, i + 0x8000));
+      out.push({ name: 'ring-' + k, b64: btoa(bin), bytes: bytes.byteLength });
+      console.log('sprite ring-' + k, Math.round(bytes.byteLength / 1024) + ' KiB');
+    }
   }
   return out;
 };
@@ -218,6 +268,10 @@ page.on('console', (m) => {
 page.on('pageerror', (e) => console.log('PAGEERROR', String(e).slice(0, 400)));
 await page.goto(`${origin}/__lab.html`, { waitUntil: 'domcontentloaded', timeout: 90000 });
 await page.waitForFunction(() => window.__ready === true, { timeout: 60000 });
+/* Limpia salidas de corridas anteriores (p. ej. ángulos viejos 26/52). */
+for (const f of await fs.promises.readdir(OUT).catch(() => [])) {
+  if (/^(coin-|door-|pedestal\.|ring-)/.test(f)) await fs.promises.unlink(path.join(OUT, f)).catch(() => {});
+}
 const sprites = await page.evaluate(() => window.__run(), { timeout: 600000 });
 let total = 0;
 for (const s of sprites) {

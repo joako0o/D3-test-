@@ -66,3 +66,7 @@ estático para equipos sin WebGL suficiente, y (b) vía evaluable si algún día
 se quiere retirar WebGL. Si se retoma: 8–12 ángulos por hoja, tira de
 partículas pre-renderizada y una pasada de paridad contra los fingerprints
 existentes.
+
+_Actualización: el nivel 2 se construyó (hojas cada 6°, partículas como
+anillos pre-renderizados rotando por transform) y entró como nivel
+intermedio de la escalera WebGL → impostor → póster. Ver ADR 0020._
