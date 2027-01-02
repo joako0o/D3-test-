@@ -92,7 +92,7 @@
        y `npm run check` avisa si quedó viejo. Ver scripts/build-css.mjs y
        css/README.md. Las fuentes siguen siendo self-hosted: sin Google Fonts,
        el render no cambia entre local, CI y producción y funciona offline. -->
-  <link rel="stylesheet" href="css/bundle.css?v=217" />
+  <link rel="stylesheet" href="css/bundle.css?v=219" />
 
   <!-- UNA SOLA ENTRADA DE JS: js/app.js es el bundle de main.js + three.js
        (tree-shaken desde el fuente modular) + addons + core/scene/sections,
@@ -124,9 +124,7 @@
 
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='45' fill='%23dfab42'/><text x='50' y='65' text-anchor='middle' font-size='36' font-weight='bold' fill='%230a0e1a'>RPM</text></svg>" />
 
-  <!-- (Las 21 hojas de css/ se cargan ahora como una sola: css/bundle.css,
-       enlazada más arriba. El archivo por sección sigue existiendo y se sigue
-       editando ahí; el bundle es un derivado. Ver scripts/build-css.mjs.) -->
+  <!-- (css/bundle.css es un derivado: ver scripts/build-css.mjs.) -->
 
   <!-- Copia cache-inmune de la acuñación. Viaja DENTRO del HTML para que el
        aro se vea aunque el navegador sirva un css/19-stage-closing.css viejo
@@ -472,6 +470,10 @@
       <ol class="pipe-steps" aria-label="Método y evaluación">
         <li class="pipe-step" data-pipe-step="1">
           <span class="pipe-index" aria-hidden="true">01</span>
+          <figure class="pipe-cuadro">
+            <img src="assets/cuadros/c1.webp" alt="Cordillera nevada" width="567" height="345" loading="lazy">
+            <figcaption><strong>Pedro Lira</strong><em>Paisaje de cordillera</em><small>Banco Central de Chile</small></figcaption>
+          </figure>
           <div class="pipe-body">
             <div class="pipe-label">Universo y unidad</div>
             <h3>Una unidad: la intervención completa</h3>
@@ -488,6 +490,10 @@
 
         <li class="pipe-step" data-pipe-step="2">
           <span class="pipe-index" aria-hidden="true">02</span>
+          <figure class="pipe-cuadro">
+            <img src="assets/cuadros/c2.webp" alt="Bahía en calma" width="1100" height="632" loading="lazy">
+            <figcaption><strong>Thomas Somerscales</strong><em>Bahía de Valparaíso</em><small>Banco Central de Chile</small></figcaption>
+          </figure>
           <div class="pipe-body">
             <div class="pipe-label">Criterio y entrenamiento</div>
             <h3>La dirección se define por lo que el texto respalda</h3>
@@ -503,6 +509,10 @@
 
         <li class="pipe-step" data-pipe-step="3">
           <span class="pipe-index" aria-hidden="true">03</span>
+          <figure class="pipe-cuadro">
+            <img src="assets/cuadros/c3.webp" alt="Valle del Aconcagua" width="982" height="567" loading="lazy">
+            <figcaption><strong>Thomas Somerscales</strong><em>Valle del Aconcagua</em><small>Banco Central de Chile</small></figcaption>
+          </figure>
           <div class="pipe-body">
             <div class="pipe-label">El modelo</div>
             <h3>Dos decisiones de texto; una señal por intervención</h3>
@@ -519,6 +529,10 @@
 
         <li class="pipe-step" data-pipe-step="4">
           <span class="pipe-index" aria-hidden="true">04</span>
+          <figure class="pipe-cuadro">
+            <img src="assets/cuadros/c4.webp" alt="Quebrada al salir la luna" width="330" height="235" loading="lazy">
+            <figcaption><strong>Alberto Valenzuela Llanos</strong><em>Salida de Luna en la quebrada</em><small>Banco Central de Chile</small></figcaption>
+          </figure>
           <div class="pipe-body">
             <div class="pipe-label">Evaluación ciega</div>
             <h3>¿Qué tan bien reproduce las etiquetas de referencia?</h3>
@@ -734,22 +748,12 @@
   <script defer src="js/vendor/ScrollTrigger.min.js"></script>
   <script defer src="js/vendor/CustomEase.min.js"></script>
   <script defer src="js/vendor/SplitText.min.js"></script>
-  <!-- D3 ya NO va aquí: lo piden a pedido las tres secciones que lo usan
-       (mapa de intervenciones, evolución del lenguaje y línea de tiempo),
-       después de la primera pinta. Son 91 KiB que competían con el CSS y con
-       las fuentes de la portada sin pintar nada en ella. Lo carga loadD3() en
-       js/main.js. -->
+  <!-- D3 no va aquí: lo carga loadD3() en js/main.js cuando lo necesita. -->
   <script defer src="js/data/corpus.min.js"></script>
   <script defer src="js/data/quotes.min.js"></script>
 
-  <!-- El bundle va al FINAL del <body> a propósito: es un módulo (diferido por
-       definición) y los scripts clásicos con `defer` se ejecutan en orden de
-       documento, así que gsap/ScrollTrigger/QUOTES deben existir antes de que
-       app.js se evalúe (hace gsap.registerPlugin(...) en el nivel superior).
-       La descarga se adelanta con el <link rel=modulepreload> del <head>. -->
-  <!-- quotes.min.js es DERIVADO de js/data/quotes.js (script clásico, define
-       window.QUOTES): lo regenera `npm run build:js` y `npm run check` avisa
-       si quedó viejo. En el repo se edita siempre el .js. -->
+  <!-- El bundle va al final: los clásicos con `defer` corren antes que el módulo. -->
+  <!-- quotes.min.js: derivado de js/data/quotes.js (build:js). -->
   <script type="module" src="js/app.js?v=405"></script>
 
 

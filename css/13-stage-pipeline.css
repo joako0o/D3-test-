@@ -877,3 +877,129 @@
 }
 
 /* Remate del Acto IV: "Neutral" aparece cuando la balanza queda nivelada (estado 3). */
+
+/* ══════════════════════════════════════════════════════════════════════
+   Cuadros del método (ADR 0026): cada paso se acompaña de una pintura
+   enmarcada de la colección del Banco Central. La columna que ocupaba
+   solo el número fantasma recibe el marco; el texto no se mueve de su
+   columna (01 y 03 a la izquierda, 02 y 04 en zigzag a la derecha) y
+   sigue leyendo primero. El acercamiento es de la pintura, no del
+   marco: ligada a la entrada del panel (`view()`), sube a 1,12 hacia la
+   esquina superior derecha y queda ahí mientras el paso está fijo. Sin
+   motion no hay zoom ni desvanecido. En móvil el cuadro baja a un
+   tamaño menor, sobre el texto, y el panel ya está en flujo (ADR 0024).
+   ══════════════════════════════════════════════════════════════════════ */
+.pipe-cuadro {
+  grid-column: 1;
+  grid-row: 1;
+  position: relative;
+  z-index: 1;
+  width: min(520px, 100%);
+  margin: 0;
+  justify-self: center;
+  padding: clamp(10px, 1.4vw, 16px);
+  overflow: hidden;
+  background: linear-gradient(145deg, #241a10, #120d08 60%, #1d1409);
+  border: 1px solid rgba(200, 167, 90, 0.45);
+  border-radius: 4px;
+  box-shadow:
+    0 24px 60px rgba(0, 0, 0, 0.5),
+    inset 0 0 0 5px #14100b,
+    inset 0 0 0 6px rgba(200, 167, 90, 0.35);
+}
+.pipe-cuadro::before {
+  /* Luz cenital sobre el marco, sin recorte: el halo vive en el panel. */
+  content: "";
+  position: absolute;
+  inset: -30% -20% auto;
+  height: 60%;
+  background: radial-gradient(ellipse at 50% 0%, rgba(255, 215, 106, 0.13), transparent 65%);
+  pointer-events: none;
+}
+.pipe-cuadro img {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: auto;
+  filter: brightness(0.96) saturate(0.94);
+  transform-origin: 88% 10%;
+}
+.pipe-cuadro figcaption {
+  position: relative;
+  width: fit-content;
+  max-width: 100%;
+  margin: 12px auto 0;
+  padding: 8px 14px 9px;
+  border-radius: 3px;
+  background: linear-gradient(180deg, #5c471e, #33270e);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 226, 160, 0.35),
+    0 3px 8px rgba(0, 0, 0, 0.45);
+  color: #e8d5a0;
+  text-align: center;
+}
+.pipe-cuadro figcaption strong,
+.pipe-cuadro figcaption em,
+.pipe-cuadro figcaption small {
+  display: block;
+}
+.pipe-cuadro figcaption strong {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 1.6px;
+  text-transform: uppercase;
+}
+.pipe-cuadro figcaption em {
+  margin-top: 2px;
+  font-family: var(--font-display);
+  font-size: 14px;
+  font-style: italic;
+}
+.pipe-cuadro figcaption small {
+  margin-top: 3px;
+  font-size: 9px;
+  letter-spacing: 0.8px;
+  color: rgba(232, 213, 160, 0.75);
+}
+/* Zigzag: en los pasos pares el cuadro y el fantasma cambian de columna. */
+.pipe-step:nth-child(even) .pipe-index {
+  grid-column: 2;
+}
+.pipe-step:nth-child(even) .pipe-cuadro {
+  grid-column: 2;
+}
+.pipe-step:nth-child(even) .pipe-body {
+  grid-column: 1;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .pipe-cuadro img {
+    animation: cuadro-acercar linear both;
+    animation-timeline: view();
+    animation-range: entry 0% entry 100%;
+  }
+}
+@keyframes cuadro-acercar {
+  from {
+    opacity: 0.35;
+    transform: scale(1);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1.12);
+  }
+}
+@media (max-width: 900px) {
+  .pipe-step:nth-child(even) .pipe-index {
+    grid-column: 1;
+  }
+  .pipe-step:nth-child(even) .pipe-cuadro,
+  .pipe-step .pipe-cuadro {
+    grid-column: 1;
+    grid-row: 2;
+    width: min(320px, 86vw);
+    margin: 4px auto 20px;
+  }
+  .pipe-step .pipe-body {
+    grid-row: 3;
+  }
+}

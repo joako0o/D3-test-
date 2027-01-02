@@ -240,7 +240,12 @@ anterior ni el siguiente en los márgenes (en pantallas angostas o bajas
 vuelven al flujo para no recortar el contenido). Los seis bloques gráficos
 de la Validación reciben el mismo panel sticky en pantallas de escritorio
 (ADR 0025); en angostas o bajas fluyen, porque su contenido construido
-supera el alto útil y el panel lo recortaría.
+supera el alto útil y el panel lo recortaría. Desde ADR 0026, cada paso del
+Acto IV se acompaña de una pintura enmarcada de la colección del Banco
+Central —amanecer cordillerano, bahía en calma, valle del Aconcagua y
+salida de luna— con su placa de autor, título y crédito: el cuadro llena la
+columna del número fantasma, zigzaga en los pasos pares y se acerca
+suavemente al entrar el panel, sin mover el texto de su sitio.
 
 La sección V-C vive dentro de la ficha de la voz: una cita de la voz seleccionada, su atribución, fecha y un enlace directo a la RPM oficial. El explorador por reunión (índice, filtro anual y lector) se restauró una vez y finalmente se retiró del camino principal (2026-12-28); la trazabilidad se concentra en esa tarjeta compacta. El enlace solo se habilita para una fuente HTTPS del dominio oficial del Banco Central.
 
