@@ -12,6 +12,7 @@ import { voiceFocus, pinQuote } from '../core/interaction-state.js';
 import { normalizeTopicText, topicHasTerm } from '../data/topics.js';
 import { PERIOD_START, PERIOD_END } from '../core/period.js';
 import { wrapQuote, corpusActor } from '../core/utils.js';
+import { tr, fmtInt, dec, isEN, quoteDateLabel } from '../core/i18n.js';
 
 
 export function initVoiceExplorer({ quotes, openQuote, closeQuotePanel }) {
@@ -54,7 +55,7 @@ export function initVoiceExplorer({ quotes, openQuote, closeQuotePanel }) {
     if (!Number.isFinite(year) || year < PERIOD_START || year > PERIOD_END) {
       return;
     }
-    const name = q.participant || 'Participante anónimo';
+    const name = q.participant || tr('Participante anónimo');
     if (!grouped.has(name)) grouped.set(name, []);
     grouped.get(name).push({ q, index, normalizedText: normalizeTopicText(q.text) });
   });
@@ -82,21 +83,27 @@ export function initVoiceExplorer({ quotes, openQuote, closeQuotePanel }) {
 
   const comparableMembers = voices.filter((voice) => corpusActor(voice.name)?.apta).length;
   const curatedCount = voices.reduce((total, voice) => total + voice.count, 0);
-  meta.textContent = `${voices.length} consejeros con citas · ${comparableMembers} con muestra apta para comparación · ${curatedCount} citas curadas`;
+  meta.textContent = tr('{voices} consejeros con citas · {comparable} con muestra apta para comparación · {curated} citas curadas', {
+    voices: voices.length,
+    comparable: comparableMembers,
+    curated: curatedCount,
+  });
   rail.innerHTML = '';
   const cards = [];
   let activeName = null;
 
   const toneLabels = {
-    hawkish: 'hawkish (restrictiva)',
-    dovish: 'dovish (expansiva)',
+    hawkish: tr('hawkish (restrictiva)'),
+    dovish: tr('dovish (expansiva)'),
     neutral: 'neutral',
   };
-  const fmtNum = (value) => Number(value).toLocaleString('es-CL');
+  /* «fragmento citado» con su plural, reusable en meta, tarjeta y aria-label. */
+  const fragWord = (count) => (count === 1 ? tr('fragmento citado') : tr('fragmentos citados'));
+  const fmtNum = (value) => fmtInt(value);
   const fmtSigned = (value, digits = 2) => {
     const number = Number(value);
     if (!Number.isFinite(number)) return '—';
-    return `${number >= 0 ? '+' : '−'}${Math.abs(number).toFixed(digits).replace('.', ',')}`;
+    return `${number >= 0 ? '+' : '−'}${dec(Math.abs(number), digits)}`;
   };
   const getVoiceSample = (rows) => {
     if (!rows || !rows.length) return null;
@@ -135,14 +142,18 @@ export function initVoiceExplorer({ quotes, openQuote, closeQuotePanel }) {
       row.type = 'button';
       row.className = 'voice-topic-row';
       row.setAttribute('aria-pressed', 'false');
-      row.setAttribute('aria-label', `${profile.definition.label}: ${profile.value.toFixed(1).replace('.', ',')} por ciento de la mezcla en los seis ejes seleccionados; referencia del corpus ${profile.corpusShare.toFixed(1).replace('.', ',')} por ciento.`);
+      row.setAttribute('aria-label', tr('{label}: {value} por ciento de la mezcla en los seis ejes seleccionados; referencia del corpus {share} por ciento.', {
+        label: tr(profile.definition.label),
+        value: dec(profile.value, 1),
+        share: dec(profile.corpusShare, 1),
+      }));
 
       const header = document.createElement('span');
       header.className = 'voice-topic-row-top';
       const label = document.createElement('span');
-      label.textContent = profile.definition.label;
+      label.textContent = tr(profile.definition.label);
       const value = document.createElement('strong');
-      value.textContent = `${profile.value.toFixed(1).replace('.', ',')} %`;
+      value.textContent = `${dec(profile.value, 1)} %`;
       header.append(label, value);
 
       const track = document.createElement('span');
@@ -159,9 +170,12 @@ export function initVoiceExplorer({ quotes, openQuote, closeQuotePanel }) {
       const detail = document.createElement('span');
       detail.className = 'voice-topic-terms';
       const comparison = profile.comparisonEligible
-        ? `Índice base 100 ${Number(profile.index ?? 0).toFixed(0)}`
-        : `Muestra NMF descriptiva ${fmtNum(profile.sampleSize)}; índice comparativo omitido`;
-      detail.textContent = `${comparison} · referencia corpus ${profile.corpusShare.toFixed(1).replace('.', ',')} %`;
+        ? tr('Índice base 100 {index}', { index: Number(profile.index ?? 0).toFixed(0) })
+        : tr('Muestra NMF descriptiva {n}; índice comparativo omitido', { n: fmtNum(profile.sampleSize) });
+      detail.textContent = tr('{comparison} · referencia corpus {share} %', {
+        comparison,
+        share: dec(profile.corpusShare, 1),
+      });
       row.append(header, track, detail);
       row.addEventListener('click', () => {
         topicList.querySelectorAll('.voice-topic-row').forEach((item) => {
@@ -169,7 +183,7 @@ export function initVoiceExplorer({ quotes, openQuote, closeQuotePanel }) {
           item.classList.toggle('is-active', active);
           item.setAttribute('aria-pressed', String(active));
         });
-        setProfileEvidence(voiceContext, profile.rows, profile.definition.label, false);
+        setProfileEvidence(voiceContext, profile.rows, tr(profile.definition.label), false);
       });
       topicList.appendChild(row);
     });
@@ -182,12 +196,12 @@ export function initVoiceExplorer({ quotes, openQuote, closeQuotePanel }) {
     section.className = 'voice-topic-other-details';
     const summary = document.createElement('summary');
     const total = Number(actor?.perfilTematico?.otrosProp || 0) * 100;
-    summary.textContent = `Otros componentes · ${components.length} · ${total.toFixed(1).replace('.', ',')} % de los 14 tópicos`;
+    summary.textContent = `${tr('Otros componentes')} · ${components.length} · ${dec(total, 1)} ${tr('% de los 14 tópicos')}`;
     section.appendChild(summary);
 
     const caution = document.createElement('p');
     caution.className = 'voice-topic-other-note';
-    caution.textContent = 'FASE_2 excluye estos componentes de la comparación de especialización: reúnen estructura documental, decisiones comunes y un tema financiero mixto. Se muestran para transparencia y no se suman como un solo eje.';
+    caution.textContent = tr('FASE_2 excluye estos componentes de la comparación de especialización: reúnen estructura documental, decisiones comunes y un tema financiero mixto. Se muestran para transparencia y no se suman como un solo eje.');
     section.appendChild(caution);
 
     const list = document.createElement('ul');
@@ -199,10 +213,10 @@ export function initVoiceExplorer({ quotes, openQuote, closeQuotePanel }) {
       row.className = 'voice-topic-other-row';
       const heading = document.createElement('span');
       heading.className = 'voice-topic-other-heading';
-      heading.textContent = component.nombre;
+      heading.textContent = tr(component.nombre);
       const value = document.createElement('strong');
       const componentShare = Number(component.proporcionSobre14 || 0) * 100;
-      value.textContent = `${componentShare.toFixed(1).replace('.', ',')} %`;
+      value.textContent = `${dec(componentShare, 1)} %`;
       heading.appendChild(value);
       const track = document.createElement('span');
       track.className = 'voice-topic-other-track';
@@ -225,15 +239,15 @@ export function initVoiceExplorer({ quotes, openQuote, closeQuotePanel }) {
     const sample = getVoiceSample(rows) || (allowFallback ? getVoiceSample(voice.rows) : null);
     if (!sample) {
       evidenceQuote.textContent = topicLabel
-        ? `La muestra curada no contiene una coincidencia léxica para «${topicLabel}»; no se presenta una cita general como si representara ese tema.`
-        : 'No hay una cita atribuida en la muestra curada para esta voz.';
+        ? tr('La muestra curada no contiene una coincidencia léxica para «{topic}»; no se presenta una cita general como si representara ese tema.', { topic: topicLabel })
+        : tr('No hay una cita atribuida en la muestra curada para esta voz.');
       evidenceCitation.textContent = '';
       evidenceSource.hidden = true;
       evidenceSource.removeAttribute('href');
       return;
     }
-    evidenceQuote.textContent = wrapQuote(sample.q.text || 'Sin texto disponible');
-    evidenceCitation.textContent = `— ${sample.q.participant || voice.name}, ${sample.q.formatted_date || sample.q.date || sample.q.year || 'fecha no especificada'}`;
+    evidenceQuote.textContent = wrapQuote(sample.q.text || tr('Sin texto disponible'));
+    evidenceCitation.textContent = `— ${sample.q.participant || voice.name}, ${quoteDateLabel(sample.q) || sample.q.year || tr('fecha no especificada')}`;
     if (sample.q.source) {
       evidenceSource.href = sample.q.source;
       evidenceSource.hidden = false;
@@ -250,9 +264,14 @@ export function initVoiceExplorer({ quotes, openQuote, closeQuotePanel }) {
     const corpusVoice = corpusActor(voice.name);
     profileTitle.textContent = voice.name;
     const sampleNote = corpusVoice?.apta
-      ? ' · muestra NMF apta para comparar'
-      : ' · muestra NMF descriptiva: bajo el mínimo de 100 intervenciones NMF para comparar perfiles';
-    profileSubtitle.textContent = `${Number(corpusVoice?.n || 0).toLocaleString('es-CL')} filas H/D/N en ${Number(corpusVoice?.reuniones || 0).toLocaleString('es-CL')} reuniones del corpus analizable · muestra curada visible: ${voice.count} fragmentos${sampleNote}`;
+      ? tr(' · muestra NMF apta para comparar')
+      : tr(' · muestra NMF descriptiva: bajo el mínimo de 100 intervenciones NMF para comparar perfiles');
+    profileSubtitle.textContent = tr('{n} filas H/D/N en {m} reuniones del corpus analizable · muestra curada visible: {count} fragmentos{sampleNote}', {
+      n: fmtInt(Number(corpusVoice?.n || 0)),
+      m: fmtInt(Number(corpusVoice?.reuniones || 0)),
+      count: voice.count,
+      sampleNote,
+    });
     renderTopicBars(profiles, voice, voice.count);
     const residualDisclosure = renderOtherTopics(corpusVoice);
     const selectedProfile = profiles.find((profile) => profile.definition.id === activeTopicId);
@@ -264,7 +283,7 @@ export function initVoiceExplorer({ quotes, openQuote, closeQuotePanel }) {
       topicList.querySelector('.voice-topic-row')?.setAttribute('tabindex', '0');
     }
     residualDisclosure?.querySelector('summary')?.setAttribute('tabindex', '0');
-    setProfileEvidence(voice, selectedProfile?.rows || voice.rows, selectedProfile?.definition.label || null, !selectedProfile);
+    setProfileEvidence(voice, selectedProfile?.rows || voice.rows, selectedProfile ? tr(selectedProfile.definition.label) : null, !selectedProfile);
   }
 
   function openVoiceProfile(voice) {
@@ -351,16 +370,16 @@ export function initVoiceExplorer({ quotes, openQuote, closeQuotePanel }) {
     const toneSummary = [
       `${voice.toneCounts.hawkish} ${toneLabels.hawkish}`,
       `${voice.toneCounts.dovish} ${toneLabels.dovish}`,
-      `${voice.toneCounts.neutral} neutral${voice.toneCounts.neutral === 1 ? '' : 'es'}`,
+      `${voice.toneCounts.neutral} neutral${voice.toneCounts.neutral === 1 ? '' : isEN ? 's' : 'es'}`,
     ].join(' · ');
 
     empty.hidden = true;
     content.hidden = false;
     detailName.textContent = voice.name;
-    detailMeta.textContent = `${voice.count} ${voice.count === 1 ? 'fragmento citado' : 'fragmentos citados'} · ${voice.minYear}–${voice.maxYear}`;
-    detailSummary.textContent = `Señales detectadas en sus fragmentos citados: ${toneSummary}.`;
-    detailQuote.textContent = wrapQuote(sample.q.text || 'Sin texto disponible');
-    detailCitation.textContent = `— ${sample.q.participant || voice.name}, ${sample.q.formatted_date || sample.q.date || sample.q.year || 'fecha no especificada'}`;
+    detailMeta.textContent = `${voice.count} ${fragWord(voice.count)} · ${voice.minYear}–${voice.maxYear}`;
+    detailSummary.textContent = tr('Señales detectadas en sus fragmentos citados: {tones}.', { tones: toneSummary });
+    detailQuote.textContent = wrapQuote(sample.q.text || tr('Sin texto disponible'));
+    detailCitation.textContent = `— ${sample.q.participant || voice.name}, ${quoteDateLabel(sample.q) || sample.q.year || tr('fecha no especificada')}`;
     voiceFocus.quoteIndex = sample.index;
 
     /* Enlace al acta publicada: la cita vuelve a la fuente. */
@@ -382,12 +401,18 @@ export function initVoiceExplorer({ quotes, openQuote, closeQuotePanel }) {
         detailCorpus.hidden = false;
         detailCorpus.innerHTML = '';
         const strong = document.createElement('strong');
-        strong.textContent = `${fmtNum(profile.n)} filas H/D/N en el corpus analizable`;
+        strong.textContent = tr('{n} filas H/D/N en el corpus analizable', { n: fmtNum(profile.n) });
         detailCorpus.append(
           strong,
           document.createTextNode(
-            ` (${fmtNum(profile.reuniones)} ${profile.reuniones === 1 ? 'reunión' : 'reuniones'} de 132) · ` +
-            `H ${fmtNum(profile.h)} / D ${fmtNum(profile.d)} / N ${fmtNum(profile.n_)} · score medio ${fmtSigned(profile.score)} (no calibrado)`
+            ' ' + tr('({m} {meetings} de 132) · H {h} / D {d} / N {n} · score medio {score} (no calibrado)', {
+              m: fmtNum(profile.reuniones),
+              meetings: profile.reuniones === 1 ? tr('reunión') : tr('reuniones'),
+              h: fmtNum(profile.h),
+              d: fmtNum(profile.d),
+              n: fmtNum(profile.n_),
+              score: fmtSigned(profile.score),
+            })
           )
         );
       } else {
@@ -428,7 +453,13 @@ export function initVoiceExplorer({ quotes, openQuote, closeQuotePanel }) {
     card.type = 'button';
     card.className = 'voice-card';
     card.setAttribute('aria-pressed', 'false');
-    card.setAttribute('aria-label', `Seleccionar ${voice.name}: ${voice.count} ${voice.count === 1 ? 'fragmento citado' : 'fragmentos citados'} entre ${voice.minYear} y ${voice.maxYear}.`);
+    card.setAttribute('aria-label', tr('Seleccionar {name}: {count} {frag} entre {min} y {max}.', {
+      name: voice.name,
+      count: voice.count,
+      frag: fragWord(voice.count),
+      min: voice.minYear,
+      max: voice.maxYear,
+    }));
     card.innerHTML = `
       <span class="voice-card-index"></span>
       <span class="voice-card-name"></span>
@@ -439,7 +470,7 @@ export function initVoiceExplorer({ quotes, openQuote, closeQuotePanel }) {
       </span>`;
     card.querySelector('.voice-card-index').textContent = String(index + 1).padStart(2, '0');
     card.querySelector('.voice-card-name').textContent = voice.name;
-    card.querySelector('.voice-card-meta').textContent = `${voice.count} ${voice.count === 1 ? 'fragmento citado' : 'fragmentos citados'}`;
+    card.querySelector('.voice-card-meta').textContent = `${voice.count} ${fragWord(voice.count)}`;
     card.querySelector('.voice-card-years').textContent = `${voice.minYear}–${voice.maxYear}`;
     ['hawkish', 'dovish', 'neutral'].forEach((tone) => {
       /** @type {HTMLElement} */ (card.querySelector(`.voice-signal-bar .${tone}`)).style.width =

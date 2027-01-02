@@ -25,6 +25,7 @@
  * cargar y revelar, y el orden de pins de main.js no se mueve.
  */
 import { loadD3 } from '../core/d3-loader.js';
+import { tr, fmtInt, DEC_SEP, formatDateLong } from '../core/i18n.js';
 
 /** Factor del índice unificado: tono x40 lleva -0,214..+0,245 a -8,6..+9,8. */
 export const INDEX_FACTOR = 40;
@@ -78,18 +79,18 @@ export const meetingRankLabel = (reunion, reuniones) => {
     (a, b) => Number(b?.indice || 0) - Number(a?.indice || 0),
   );
   const puesto = orden.findIndex((r) => r?.id === reunion.id) + 1;
-  if (puesto === 1) return `la lectura más hawkish de las ${total} reuniones`;
-  if (puesto === total) return `la lectura más dovish de las ${total} reuniones`;
-  if (puesto <= 10 && total > 10) return `entre las 10 lecturas más hawkish (puesto ${puesto} de ${total})`;
-  if (total - puesto < 10 && total > 10) return `entre las 10 lecturas más dovish (puesto ${total - puesto + 1} de ${total} desde abajo)`;
-  return `una lectura intermedia (puesto ${puesto} de ${total} en orden hawkish)`;
+  if (puesto === 1) return tr('la lectura más hawkish de las {total} reuniones', { total });
+  if (puesto === total) return tr('la lectura más dovish de las {total} reuniones', { total });
+  if (puesto <= 10 && total > 10) return tr('entre las 10 lecturas más hawkish (puesto {puesto} de {total})', { puesto, total });
+  if (total - puesto < 10 && total > 10) return tr('entre las 10 lecturas más dovish (puesto {desde} de {total} desde abajo)', { desde: total - puesto + 1, total });
+  return tr('una lectura intermedia (puesto {puesto} de {total} en orden hawkish)', { puesto, total });
 };
 
-/** Número en formato es-CL: coma decimal y signo menos tipográfico. */
+/** Número en el formato del locale de la página: separador decimal localizado y signo menos tipográfico. */
 export const formatEs = (value, decimals = 3) => {
   const number = Number(value);
   if (!Number.isFinite(number)) return '—';
-  const texto = Math.abs(number).toFixed(decimals).replace('.', ',');
+  const texto = Math.abs(number).toFixed(decimals).replace('.', DEC_SEP);
   return `${number < 0 ? '−' : ''}${texto}`;
 };
 
@@ -101,23 +102,20 @@ const parseDate = (iso) => {
   return new Date(year, (month || 1) - 1, day || 1);
 };
 
-const ACCION_LABEL = { subir: 'Subir', bajar: 'Bajar', mantener: 'Mantener' };
-
 const accionTexto = (reunion) => {
-  if (!reunion?.accion) return 'Sin acuerdo registrado';
-  const label = ACCION_LABEL[reunion.accion] || reunion.accion;
+  if (!reunion?.accion) return tr('Sin acuerdo registrado');
+  const label = { subir: tr('Subir'), bajar: tr('Bajar'), mantener: tr('Mantener') }[reunion.accion]
+    || reunion.accion;
   const mag = reunion.magPb === null || reunion.magPb === undefined
     ? ''
-    : ` ${formatEs(Math.abs(reunion.magPb), 0)} pb`;
+    : ` ${formatEs(Math.abs(reunion.magPb), 0)}${tr(' pb')}`;
   const tpm = reunion.tpm === null || reunion.tpm === undefined
     ? ''
-    : ` · TPM ${formatEs(reunion.tpm, 2).replace(',', ',')}%`;
+    : tr(' · TPM {tpm}%', { tpm: formatEs(reunion.tpm, 2) });
   return `${label}${mag}${tpm}`;
 };
 
-const fechaLarga = (iso) => parseDate(iso).toLocaleDateString('es-CL', {
-  day: 'numeric', month: 'long', year: 'numeric',
-});
+const fechaLarga = (iso) => formatDateLong(iso);
 
 /* ── Carga diferida de los payloads (una sola inyección cada uno) ─────── */
 
@@ -175,13 +173,13 @@ function renderAnchorQuotes(data) {
     const footer = document.createElement('footer');
     footer.textContent =
       `${cita.actor} · ${fechaLarga(cita.fecha)} · ` +
-      `prob. ${etiquetas[cita.etiqueta]?.toLowerCase() || ''} ${formatEs(cita.prob, 2)} (no calibrada) · ` +
+      `prob. ${etiquetas[cita.etiqueta]?.toLowerCase() || ''} ${formatEs(cita.prob, 2)} ${tr('(no calibrada)')} · ` +
       `score ${formatSigned(cita.score, 2)}`;
     const link = document.createElement('a');
     link.href = cita.fuente;
     link.target = '_blank';
     link.rel = 'noopener noreferrer';
-    link.textContent = 'Ver acta en bcentral.cl ↗';
+    link.textContent = tr('Ver acta en bcentral.cl ↗');
     footer.appendChild(document.createTextNode(' · '));
     footer.appendChild(link);
     card.append(tag, quote, footer);
@@ -200,7 +198,7 @@ function renderHeatmap(data) {
   table.className = 'heatmap-table';
   const head = document.createElement('thead');
   const headRow = document.createElement('tr');
-  ['Eje temático', 'Hawkish %', 'Dovish %', 'Neutral %', 'Tono neto', 'n'].forEach((label) => {
+  [tr('Eje temático'), 'Hawkish %', 'Dovish %', 'Neutral %', tr('Tono neto'), 'n'].forEach((label) => {
     const th = document.createElement('th');
     th.textContent = label;
     th.scope = 'col';
@@ -210,9 +208,9 @@ function renderHeatmap(data) {
   table.appendChild(head);
   const body = document.createElement('tbody');
   rows.forEach((row) => {
-    const tr = document.createElement('tr');
+    const rowEl = document.createElement('tr');
     const cells = [
-      { text: `${row.corto} — ${row.nombre}`, className: 'heatmap-axis' },
+      { text: `${tr(row.corto)} — ${tr(row.nombre)}`, className: 'heatmap-axis' },
       { text: formatEs(row.h, 1), shade: [255, 215, 106, Math.min(0.85, row.h / 25)] },
       { text: formatEs(row.d, 1), shade: [138, 180, 248, Math.min(0.85, row.d / 25)] },
       { text: formatEs(row.n_, 1), shade: [203, 213, 225, 0.12] },
@@ -220,7 +218,7 @@ function renderHeatmap(data) {
         text: formatSigned(row.tono, 3),
         className: row.tono > 0.02 ? 'is-tonoh' : row.tono < -0.02 ? 'is-tonod' : '',
       },
-      { text: Number(row.n).toLocaleString('es-CL'), className: 'heatmap-n' },
+      { text: fmtInt(row.n), className: 'heatmap-n' },
     ];
     cells.forEach((cell, idx) => {
       /* La primera celda es el encabezado de fila (eje temático), no un dato. */
@@ -235,9 +233,9 @@ function renderHeatmap(data) {
            lee: la celda sombra fuerte pasa a tinta oscura. */
         if (a >= 0.4) td.style.color = '#14100a';
       }
-      tr.appendChild(td);
+      rowEl.appendChild(td);
     });
-    body.appendChild(tr);
+    body.appendChild(rowEl);
   });
   table.appendChild(body);
   container.replaceChildren(table);
@@ -246,12 +244,14 @@ function renderHeatmap(data) {
     const resto = rows.slice(1);
     const min = Math.min(...resto.map((row) => row.tono));
     const max = Math.max(...resto.map((row) => row.tono));
-    caption.textContent =
-      `Solo la inflación es direccional: hawkish ${formatEs(top.h, 1)}% · ` +
-      `dovish ${formatEs(top.d, 1)}% · tono neto ${formatSigned(top.tono, 3)} ` +
-      `(n=${Number(top.n).toLocaleString('es-CL')}). Los otros cinco ejes quedan ` +
-      `entre ${formatSigned(min, 3)} y ${formatSigned(max, 3)}: la postura nace ` +
-      `de la inflación, no del discurso general.`;
+    caption.textContent = tr('Solo la inflación es direccional: hawkish {h}% · dovish {d}% · tono neto {tono} (n={n}). Los otros cinco ejes quedan entre {min} y {max}: la postura nace de la inflación, no del discurso general.', {
+      h: formatEs(top.h, 1),
+      d: formatEs(top.d, 1),
+      tono: formatSigned(top.tono, 3),
+      n: fmtInt(top.n),
+      min: formatSigned(min, 3),
+      max: formatSigned(max, 3),
+    });
   }
 }
 
@@ -270,7 +270,7 @@ function prevalenceRow(container, label, gold, natural) {
     const bar = document.createElement('i');
     bar.className = `prevalence-bar prevalence-bar--${kind}`;
     bar.style.width = `${Math.round(value * 100)}%`;
-    bar.title = `${kind === 'gold' ? 'Gold' : 'Prevalencia natural'}: ${formatEs(value, 3)}`;
+    bar.title = `${kind === 'gold' ? 'Gold' : tr('Prevalencia natural')}: ${formatEs(value, 3)}`;
     track.appendChild(bar);
   });
   const values = document.createElement('span');
@@ -293,8 +293,8 @@ function renderPrevalenceLegend(container) {
     return wrap;
   };
   legend.append(
-    item('gold', 'Precisión en el gold enriquecido (barra superior)'),
-    item('natural', 'Precisión con prevalencia natural del corpus (barra inferior)'),
+    item('gold', tr('Precisión en el gold enriquecido (barra superior)')),
+    item('natural', tr('Precisión con prevalencia natural del corpus (barra inferior)')),
   );
   container.appendChild(legend);
 }
@@ -304,21 +304,20 @@ function renderPrevalence(data) {
   if (!container) return;
   const prev = data.prevalencia || {};
   renderPrevalenceLegend(container);
-  prevalenceRow(container, 'Precisión hawkish', prev.hGold, prev.hNatural);
-  prevalenceRow(container, 'Precisión dovish', prev.dGold, prev.dNatural);
+  prevalenceRow(container, tr('Precisión hawkish'), prev.hGold, prev.hNatural);
+  prevalenceRow(container, tr('Precisión dovish'), prev.dGold, prev.dNatural);
   const chips = document.createElement('p');
   chips.className = 'prevalence-chips';
-  chips.textContent =
-    `El gold es una muestra enriquecida (234 neutrales de 299), no la ` +
-    `prevalencia natural del corpus (H ${formatEs(499 / 9724 * 100, 1)}% · ` +
-    `D ${formatEs(360 / 9724 * 100, 1)}%). Baseline de diccionario: ` +
-    `${formatEs(prev.diccionario, 3)} (cifra del cotejo previo, no recalculada en esta entrega) frente a ${formatEs(prev.wc600, 3)} del ` +
-    `W+C+600 en la misma evaluación ciega. Cuando el ensamble es unánime ` +
-    `acierta ${formatEs(prev.unanime, 3)}; con desacuerdo, ` +
-    `${formatEs(prev.desacuerdo, 3)} (muestra chica: también se declara). ` +
-    `Solo ${formatEs(prev.probBajaPct, 1)}% de las intervenciones ` +
-    `(${Number(prev.probBajaN).toLocaleString('es-CL')}) queda bajo 0,5 de ` +
-    `probabilidad máxima no calibrada.`;
+  chips.textContent = tr('El gold es una muestra enriquecida (234 neutrales de 299), no la prevalencia natural del corpus (H {h}% · D {d}%). Baseline de diccionario: {diccionario} (cifra del cotejo previo, no recalculada en esta entrega) frente a {wc600} del W+C+600 en la misma evaluación ciega. Cuando el ensamble es unánime acierta {unanime}; con desacuerdo, {desacuerdo} (muestra chica: también se declara). Solo {pct}% de las intervenciones ({n}) queda bajo 0,5 de probabilidad máxima no calibrada.', {
+    h: formatEs(499 / 9724 * 100, 1),
+    d: formatEs(360 / 9724 * 100, 1),
+    diccionario: formatEs(prev.diccionario, 3),
+    wc600: formatEs(prev.wc600, 3),
+    unanime: formatEs(prev.unanime, 3),
+    desacuerdo: formatEs(prev.desacuerdo, 3),
+    pct: formatEs(prev.probBajaPct, 1),
+    n: fmtInt(prev.probBajaN),
+  });
   container.appendChild(chips);
 }
 
@@ -352,8 +351,8 @@ function drawTimeAxis(g, x, innerH) {
 }
 
 function meetingTitle(reunion) {
-  return `${fechaLarga(reunion.fecha)} · índice ${formatSigned(reunion.indice, 1)} · ` +
-    `Consejo: ${accionTexto(reunion)}`;
+  return `${fechaLarga(reunion.fecha)} · ${tr('índice')} ${formatSigned(reunion.indice, 1)} · ` +
+    `${tr('Consejo:')} ${accionTexto(reunion)}`;
 }
 
 const ACCION_FILL = { subir: '#ffd76a', bajar: '#8ab4f8', mantener: '#cfd6e4' };
@@ -431,7 +430,7 @@ function drawTpmChart(data, onSelect) {
   const { g, innerW, innerH } = chartSvg(container, short ? 260 : 340);
   container.setAttribute('role', 'img');
   container.setAttribute('aria-label',
-    'Índice de tono por reunión en escala menos diez a más diez, con la TPM acordada por el Consejo.');
+    tr('Índice de tono por reunión en escala menos diez a más diez, con la TPM acordada por el Consejo.'));
   const x = d3.scaleTime()
     .domain([new Date(2005, 0, 1), new Date(2015, 11, 31)])
     .range([0, innerW]);
@@ -482,8 +481,8 @@ function drawTpmChart(data, onSelect) {
     /* En móvil ambas van arriba en dos niveles: 2009 en +7,4 (bajo la nota
        del eje, sobre la meseta 2010) y 2015 en +5,4, nivel que en su tramo
        2011-2015 solo encuentra la recta en 0/-2, muy por debajo. */
-    { id: 'RPM-2009-02-12', texto: '2009 · crisis: giro dovish', anchor: 'start', dx: 10, yLabel: estrecho ? y(7.4) : 14 },
-    { id: 'RPM-2015-03-19', texto: '2015 · giro hawkish', anchor: 'end', dx: -12, dy: -36, yLabel: estrecho ? y(5.4) : undefined },
+    { id: 'RPM-2009-02-12', texto: tr('2009 · crisis: giro dovish'), anchor: 'start', dx: 10, yLabel: estrecho ? y(7.4) : 14 },
+    { id: 'RPM-2015-03-19', texto: tr('2015 · giro hawkish'), anchor: 'end', dx: -12, dy: -36, yLabel: estrecho ? y(5.4) : undefined },
   ];
   anotaciones.forEach(({ id, texto, anchor, dx, dy = -20, yLabel }) => {
     const reunion = reuniones.find((r) => r.id === id);
@@ -506,20 +505,18 @@ function drawTpmChart(data, onSelect) {
   g.append('text')
     .attr('class', 'chart-note-text')
     .attr('x', innerW).attr('y', 12).attr('text-anchor', 'end')
-    .text('Hawkish + · índice −10/+10 (tono ×40)');
+    .text(tr('Hawkish + · índice −10/+10 (tono ×40)'));
   if (caption) {
     const porAccion = data.validacion?.porAccion || {};
     const tonoDe = (accion) => formatSigned(porAccion[accion]?.tono, 3);
-    caption.textContent =
-      `El índice por reunión contra la magnitud firmada de los acuerdos: ` +
-      `correlación ${formatEs(data.validacion?.corr, 3)} en ` +
-      `${data.validacion?.nPares || '—'} de ${reuniones.length} reuniones ` +
-      `(una sin magnitud registrada en el acta). ` +
-      `Tono medio según lo acordado: subir ${tonoDe('subir')} · bajar ${tonoDe('bajar')} · ` +
-      `mantener ${tonoDe('mantener')}. Los anillos marcan giros del shift ` +
-      `(media de 3 reuniones vs las 3 previas, |shift| ≥ 0,08): 2009 crisis ` +
-      `dovish y 2015. Triángulos: dirección acordada; tamaño: magnitud en pb. ` +
-      `Es asociación descriptiva, no causalidad.`;
+    caption.textContent = tr('El índice por reunión contra la magnitud firmada de los acuerdos: correlación {corr} en {nPares} de {total} reuniones (una sin magnitud registrada en el acta). Tono medio según lo acordado: subir {subir} · bajar {bajar} · mantener {mantener}. Los anillos marcan giros del shift (media de 3 reuniones vs las 3 previas, |shift| ≥ 0,08): 2009 crisis dovish y 2015. Triángulos: dirección acordada; tamaño: magnitud en pb. Es asociación descriptiva, no causalidad.', {
+      corr: formatEs(data.validacion?.corr, 3),
+      nPares: data.validacion?.nPares || '—',
+      total: reuniones.length,
+      subir: tonoDe('subir'),
+      bajar: tonoDe('bajar'),
+      mantener: tonoDe('mantener'),
+    });
   }
 }
 
@@ -534,7 +531,7 @@ function drawDispersionChart(data) {
   const { g, innerW, innerH } = chartSvg(container, short ? 240 : 320);
   container.setAttribute('role', 'img');
   container.setAttribute('aria-label',
-    'Banda de dispersión de los consejeros por reunión y línea del Consejo institucional.');
+    tr('Banda de dispersión de los consejeros por reunión y línea del Consejo institucional.'));
   const x = d3.scaleTime()
     .domain([new Date(2005, 0, 1), new Date(2015, 11, 31)])
     .range([0, innerW]);
@@ -581,9 +578,14 @@ function drawDispersionChart(data) {
     .attr('r', 2.2)
     .attr('fill', '#ffd76a');
   puntos.append('title').text((d) =>
-    `${fechaLarga(d.fecha)} · Consejo institucional ${formatSigned(d.consejo.score, 2)} ` +
-    `(n=${d.consejo.n}) · consejeros ${formatSigned(d.consejeros.min, 2)} a ` +
-    `${formatSigned(d.consejeros.max, 2)} (n=${d.consejeros.n})`);
+    tr('{fecha} · Consejo institucional {score} (n={n}) · consejeros {min} a {max} (n={n2})', {
+      fecha: fechaLarga(d.fecha),
+      score: formatSigned(d.consejo.score, 2),
+      n: d.consejo.n,
+      min: formatSigned(d.consejeros.min, 2),
+      max: formatSigned(d.consejeros.max, 2),
+      n2: d.consejeros.n,
+    }));
   /* Leyenda visible dentro del gráfico: sin ella, banda y línea se confunden
      con el fondo y entre sí hasta leer la nota al pie. Va anclada arriba a
      la derecha —desde 2012 la banda no supera +0,3 y el cielo está libre—;
@@ -599,22 +601,18 @@ function drawDispersionChart(data) {
     .attr('x', 10).attr('y', 6).attr('width', 22).attr('height', 8)
     .attr('fill', 'rgba(138,180,248,0.35)');
   legend.append('text').attr('class', 'chart-legend-text')
-    .attr('x', 40).attr('y', 14).text('Banda: consejeros (mín.–máx.)');
+    .attr('x', 40).attr('y', 14).text(tr('Banda: consejeros (mín.–máx.)'));
   legend.append('line')
     .attr('x1', 10).attr('x2', 32).attr('y1', 28).attr('y2', 28)
     .attr('stroke', '#ffd76a').attr('stroke-width', 2.5);
   legend.append('text').attr('class', 'chart-legend-text')
-    .attr('x', 40).attr('y', 32).text('Línea dorada: Consejo institucional');
+    .attr('x', 40).attr('y', 32).text(tr('Línea dorada: Consejo institucional'));
   if (note) {
     const disp = data.dispersion || {};
-    note.textContent =
-      `Banda: mínimo–máximo del score medio por consejero en cada reunión ` +
-      `(dispersión media ${formatEs(disp.spreadMedio, 3)}, máxima ` +
-      `${formatEs(disp.spreadMax, 3)}; score continuo no calibrado). ` +
-      `Línea dorada: score medio de las intervenciones del Consejo ` +
-      `institucional en esa reunión (n visible en el explorador de abajo). ` +
-      `La voz institucional no se rankea contra las personas: es una voz ` +
-      `más del acta, con muestra chica por reunión.`;
+    note.textContent = tr('Banda: mínimo–máximo del score medio por consejero en cada reunión (dispersión media {media}, máxima {maxima}; score continuo no calibrado). Línea dorada: score medio de las intervenciones del Consejo institucional en esa reunión (n visible en el explorador de abajo). La voz institucional no se rankea contra las personas: es una voz más del acta, con muestra chica por reunión.', {
+      media: formatEs(disp.spreadMedio, 3),
+      maxima: formatEs(disp.spreadMax, 3),
+    });
   }
 }
 
@@ -628,8 +626,8 @@ function citaCard(cita) {
   const footer = document.createElement('footer');
   const direccion = cita.etiqueta === 'h' ? 'hawkish' : cita.etiqueta === 'd' ? 'dovish' : 'neutral';
   footer.textContent =
-    `${cita.actor} · prob. ${direccion} ${formatEs(cita.prob, 2)} (no calibrada) · ` +
-    `score ${formatSigned(cita.score, 2)} · ensamble ${cita.acuerdo}`;
+    `${cita.actor} · prob. ${direccion} ${formatEs(cita.prob, 2)} ${tr('(no calibrada)')} · ` +
+    `score ${formatSigned(cita.score, 2)} · ${tr('ensamble')} ${tr(cita.acuerdo)}`;
   article.append(quote, footer);
   return article;
 }
@@ -643,30 +641,28 @@ function renderMeeting(reunion, citas, rankLabel) {
   const flag = document.getElementById('meetingFlag');
   if (!summary || !quotesBox || !flag || !reunion) return;
   summary.textContent =
-    `${fechaLarga(reunion.fecha)} · índice ${formatSigned(reunion.indice, 1)} ` +
-    `(tono ${formatSigned(reunion.tono, 3)}) · TPM acordada: ${accionTexto(reunion)} · ` +
-    `${Number(reunion.n).toLocaleString('es-CL')} intervenciones ` +
-    `(H ${reunion.h} · D ${reunion.d} · N ${Number(reunion.n_).toLocaleString('es-CL')}; ` +
-    `conteos del modelo, no verdad)` +
-    (rankLabel ? ` Es ${rankLabel}.` : '');
+    `${fechaLarga(reunion.fecha)} · ${tr('índice')} ${formatSigned(reunion.indice, 1)} ` +
+    `(${tr('tono')} ${formatSigned(reunion.tono, 3)}) · ${tr('TPM acordada:')} ${accionTexto(reunion)} · ` +
+    `${fmtInt(reunion.n)} ${tr('intervenciones')} ` +
+    `(H ${reunion.h} · D ${reunion.d} · N ${fmtInt(reunion.n_)}; ` +
+    `${tr('conteos del modelo, no verdad')})` +
+    (rankLabel ? tr(' Es {rank}.', { rank: rankLabel }) : '');
   quotesBox.replaceChildren();
   if (citas === undefined) {
     const loading = document.createElement('p');
     loading.className = 'meeting-quotes-loading';
-    loading.textContent = 'Cargando las citas literales de esta reunión…';
+    loading.textContent = tr('Cargando las citas literales de esta reunión…');
     quotesBox.appendChild(loading);
   } else if (citas === null) {
     const failed = document.createElement('p');
     failed.className = 'meeting-quotes-loading';
-    failed.textContent =
-      'No se pudieron cargar las citas literales (payload diferido). ' +
-      'La ficha de la reunión y los gráficos siguen disponibles.';
+    failed.textContent = tr('No se pudieron cargar las citas literales (payload diferido). La ficha de la reunión y los gráficos siguen disponibles.');
     quotesBox.appendChild(failed);
   } else {
     citas.forEach((cita) => quotesBox.appendChild(citaCard(cita)));
     if (!citas.length) {
       const empty = document.createElement('p');
-      empty.textContent = 'Sin cita con keyword de política en esta reunión.';
+      empty.textContent = tr('Sin cita con keyword de política en esta reunión.');
       quotesBox.appendChild(empty);
     }
   }
@@ -676,16 +672,18 @@ function renderMeeting(reunion, citas, rankLabel) {
     const motivos = [];
     if (uncertainty.desacuerdo) {
       motivos.push(
-        `el ensamble discrepa en ${formatEs(reunion.desacuerdo * 100, 0)}% de la reunión`);
+        tr('el ensamble discrepa en {pct}% de la reunión', { pct: formatEs(reunion.desacuerdo * 100, 0) }));
     }
     if (uncertainty.probBaja) {
-      motivos.push('alguna cita mostrada queda bajo 0,5 de probabilidad no calibrada');
+      motivos.push(tr('alguna cita mostrada queda bajo {t} de probabilidad no calibrada', { t: formatEs(0.5, 1) }));
     }
-    flag.textContent = `Lectura con incertidumbre: ${motivos.join(' y ')}. ` +
-      'En la evaluación ciega, el ensamble unánime acierta 0,868 y con desacuerdo 0,583.';
+    flag.textContent = tr('Lectura con incertidumbre: {motivos}. En la evaluación ciega, el ensamble unánime acierta {a} y con desacuerdo {b}.', {
+      motivos: motivos.join(tr(' y ')),
+      a: formatEs(0.868, 3),
+      b: formatEs(0.583, 3),
+    });
   } else {
-    flag.textContent =
-      'Lectura comparativamente firme: ensamble mayoritariamente unánime y citas sobre 0,5.';
+    flag.textContent = tr('Lectura comparativamente firme: ensamble mayoritariamente unánime y citas sobre {t}.', { t: formatEs(0.5, 1) });
   }
 }
 
@@ -699,7 +697,11 @@ function initMeetingExplorer(data, onSelect, onNeedCitas) {
   reuniones.forEach((reunion) => {
     const option = document.createElement('option');
     option.value = reunion.id;
-    option.textContent = `${reunion.fecha} · índice ${formatSigned(reunion.indice, 1)} · ${accionTexto(reunion)}`;
+    option.textContent = tr('{fecha} · índice {indice} · {accion}', {
+      fecha: reunion.fecha,
+      indice: formatSigned(reunion.indice, 1),
+      accion: accionTexto(reunion),
+    });
     select.appendChild(option);
   });
   /* Las citas viven en el segundo payload: hasta que llega, el explorador
@@ -789,8 +791,7 @@ export function initValidation() {
   const chartFallback = (/** @type {string} */ id) => {
     const el = document.getElementById(id);
     if (el) {
-      el.textContent =
-        'Gráfico no disponible: no se pudo cargar D3. El resto de la sección sigue visible.';
+      el.textContent = tr('Gráfico no disponible: no se pudo cargar D3. El resto de la sección sigue visible.');
     }
   };
 

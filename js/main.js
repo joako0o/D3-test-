@@ -41,6 +41,20 @@ import {
 } from './core/utils.js';
 import { getBridgeReveal, getCameraOrbitOffset, getCompanionOffset, getCompanionProgress, getDoorwayFunnelMix, getDoorwaySwarmLead, getDoorwaySwarmPhase, getHeraldPathProgress, getOrbitOffset, getQuadraticPoint3D, getTrailProgress, getViewportTarget } from './core/transition-geometry.js';
 import { PERIOD_START, PERIOD_END, PERIOD_YEARS, PERIOD_SPAN } from './core/period.js';
+import {
+  awaitLangDict, applyStaticTranslations, initLangToggle,
+  tr, fmtInt, DEC_SEP, quoteDateLabel,
+} from './core/i18n.js';
+
+/* Idioma de la página (es/en; ver js/core/i18n.js y el ADR 0016): si toca
+   inglés, el diccionario se baja y el HTML servido se traduce ANTES de
+   construir escena, animaciones y secciones — la cortina de carga tapa la
+   portada durante el arranque, así que no hay destello en español visible.
+   En español esto no pide nada ni cambia nada. Las citas quedan literales
+   en español en ambos idiomas. */
+await awaitLangDict();
+applyStaticTranslations();
+initLangToggle();
 
 /* Los timelines de la escena se crean durante la inicialización de los
    gráficos. Registrar los plugins antes de construir cualquiera de ellos
@@ -202,7 +216,7 @@ function playHeroEntrance() {
 }
 function liftCurtain() {
   curtainUp = true;
-  setLoadPhase('Listo para explorar');
+  setLoadPhase(tr('Listo para explorar'));
   try { window.dispatchEvent(new Event('experience:ready')); } catch { /* idem */ }
   if (loadEl) loadEl.classList.add('hidden');
   /* La entrada espera a que la cortina empiece a disolverse para que el
@@ -384,8 +398,8 @@ let perfAvgMs = 0;
 
 if (!renderer) {
   /* Solo la fase: la estructura de la cortina (moneda, título, barra) se queda. */
-  if (document.getElementById('loadPhase')) setLoadPhase('Tu dispositivo no soporta WebGL. Se muestra una versión simplificada.');
-  else loadEl.innerHTML = '<span style="opacity:.9">Tu dispositivo no soporta WebGL. Se muestra una versi&oacute;n simplificada.</span>';
+  if (document.getElementById('loadPhase')) setLoadPhase(tr('Tu dispositivo no soporta WebGL. Se muestra una versión simplificada.'));
+  else loadEl.innerHTML = '<span style="opacity:.9">' + tr('Tu dispositivo no soporta WebGL. Se muestra una versión simplificada.') + '</span>';
   webglFallbackPhase = true;
 }
 
@@ -396,8 +410,8 @@ if (renderer) {
     /* El modo póster pierde el contexto A PROPÓSITO (para liberar VRAM):
        el canvas conserva el último frame pintado y no hay que asustar. */
     if (posterMode) return;
-    if (document.getElementById('loadPhase')) setLoadPhase('Conexión WebGL perdida. Recargue la página.');
-    else loadEl.innerHTML = '<span style="opacity:.9">Conexi&oacute;n WebGL perdida. Recargue la p&aacute;gina.</span>';
+    if (document.getElementById('loadPhase')) setLoadPhase(tr('Conexión WebGL perdida. Recargue la página.'));
+    else loadEl.innerHTML = '<span style="opacity:.9">' + tr('Conexión WebGL perdida. Recargue la página.') + '</span>';
     loadEl.style.display = 'flex';
   }, false);
 
@@ -1122,7 +1136,7 @@ const manager = new THREE.LoadingManager();
    scroll del lector. */
 manager.onLoad = () => {
   /* GLBs descargados: empieza la compilación/precalentado de shaders. */
-  setLoadPhase('Preparando la visualización…');
+  setLoadPhase(tr('Preparando la visualización…'));
   /* La cortina se levanta tras UN pase de precalentado con el elenco completo
      en escena: markStagePrimed espera a que la construcción de la puerta
      termine y recién ahí compila todo de una vez. Solapar el pase con la
@@ -1163,7 +1177,7 @@ setTimeout(() => {
   if (renderer && loadEl && !loadEl.classList.contains('hidden')) {
     /* Solo se cambia la fase: reemplazar el innerHTML borraría la moneda,
        el título y la barra de la cortina "archivo". */
-    setLoadPhase('La carga está tomando más tiempo del esperado. Verifique su conexión a internet.');
+    setLoadPhase(tr('La carga está tomando más tiempo del esperado. Verifique su conexión a internet.'));
   }
 }, 15000);
 /* Red de seguridad: si a los 30s nada terminó de cargar, liberar la página igual.
@@ -1239,7 +1253,7 @@ loader.load('monedav7-draco.glb', (gltf) => {
      contradiga el aviso de versión simplificada. */
   if (renderer) {
     console.error('Error cargando GLB:', err);
-    loadEl.innerHTML = '<span style="opacity:.9">No se pudo cargar la moneda</span>';
+    loadEl.innerHTML = '<span style="opacity:.9">' + tr('No se pudo cargar la moneda') + '</span>';
   }
   setTimeout(liftCurtain, 1200);
 });
@@ -2813,9 +2827,8 @@ for (let i = 0; i < PCOUNT; i++) {
    el marcado; sin CORPUS queda el respaldo del HTML. */
 const corpusMeta = corpusSummary();
 if (corpusMeta) {
-  const fmtInt = (value) => Number(value).toLocaleString('es-CL');
   const analyzableTotal = corpusAnalyzableTotal();
-  const neutralPct = analyzableTotal ? ((corpusMeta.neutral / analyzableTotal) * 100).toFixed(1).replace('.', ',') : null;
+  const neutralPct = analyzableTotal ? ((corpusMeta.neutral / analyzableTotal) * 100).toFixed(1).replace('.', DEC_SEP) : null;
   const statValues = {
     filas: fmtInt(corpusMeta.filas),
     filasValidas: analyzableTotal ? fmtInt(analyzableTotal) : null,
@@ -3777,8 +3790,8 @@ function initRoomVoiceNav() {
     btn.className = 'room-voice-btn';
     btn.dataset.quoteIndex = String(p.quoteIndex);
     btn.dataset.tone = q.label || 'neutral';
-    const who = q.participant || 'Participante anónimo';
-    const when = q.formatted_date || q.date || (q.year ? 'Año ' + q.year : 'fecha no especificada');
+    const who = q.participant || tr('Participante anónimo');
+    const when = quoteDateLabel(q) || (q.year ? `${tr('Año')} ${q.year}` : tr('fecha no especificada'));
     const tone = q.label || 'neutral';
     btn.appendChild(document.createTextNode(who));
     const meta = document.createElement('span');
@@ -3788,7 +3801,7 @@ function initRoomVoiceNav() {
     /* Sin aria-label el nombre accesible sale pegado ("Céspedes13 de
        Mayo"): el <span> es de bloque a la vista, pero se concatena sin
        separador en el árbol de accesibilidad. */
-    btn.setAttribute('aria-label', `${who}, ${when}, tono ${tone}. Abrir la cita.`);
+    btn.setAttribute('aria-label', `${who}, ${when}, ${tr('tono')} ${tone}. ${tr('Abrir la cita.')}`);
     /* Enfocar = "pasar el cursor": abre la cita sin robar el foco, para que
        se pueda recorrer la lista entera con el tabulador. */
     btn.addEventListener('focus', () => {
@@ -3974,13 +3987,13 @@ function openQuote(i, anchor) {
   const q = quotes[i];
   if (!q) return;
   particleFocus.index = i;
-  document.getElementById('qpWho').textContent = q.participant || 'Participante anónimo';
+  document.getElementById('qpWho').textContent = q.participant || tr('Participante anónimo');
   const tag = document.getElementById('qpTag');
   tag.textContent = (q.label || 'neutral').charAt(0).toUpperCase() + (q.label || 'neutral').slice(1);
   tag.className = 'tag ' + (q.label || 'neutral');
-  document.getElementById('qpWhen').textContent = q.formatted_date || q.date || 'Fecha no especificada';
-  document.getElementById('qpText').textContent = wrapQuote(q.text || 'Sin texto disponible');
-  document.getElementById('qpYear').textContent = q.year ? 'Año ' + q.year : 'Año no especificado';
+  document.getElementById('qpWhen').textContent = quoteDateLabel(q) || tr('Fecha no especificada');
+  document.getElementById('qpText').textContent = wrapQuote(q.text || tr('Sin texto disponible'));
+  document.getElementById('qpYear').textContent = q.year ? `${tr('Año')} ${q.year}` : tr('Año no especificado');
   /* Puntuación continua del clasificador real, conservada como señal
      orientativa para la lectura del fragmento. */
   const scoreRow = document.getElementById('qpScore');
@@ -3996,7 +4009,7 @@ function openQuote(i, anchor) {
       scoreBar.parentElement.classList.toggle('negative', sc < 0);
       scoreBar.parentElement.classList.toggle('positive', sc > 0);
       scoreBar.parentElement.classList.toggle('neutral', sc === 0);
-      document.getElementById('qpScoreVal').textContent = sc.toFixed(2);
+      document.getElementById('qpScoreVal').textContent = sc.toFixed(2).replace('.', DEC_SEP);
     }
   }
   /* Trazabilidad: cada cita enlaza al acta publicada por el Banco Central. */
@@ -5919,7 +5932,7 @@ function buildParticleStoryTargets() {
 
   const participantGroups = new Map();
   quotes.forEach((q, index) => {
-    const participant = q?.participant || 'Participante anónimo';
+    const participant = q?.participant || tr('Participante anónimo');
     if (!participantGroups.has(participant)) participantGroups.set(participant, []);
     participantGroups.get(participant).push(index);
   });
@@ -6376,7 +6389,7 @@ if (DOOR_MODE === 'doorway') {
      línea de instrucción junto a la descripción de cada partícula. */
   if (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) {
     const axesTrace = document.querySelector('.axes-reading-trace');
-    if (axesTrace) axesTrace.textContent = 'toca un punto → fecha · voz · fragmento';
+    if (axesTrace) axesTrace.textContent = tr('toca un punto → fecha · voz · fragmento');
   }
   const roomContainer = document.getElementById('stageRoomContainer');
   if (roomTitle && roomLead && roomSub) {
@@ -6593,10 +6606,10 @@ objTimeline
   const steps = [...document.querySelectorAll('#demoSteps button')];
 
   const captions = [
-    'El mismo fragmento puede contener señales que empujan la decisión en direcciones distintas.',
-    '«Las holguras se han estrechado»: menos capacidad ociosa empuja al lado restrictivo. Una señal hawkish.',
-    'El riesgo inflacionario queda contenido: la lectura se inclina al lado expansivo. Una señal dovish.',
-    'Las dos señales conviven en una misma intervención. Aquí se compensan: el modelo devuelve neutral, con un score de −0,002.',
+    tr('El mismo fragmento puede contener señales que empujan la decisión en direcciones distintas.'),
+    tr('«Las holguras se han estrechado»: menos capacidad ociosa empuja al lado restrictivo. Una señal hawkish.'),
+    tr('El riesgo inflacionario queda contenido: la lectura se inclina al lado expansivo. Una señal dovish.'),
+    tr('Las dos señales conviven en una misma intervención. Aquí se compensan: el modelo devuelve neutral, con un score de {score}.', { score: `−0${DEC_SEP}002` }),
   ];
 
   let current = -1;
@@ -6733,10 +6746,12 @@ quoteEls.forEach((el) => {
   const comunicado = isComunicado(q);
   if (textEl) textEl.textContent = comunicado ? q.text : wrapQuote(q.text);
   if (authorEl) {
-    authorEl.textContent = `\u2014 ${q.participant}, ${q.formatted_date || q.date}${comunicado ? ' (comunicado oficial)' : ''}`;
+    authorEl.textContent = `\u2014 ${q.participant}, ${quoteDateLabel(q)}${comunicado ? tr(' (comunicado oficial)') : ''}`;
   }
   if (tagEl) tagEl.textContent = (q.label || 'neutral').charAt(0).toUpperCase() + (q.label || 'neutral').slice(1);
-  el.setAttribute('aria-label', `Abrir cita ${q.label} de ${q.participant}, ${q.formatted_date || q.date}`);
+  el.setAttribute('aria-label', tr('Abrir cita {label} de {who}, {when}', {
+    label: q.label, who: q.participant, when: quoteDateLabel(q),
+  }));
 });
 
 quoteEls.forEach((el) => {
@@ -7070,7 +7085,7 @@ onDeferredBootDone(scheduleRefreshLayout);
      el cuidado; se restaura al volver. */
   const docTitle = document.title;
   document.addEventListener('visibilitychange', () => {
-    document.title = document.hidden ? 'Vuelve a la sala · RPM 2005–2015' : docTitle;
+    document.title = document.hidden ? tr('Vuelve a la sala · RPM 2005–2015') : docTitle;
   });
 
   /* Grain + viñeta: overlays fijos, sin eventos. El grain se congela con
@@ -7178,7 +7193,7 @@ onDeferredBootDone(scheduleRefreshLayout);
   const els = [...document.querySelectorAll('#methodEvaluation strong[data-count]')];
   if (!els.length || reduceMotion || !('IntersectionObserver' in window)) return;
   const fmt = (v, decimals, suffix) =>
-    v.toFixed(decimals).replace('.', ',') + suffix.replace(/&nbsp;/g, ' ');
+    v.toFixed(decimals).replace('.', DEC_SEP) + suffix.replace(/&nbsp;/g, ' ');
   const run = (el, delay) => {
     const target = parseFloat(el.dataset.count);
     const decimals = parseInt(el.dataset.decimals || '0', 10);

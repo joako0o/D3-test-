@@ -16,6 +16,7 @@ import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
    navegador instancia DOS módulos config.js con valores distintos. La z de
    la pieza central sale de aquí para no tenerla escrita en dos sitios. */
 import { ROOM_FIGURE_Z } from '../core/config.js';
+import { tr } from '../core/i18n.js';
 
 const FIGURE_DEFS = [
   {
@@ -363,7 +364,7 @@ export function initFigureSystem(scene, { onReady = null, debug = false, dracoLo
       row.dataset.figure = def.id;
       row.innerHTML =
         `<span class="figure-row-dot"></span>` +
-        `<span class="figure-row-name">${def.label}</span>` +
+        `<span class="figure-row-name">${tr(def.label)}</span>` +
         `<span class="figure-row-status">…</span>`;
       cabinet.appendChild(row);
     }
@@ -371,13 +372,13 @@ export function initFigureSystem(scene, { onReady = null, debug = false, dracoLo
     if (statusEl) {
       if (status === 'ready') {
         row.classList.add('is-ready');
-        statusEl.textContent = 'listo';
+        statusEl.textContent = tr('listo');
       } else if (status === 'pending') {
         row.classList.add('is-pending');
-        statusEl.textContent = 'por modelar';
+        statusEl.textContent = tr('por modelar');
       } else {
         row.classList.add('is-searching');
-        statusEl.textContent = 'buscando…';
+        statusEl.textContent = tr('buscando…');
       }
     }
   }

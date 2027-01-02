@@ -44,6 +44,9 @@ declare global {
        acercarse al explorador o al tocar un marcador, porque los gráficos
        no lo necesitan. El núcleo FASE3 no lleva citas por reunión. */
     FASE3_CITAS?: any;
+    /* Diccionario inglés de la página: lo publica js/data/i18n-en.min.js,
+       que solo se pide en modo(en) (ver js/core/i18n.js y el ADR 0016). */
+    __I18N_EN?: any;
     /* Vendor que main.js comprueba antes de usar (arranque defensivo). */
     gsap?: any;
     ScrollTrigger?: any;

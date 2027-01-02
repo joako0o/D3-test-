@@ -67,6 +67,8 @@ const FASE3_SRC = path.join(ROOT, 'js', 'data', 'fase3.js');
 const FASE3_OUT = path.join(ROOT, 'js', 'data', 'fase3.min.js');
 const FASE3_CITAS_SRC = path.join(ROOT, 'js', 'data', 'fase3-citas.js');
 const FASE3_CITAS_OUT = path.join(ROOT, 'js', 'data', 'fase3-citas.min.js');
+const I18N_EN_SRC = path.join(ROOT, 'js', 'data', 'i18n-en.js');
+const I18N_EN_OUT = path.join(ROOT, 'js', 'data', 'i18n-en.min.js');
 
 const APP_HEADER =
   '/* app.js — GENERADO por scripts/build-js.mjs. No editar: se pisa al correr\n' +
@@ -88,6 +90,11 @@ const FASE3_HEADER =
   '   correr `npm run build:js`. Fuente: js/data/fase3.js (a su vez generado\n' +
   '   por scripts/build-fase3-data.py desde data/fase-2/). Se pide a pedido\n' +
   '   al acercarse a la sección de resultados, como d3 (ver validation.js). */\n';
+
+const I18N_EN_HEADER =
+  '/* i18n-en.min.js — GENERADO por scripts/build-js.mjs. No editar: se pisa al\n' +
+  '   correr `npm run build:js`. Fuente: js/data/i18n-en.js (diccionario inglés\n' +
+  '   de la página; solo se pide en modo(en) — ver js/core/i18n.js y ADR 0016). */\n';
 
 const FASE3_CITAS_HEADER =
   '/* fase3-citas.min.js — GENERADO por scripts/build-js.mjs. No editar: se\n' +
@@ -145,6 +152,12 @@ async function minifyFase3() {
   return FASE3_HEADER + code;
 }
 
+async function minifyI18nEn() {
+  const src = fs.readFileSync(I18N_EN_SRC, 'utf8');
+  const { code } = await transform(src, { loader: 'js', format: 'esm', target: 'es2022', minify: true });
+  return I18N_EN_HEADER + code;
+}
+
 async function minifyFase3Citas() {
   const src = fs.readFileSync(FASE3_CITAS_SRC, 'utf8');
   const { code } = await transform(src, { loader: 'js', format: 'esm', target: 'es2022', minify: true });
@@ -192,12 +205,13 @@ function bumpAppVersion(appChanged) {
 }
 
 const CHECK = process.argv.includes('--check');
-const [app, quotes, corpus, fase3, fase3citas] = await Promise.all([
+const [app, quotes, corpus, fase3, fase3citas, i18nEn] = await Promise.all([
   bundleApp(),
   minifyQuotes(),
   minifyCorpus(),
   minifyFase3(),
   minifyFase3Citas(),
+  minifyI18nEn(),
 ]);
 
 if (CHECK) {
@@ -211,6 +225,8 @@ if (CHECK) {
     stale.push(path.relative(ROOT, FASE3_OUT));
   if (!fs.existsSync(FASE3_CITAS_OUT) || fs.readFileSync(FASE3_CITAS_OUT, 'utf8') !== fase3citas)
     stale.push(path.relative(ROOT, FASE3_CITAS_OUT));
+  if (!fs.existsSync(I18N_EN_OUT) || fs.readFileSync(I18N_EN_OUT, 'utf8') !== i18nEn)
+    stale.push(path.relative(ROOT, I18N_EN_OUT));
   const wiring = wiringCheck();
   if (!stale.length && !wiring.length) {
     console.log('  ok   js/app.js, quotes.min.js y corpus.min.js al día · index.html apunta al bundle');
@@ -233,11 +249,13 @@ fs.writeFileSync(QUOTES_OUT, quotes);
 fs.writeFileSync(CORPUS_OUT, corpus);
 fs.writeFileSync(FASE3_OUT, fase3);
 fs.writeFileSync(FASE3_CITAS_OUT, fase3citas);
+fs.writeFileSync(I18N_EN_OUT, i18nEn);
 const version = bumpAppVersion(appChanged);
 console.log(
-  `  js/app.js + quotes.min.js + corpus.min.js + fase3.min.js + fase3-citas.min.js · ${((app.length + quotes.length + corpus.length + fase3.length + fase3citas.length) / 1024).toFixed(1)} KiB` +
+  `  js/app.js + quotes.min.js + corpus.min.js + fase3.min.js + fase3-citas.min.js + i18n-en.min.js · ${((app.length + quotes.length + corpus.length + fase3.length + fase3citas.length + i18nEn.length) / 1024).toFixed(1)} KiB` +
     ` (app.js ${(app.length / 1024).toFixed(1)} KiB → gzip ${(gzipSync(app).length / 1024).toFixed(1)} KiB` +
     ` · quotes.min.js ${(quotes.length / 1024).toFixed(1)} KiB · corpus.min.js ${(corpus.length / 1024).toFixed(1)} KiB` +
-    ` · fase3.min.js ${(fase3.length / 1024).toFixed(1)} KiB · fase3-citas.min.js ${(fase3citas.length / 1024).toFixed(1)} KiB)` +
+    ` · fase3.min.js ${(fase3.length / 1024).toFixed(1)} KiB · fase3-citas.min.js ${(fase3citas.length / 1024).toFixed(1)} KiB` +
+    ` · i18n-en.min.js ${(i18nEn.length / 1024).toFixed(1)} KiB → gzip ${(gzipSync(i18nEn).length / 1024).toFixed(1)} KiB)` +
     (version ? ` · caché ?v=${version}` : ' · sin cambios')
 );

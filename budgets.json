@@ -14,7 +14,8 @@
     "(17,6 KiB gzip medido, techo 19) recién al acercarse al explorador o al",
     "tocar un marcador, porque solo él necesita las citas literales. La suma",
     "de techos (27) es MENOR que la del payload único original (29): partirlo",
-    "bajó el techo total, no lo subió. La portada no paga ninguno."
+    "bajó el techo total, no lo subió. La portada no paga ninguno.",
+    "Diccionario inglés (desde ADR 0016): js/data/i18n-en.min.js solo viaja si el lector eligió inglés; en español no se pide. Su techo se mide igual que los demás diferidos."
   ],
   "entries": [
     {
@@ -57,6 +58,12 @@
       "name": "JS datos: fase 3 citas (diferido)",
       "files": ["js/data/fase3-citas.min.js"],
       "budgetKiB": 19,
+      "mode": "gzip"
+    },
+    {
+      "name": "JS datos: diccionario EN (diferido, solo en inglés)",
+      "files": ["js/data/i18n-en.min.js"],
+      "budgetKiB": 13,
       "mode": "gzip"
     },
     {

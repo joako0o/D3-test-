@@ -50,6 +50,7 @@ la que la documentación de muchos proyectos no sirve para nada.
 | [0013](decisiones/0013-fase3-dos-payloads-diferidos.md) | Fase 3 parte su payload en dos diferidos: núcleo y citas |
 | [0014](decisiones/0014-cortina-sin-esperar-secciones.md) | La cortina se levanta tras un solo precalentado con el elenco completo |
 | [0015](decisiones/0015-compileasync-en-el-precalentado.md) | El precalentado origina compilaciones con compileAsync y verifica la lista real de programas |
+| [0016](decisiones/0016-idioma-ingles-de-la-pagina.md) | Toggle ES/EN de la página con recarga; las citas quedan literales en español |
 
 ## Estado de cada tipo (honesto)
 
